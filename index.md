@@ -2,7 +2,7 @@
 
 ![Pumperly](<https://geiserx.github.io/Pumperly/images/banner.svg>)
 
-[![Live at pumperly.com](<https://img.shields.io/badge/live-pumperly.com-34d399?style=flat-square>)](<https://pumperly.com>) [![Docker Pulls](<https://img.shields.io/docker/pulls/drumsergio/pumperly?style=flat-square&amp;logo=docker>)](<https://hub.docker.com/r/drumsergio/pumperly>) [![GitHub Stars](<https://img.shields.io/github/stars/GeiserX/Pumperly?style=flat-square&amp;logo=github>)](<https://github.com/GeiserX/Pumperly/stargazers>) [![Release](<https://img.shields.io/github/v/release/GeiserX/Pumperly?style=flat-square>)](<https://github.com/GeiserX/Pumperly/releases>) [![License: AGPL-3.0-or-later](<https://img.shields.io/github/license/GeiserX/Pumperly?style=flat-square>)](<https://github.com/GeiserX/Pumperly/blob/main/LICENSE>)
+[![Live at pumperly.com](<https://img.shields.io/badge/live-pumperly.com-34d399?style=flat-square>)](<https://pumperly.com>) [![Docker Pulls](<https://img.shields.io/docker/pulls/drumsergio/pumperly?style=flat-square&logo=docker>)](<https://hub.docker.com/r/drumsergio/pumperly>) [![GitHub Stars](<https://img.shields.io/github/stars/GeiserX/Pumperly?style=flat-square&logo=github>)](<https://github.com/GeiserX/Pumperly/stargazers>) [![Release](<https://img.shields.io/github/v/release/GeiserX/Pumperly?style=flat-square>)](<https://github.com/GeiserX/Pumperly/releases>) [![License: AGPL-3.0-or-later](<https://img.shields.io/github/license/GeiserX/Pumperly?style=flat-square>)](<https://github.com/GeiserX/Pumperly/blob/main/LICENSE>)
 
 ---
 
