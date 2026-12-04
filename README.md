@@ -14,6 +14,7 @@
   <a href="https://github.com/GeiserX/Pumperly/blob/main/LICENSE"><img src="https://img.shields.io/github/license/GeiserX/Pumperly?style=flat-square" alt="License"></a>
   <a href="https://hub.docker.com/r/drumsergio/pumperly"><img src="https://img.shields.io/docker/pulls/drumsergio/pumperly?style=flat-square&logo=docker&label=Docker%20Pulls" alt="Docker Pulls"></a>
   <a href="https://geiserx.github.io/Pumperly/"><img src="https://img.shields.io/badge/docs-geiserx.github.io%2FPumperly-34d399?style=flat-square&logo=materialformkdocs&logoColor=white" alt="Documentation"></a>
+  <a href="https://owndata.club/projects/pumperly/"><img src="https://owndata.club/assets/badge/member.svg" alt="Member of OwnDataClub"></a>
 </p>
 
 Pumperly is a map of fuel prices and EV chargers with a route planner on top. Pick a destination and it draws the route, lists every station along it with its price and the minutes a stop would add, and plans the cheapest places to fill up. Prices come from government and community sources in 22 countries with no key to set. **Try it at [pumperly.com](https://pumperly.com)**, or run your own copy with Docker Compose.
