@@ -67,7 +67,7 @@ export function PrivacyContent() {
       </ul>
 
       <h3>Website analytics</h3>
-      <p>The Pumperly-hosted site uses self-hosted Umami to count visits without cookies. It excludes URL query strings and fragments from the page records.</p>
+      <p>The Pumperly-hosted site uses self-hosted Umami to count visits without cookies. It excludes URL query strings and fragments from page records. Umami processes the IP address that comes with the web request to count visits. Its analytics records do not store the raw address.</p>
 
       <h3>Cookies</h3>
       <p>We use two strictly functional cookies so the server can render the page the way you left it on future visits: <code>pumperly-locale</code> remembers your language and contains only a two-letter language code (e.g. &quot;en&quot;), and <code>pumperly-fuel</code> remembers the fuel you picked on the map and contains only a fuel code (e.g. &quot;E5&quot;). Each expires after one year and is never shared with third parties.</p>
@@ -76,7 +76,7 @@ export function PrivacyContent() {
       <ul>
         <li>We do not use tracking cookies, analytics cookies, or third-party cookies.</li>
         <li>We do not require accounts, logins, or registration.</li>
-        <li>We do not collect personal information such as names, emails, or IP addresses for tracking purposes.</li>
+        <li>The visit counter does not collect names or email addresses.</li>
       </ul>
 
       <h3>Third-party services</h3>
@@ -86,10 +86,10 @@ export function PrivacyContent() {
       </ul>
 
       <h3>Data retention</h3>
-      <p>We do not store any personal data on our servers. User preferences are stored locally on your device (local storage) and in two functional cookies. All of them can be cleared by clearing your browser data.</p>
+      <p>Umami stores visit and pageview records. Your browser stores your preferences locally and in two functional cookies. You can clear these preferences by clearing your browser data.</p>
 
       <h3>Your rights</h3>
-      <p>Under GDPR and applicable law, you have the right to access, rectify, and delete your personal data. Since we do not collect personal data, there is nothing to delete. If you have concerns, contact us at support@pumperly.com.</p>
+      <p>Under GDPR and applicable law, you have the right to access, rectify, and delete your personal data. To ask about your data, contact us at support@pumperly.com.</p>
     </>
   );
 }
