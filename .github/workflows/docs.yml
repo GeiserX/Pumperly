@@ -28,6 +28,7 @@ on:
     paths:
       - 'docs/**'
       - 'zensical.toml'
+      - 'overrides/**'
       - '.github/workflows/docs.yml'
       - '.github/scripts/site-check.py'
       # Files the pages include word for word with pymdownx.snippets. A

@@ -63,8 +63,11 @@ export function PrivacyContent() {
         <li><strong>Location data</strong> &mdash; If you grant permission, your browser shares your approximate GPS coordinates so we can show nearby stations and calculate routes. This data is processed in your browser and is not stored on our servers.</li>
         <li><strong>Preferences</strong> &mdash; Your language, currency, and theme selections are saved in your browser&apos;s local storage. The fuel you pick is kept in the <code>pumperly-fuel</code> cookie, which the server reads to open the map on it.</li>
         <li><strong>Route queries</strong> &mdash; When you plan a route, origin/destination coordinates are sent to our server to compute the route and find nearby stations. We do not log these queries or associate them with any identity.</li>
-        <li><strong>Mobile apps</strong> &mdash; The Pumperly apps for iPhone and Android show this website. With your permission they read your device location and pass it to the page, as a browser would. The iPhone home screen widget sends your location, rounded to about 110 m, to our stations API to find the stations near you, and keeps your chosen fuel and that rounded position on your device only. The apps have no accounts, no ads and no tracking, and we never sell data.</li>
+        <li><strong>Mobile apps</strong> &mdash; The Pumperly apps for iPhone and Android show this website. With your permission they read your device location and pass it to the page, as a browser would. The iPhone home screen widget sends your location, rounded to about 110 m, to our stations API to find the stations near you, and keeps your chosen fuel and that rounded position on your device only. The apps have no accounts or ads. Their webview counts visits as described below.</li>
       </ul>
+
+      <h3>Website analytics</h3>
+      <p>The Pumperly-hosted site uses self-hosted Umami to count visits without cookies. It excludes URL query strings and fragments from the page records.</p>
 
       <h3>Cookies</h3>
       <p>We use two strictly functional cookies so the server can render the page the way you left it on future visits: <code>pumperly-locale</code> remembers your language and contains only a two-letter language code (e.g. &quot;en&quot;), and <code>pumperly-fuel</code> remembers the fuel you picked on the map and contains only a fuel code (e.g. &quot;E5&quot;). Each expires after one year and is never shared with third parties.</p>
@@ -72,7 +75,6 @@ export function PrivacyContent() {
       <h3>Data we do NOT collect</h3>
       <ul>
         <li>We do not use tracking cookies, analytics cookies, or third-party cookies.</li>
-        <li>We do not use any analytics services (no Google Analytics, no Meta Pixel, etc.).</li>
         <li>We do not require accounts, logins, or registration.</li>
         <li>We do not collect personal information such as names, emails, or IP addresses for tracking purposes.</li>
       </ul>

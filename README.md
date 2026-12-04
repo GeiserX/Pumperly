@@ -31,7 +31,7 @@ Pumperly is a map of fuel prices and EV chargers with a route planner on top. Pi
 - Shows EV chargers from the official registries of Spain and Germany and from Open Charge Map everywhere else.
 - Converts prices into 37 currencies with the European Central Bank's daily rates, and speaks 17 languages.
 - Makes any station or route a link you can share.
-- Runs as one container next to PostGIS, with Valhalla and Photon optional, and keeps no accounts, no analytics and no tracking cookies.
+- Runs as one container next to PostGIS, with Valhalla and Photon optional, with no accounts or tracking cookies. Only the Pumperly-hosted site counts visits with self-hosted Umami.
 
 ## Quick start
 

@@ -2,6 +2,12 @@ import type { Viewport } from "next";
 import { headers } from "next/headers";
 import "./globals.css";
 
+const deployedWebsiteIds = new Map([
+  ["pumperly.com", "81183e47-b781-4cbc-9526-a0fcbce5dd7a"],
+  ["www.pumperly.com", "6ef506c3-ba6a-48a4-ab0f-507577168c2f"],
+  ["pumperly.geiser.cloud", "67c346d6-7a67-4267-bc2c-23a82ca56ddb"],
+]);
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -16,10 +22,20 @@ export default async function RootLayout({
 }>) {
   const h = await headers();
   const lang = h.get("x-pumperly-locale") || "es";
+  const websiteId = deployedWebsiteIds.get(h.get("host") ?? "");
 
   return (
     <html lang={lang} suppressHydrationWarning>
       <head>
+        {websiteId && (
+          <script
+            defer
+            src="https://umami.geiser.cloud/script.js"
+            data-website-id={websiteId}
+            data-exclude-search="true"
+            data-exclude-hash="true"
+          />
+        )}
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem("pumperly-theme");if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme:dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})()`,
