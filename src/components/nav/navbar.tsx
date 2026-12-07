@@ -96,7 +96,7 @@ function FuelSelect({ selectedFuel, onFuelChange, className }: { selectedFuel: F
 
 const navBtnCls = "flex h-7 w-7 shrink-0 items-center justify-center rounded border border-white/[0.08] transition-all hover:border-white/15 hover:bg-white/10";
 
-type LegalPage = "privacy" | "terms" | "sources" | "supportProject" | null;
+type LegalPage = "privacy" | "terms" | "sources" | "tools" | null;
 
 export function Navbar({ selectedFuel, onFuelChange, geoState, onGeolocate }: NavbarProps) {
   const currentFuel = FUEL_TYPE_MAP.get(selectedFuel);
@@ -342,11 +342,11 @@ export function Navbar({ selectedFuel, onFuelChange, geoState, onGeolocate }: Na
                   {t("menu.sources")}
                 </button>
                 <button
-                  onClick={() => { setLegalPage("supportProject"); closeMenu(); }}
+                  onClick={() => { setLegalPage("tools"); closeMenu(); }}
                   className="flex w-full items-center gap-3 px-3 py-2 text-[13px] text-gray-300 hover:bg-white/5"
                 >
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" /></svg>
-                  {t("menu.supportProject")}
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z" /><path strokeLinecap="round" strokeLinejoin="round" d="M6 6h.008v.008H6V6Z" /></svg>
+                  {t("menu.tools")}
                 </button>
               </div>
             )}

@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useI18n } from "@/lib/i18n";
 
 interface LegalModalProps {
-  page: "privacy" | "terms" | "sources" | "supportProject";
+  page: "privacy" | "terms" | "sources" | "tools";
   onClose: () => void;
 }
 
@@ -43,7 +43,7 @@ export function LegalModal({ page, onClose }: LegalModalProps) {
           {page === "privacy" && <PrivacyContent />}
           {page === "terms" && <TermsContent />}
           {page === "sources" && <SourcesContent />}
-          {page === "supportProject" && <SupportProjectContent />}
+          {page === "tools" && <ToolsContent />}
         </div>
 
         <p className="mt-4 text-[11px] text-gray-400">
@@ -183,11 +183,12 @@ function SourcesContent() {
   );
 }
 
-// Some links are referral links, so one short note says so first, in the same
-// text size as the rest, and each hosting link opens with what the user gets.
-const HOSTING = [
-  { name: "Hostinger VPS", href: "https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB", offerKey: "supportProject.hostinger" },
-  { name: "Railway", href: "https://railway.com?referralCode=QfZlHJ", offerKey: "supportProject.railway" },
+// Reader-first: the tools and what each one is good for come first, the direct
+// support links sit under their own small heading, and a muted one-line note at
+// the end says some links may be affiliate links.
+const TOOLS = [
+  { name: "Hostinger VPS", href: "https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB", offerKey: "tools.hostinger" },
+  { name: "Railway", href: "https://railway.com?referralCode=QfZlHJ", offerKey: "tools.railway" },
 ] as const;
 
 const SPONSORS = [
@@ -195,32 +196,27 @@ const SPONSORS = [
   { name: "Buy Me a Coffee", href: "https://www.buymeacoffee.com/geiser" },
 ] as const;
 
-export function SupportProjectContent() {
+export function ToolsContent() {
   const { t } = useI18n();
   return (
     <>
-      <p>{t("supportProject.intro")}</p>
-
-      <p>{t("supportProject.note")}</p>
+      <p>{t("tools.intro")}</p>
       <ul>
-        {HOSTING.map((h) => (
-          <li key={h.name}>
-            <strong>{t(h.offerKey)}</strong>:{" "}
-            <a href={h.href} target="_blank" rel="sponsored noopener noreferrer" className="underline">{h.name}</a>
+        {TOOLS.map((tool) => (
+          <li key={tool.name}>
+            <a href={tool.href} target="_blank" rel="sponsored noopener noreferrer" className="font-semibold underline">{tool.name}</a>: {t(tool.offerKey)}
           </li>
         ))}
+        <li>
+          <a href="https://github.com/GeiserX/CashPilot" target="_blank" rel="noopener noreferrer" className="font-semibold underline">CashPilot</a>: {t("tools.cashpilot")}
+        </li>
       </ul>
       <p>
-        <a href="https://geiserx.github.io/referrals/" target="_blank" rel="noopener noreferrer" className="underline">{t("supportProject.hub")}</a>
+        <a href="https://geiserx.github.io/referrals/" target="_blank" rel="noopener noreferrer" className="underline">{t("tools.hub")}</a>
       </p>
 
-      <p>
-        <a href="https://github.com/GeiserX/CashPilot" target="_blank" rel="noopener noreferrer" className="underline">CashPilot</a>: {t("supportProject.cashpilot")}
-      </p>
-
-      <p>
-        {t("supportProject.direct")}
-      </p>
+      <h3>{t("tools.support")}</h3>
+      <p>{t("tools.direct")}</p>
       <ul>
         <li><a href="https://github.com/GeiserX/Pumperly" target="_blank" rel="noopener noreferrer" className="underline">GitHub</a></li>
         {SPONSORS.map((s) => (
@@ -229,6 +225,8 @@ export function SupportProjectContent() {
           </li>
         ))}
       </ul>
+
+      <small data-testid="tools-note" className="mt-3 block text-[11px] leading-snug text-gray-400 dark:text-gray-500">{t("tools.note")}</small>
     </>
   );
 }
