@@ -145,6 +145,15 @@ describe("shared strings for the web fixes", () => {
     }
   });
 
+  it("every locale has the support page keys, non-empty", () => {
+    const keys = ["menu.supportProject", ...Object.keys(translations.en).filter((k) => k.startsWith("supportProject."))];
+    expect(keys).toHaveLength(8);
+    for (const { code } of LOCALES) {
+      const missing = keys.filter((key) => !translations[code][key]?.trim());
+      expect({ code, missing }).toEqual({ code, missing: [] });
+    }
+  });
+
   it("keeps the {name} and {price} placeholders in the cheapest summary", () => {
     for (const { code } of LOCALES) {
       const placeholders = (translations[code]["stations.cheapestSummary"]?.match(/\{\w+\}/g) ?? []).sort();

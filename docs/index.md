@@ -163,7 +163,11 @@ flowchart LR
 - Configuration: [Countries and scrape schedule](configuration/countries-and-schedule.md) · [Routing with Valhalla](configuration/routing-valhalla.md) · [Geocoding with Photon](configuration/geocoding-photon.md) · [API keys](configuration/api-keys.md)
 - Operations: [Upgrading](operations/upgrading.md) · [Backing up the database](operations/backup-and-restore.md) · [Monitoring and troubleshooting](operations/troubleshooting.md)
 - Reference: [Environment variables](reference/environment-variables.md) · [HTTP API](reference/api.md) · [Data model](reference/data-model.md) · [Fuel types](reference/fuel-types.md) · [Currencies and exchange rates](reference/currencies.md) · [Glossary](reference/glossary.md)
-- Project: [Roadmap](roadmap.md) · [Related projects](related.md) · [Development](development.md)
+- Project: [Roadmap](roadmap.md) · [Related projects](related.md) · [Development](development.md) · [Support this project](support.md)
+
+## Support this project
+
+Pumperly is free and built by one developer. [Support this project](support.md) lists hosting offers for your own instance, CashPilot, and the ways to back the work directly.
 
 ## License
 

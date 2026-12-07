@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useI18n } from "@/lib/i18n";
 
 interface LegalModalProps {
-  page: "privacy" | "terms" | "sources";
+  page: "privacy" | "terms" | "sources" | "supportProject";
   onClose: () => void;
 }
 
@@ -43,6 +43,7 @@ export function LegalModal({ page, onClose }: LegalModalProps) {
           {page === "privacy" && <PrivacyContent />}
           {page === "terms" && <TermsContent />}
           {page === "sources" && <SourcesContent />}
+          {page === "supportProject" && <SupportProjectContent />}
         </div>
 
         <p className="mt-4 text-[11px] text-gray-400">
@@ -178,6 +179,57 @@ function SourcesContent() {
       </ul>
 
       <p>If you are a data provider and have concerns about how your data is used, please contact us at support@pumperly.com.</p>
+    </>
+  );
+}
+
+// The hosting links are affiliate links, so the disclosure comes first, in
+// the same text size as the rest, and each link opens with what the user gets.
+const HOSTING = [
+  { name: "Hostinger VPS", href: "https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB", offerKey: "supportProject.hostinger" },
+  { name: "Railway", href: "https://railway.com?referralCode=QfZlHJ", offerKey: "supportProject.railway" },
+] as const;
+
+const SPONSORS = [
+  { name: "GitHub Sponsors", href: "https://github.com/sponsors/geiserx" },
+  { name: "Patreon", href: "https://www.patreon.com/geiser" },
+  { name: "Buy Me a Coffee", href: "https://www.buymeacoffee.com/geiser" },
+] as const;
+
+export function SupportProjectContent() {
+  const { t } = useI18n();
+  return (
+    <>
+      <p>{t("supportProject.intro")}</p>
+
+      <p>{t("supportProject.disclosure")}</p>
+      <ul>
+        {HOSTING.map((h) => (
+          <li key={h.name}>
+            <strong>{t(h.offerKey)}</strong>:{" "}
+            <a href={h.href} target="_blank" rel="sponsored noopener noreferrer" className="underline">{h.name}</a>
+          </li>
+        ))}
+      </ul>
+      <p>
+        <a href="https://geiserx.github.io/referrals/" target="_blank" rel="noopener noreferrer" className="underline">{t("supportProject.hub")}</a>
+      </p>
+
+      <p>
+        <a href="https://github.com/GeiserX/CashPilot" target="_blank" rel="noopener noreferrer" className="underline">CashPilot</a>: {t("supportProject.cashpilot")}
+      </p>
+
+      <p>
+        {t("supportProject.direct")}
+      </p>
+      <ul>
+        <li><a href="https://github.com/GeiserX/Pumperly" target="_blank" rel="noopener noreferrer" className="underline">GitHub</a></li>
+        {SPONSORS.map((s) => (
+          <li key={s.name}>
+            <a href={s.href} target="_blank" rel="noopener noreferrer" className="underline">{s.name}</a>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }
