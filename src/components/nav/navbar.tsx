@@ -255,7 +255,7 @@ export function Navbar({ selectedFuel, onFuelChange, geoState, onGeolocate }: Na
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 top-9 z-30 w-56 rounded-lg border border-white/10 bg-[#0c111b] py-1 shadow-xl">
+              <div className="absolute right-0 top-9 z-30 w-56 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain rounded-lg border border-white/10 bg-[#0c111b] py-1 shadow-xl">
                 {/* Language + Currency — mobile only */}
                 <div className="flex flex-col gap-2 border-b border-white/[0.06] px-3 py-2 md:hidden">
                   <select
