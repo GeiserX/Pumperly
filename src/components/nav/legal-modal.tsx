@@ -183,8 +183,8 @@ function SourcesContent() {
   );
 }
 
-// The hosting links are affiliate links, so the disclosure comes first, in
-// the same text size as the rest, and each link opens with what the user gets.
+// Some links are referral links, so one short note says so first, in the same
+// text size as the rest, and each hosting link opens with what the user gets.
 const HOSTING = [
   { name: "Hostinger VPS", href: "https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB", offerKey: "supportProject.hostinger" },
   { name: "Railway", href: "https://railway.com?referralCode=QfZlHJ", offerKey: "supportProject.railway" },
@@ -192,7 +192,6 @@ const HOSTING = [
 
 const SPONSORS = [
   { name: "GitHub Sponsors", href: "https://github.com/sponsors/geiserx" },
-  { name: "Patreon", href: "https://www.patreon.com/geiser" },
   { name: "Buy Me a Coffee", href: "https://www.buymeacoffee.com/geiser" },
 ] as const;
 
@@ -202,7 +201,7 @@ export function SupportProjectContent() {
     <>
       <p>{t("supportProject.intro")}</p>
 
-      <p>{t("supportProject.disclosure")}</p>
+      <p>{t("supportProject.note")}</p>
       <ul>
         {HOSTING.map((h) => (
           <li key={h.name}>

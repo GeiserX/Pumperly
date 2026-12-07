@@ -37,13 +37,14 @@ describe("Support page", () => {
     expect(screen.getByRole("heading", { level: 2, name: "menu.supportProject" })).toBeInTheDocument();
   });
 
-  it("puts the disclosure before the first affiliate link", () => {
+  it("puts the short referral note before every link", () => {
     const { container } = render(<LegalModal page="supportProject" onClose={() => {}} />);
     const html = container.innerHTML;
-    const disclosure = html.indexOf("supportProject.disclosure");
-    expect(disclosure).toBeGreaterThan(-1);
-    expect(html.indexOf("REFERRALCODE=")).toBeGreaterThan(disclosure);
-    expect(html.indexOf("referralCode=")).toBeGreaterThan(disclosure);
+    const note = html.indexOf("supportProject.note");
+    expect(note).toBeGreaterThan(-1);
+    expect(html.indexOf("<a ")).toBeGreaterThan(note);
+    expect(html.indexOf("REFERRALCODE=")).toBeGreaterThan(note);
+    expect(html.indexOf("referralCode=")).toBeGreaterThan(note);
   });
 
   it("leads each hosting link with the offer and marks it sponsored", () => {
@@ -62,8 +63,8 @@ describe("Support page", () => {
       "https://geiserx.github.io/referrals/",
       "https://github.com/GeiserX/CashPilot",
       "https://github.com/sponsors/geiserx",
-      "https://www.patreon.com/geiser",
       "https://www.buymeacoffee.com/geiser",
     ]));
+    expect(hrefs.some((h) => h?.includes("patreon"))).toBe(false);
   });
 });
