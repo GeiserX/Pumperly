@@ -48,10 +48,10 @@ describe("Navbar", () => {
     renderNavbar();
     fireEvent.click(screen.getByRole("button", { name: "menu.open" }));
 
-    for (const key of ["menu.darkMode", "menu.support", "menu.privacy", "menu.terms", "menu.sources"]) {
+    for (const key of ["menu.darkMode", "menu.support", "menu.privacy", "menu.terms", "menu.sources", "menu.tools"]) {
       expect(screen.getByText(key)).toBeInTheDocument();
     }
-    for (const literal of ["Dark mode", "Light mode", "Support", "Privacy Policy", "Terms of Service", "Data Sources"]) {
+    for (const literal of ["Dark mode", "Light mode", "Support", "Privacy Policy", "Terms of Service", "Data Sources", "Useful tools"]) {
       expect(screen.queryByText(literal)).not.toBeInTheDocument();
     }
   });

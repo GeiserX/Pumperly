@@ -30,3 +30,47 @@ describe("LegalModal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Tools page", () => {
+  it("titles it through its menu key", () => {
+    render(<LegalModal page="tools" onClose={() => {}} />);
+    expect(screen.getByRole("heading", { level: 2, name: "menu.tools" })).toBeInTheDocument();
+  });
+
+  it("leads with the tools and puts the muted affiliate note after every link", () => {
+    const { container } = render(<LegalModal page="tools" onClose={() => {}} />);
+    const html = container.innerHTML;
+    const note = screen.getByTestId("tools-note");
+    expect(note).toHaveTextContent("tools.note");
+    expect(note.className).toContain("text-[11px]");
+    const links = Array.from(container.querySelectorAll('a[target="_blank"]'));
+    expect(links.length).toBeGreaterThan(0);
+    for (const a of links) {
+      expect(a.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    expect(html.indexOf("REFERRALCODE=")).toBeGreaterThan(-1);
+    expect(html.indexOf("REFERRALCODE=")).toBeLessThan(html.indexOf("tools.support"));
+  });
+
+  it("names each hosting tool with its offer and marks it sponsored", () => {
+    render(<LegalModal page="tools" onClose={() => {}} />);
+    expect(screen.getByText(/tools\.hostinger/)).toBeInTheDocument();
+    expect(screen.getByText(/tools\.railway/)).toBeInTheDocument();
+    for (const name of ["Hostinger VPS", "Railway"]) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute("rel", expect.stringContaining("sponsored"));
+    }
+  });
+
+  it("keeps Support for direct sponsorship only", () => {
+    render(<LegalModal page="tools" onClose={() => {}} />);
+    expect(screen.getByRole("heading", { level: 3, name: "tools.support" })).toBeInTheDocument();
+    const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(expect.arrayContaining([
+      "https://geiserx.github.io/referrals/",
+      "https://github.com/GeiserX/CashPilot",
+      "https://github.com/sponsors/geiserx",
+      "https://www.buymeacoffee.com/geiser",
+    ]));
+    expect(hrefs.some((h) => h?.includes("patreon"))).toBe(false);
+  });
+});

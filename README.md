@@ -58,6 +58,17 @@ The full documentation lives at **[geiserx.github.io/Pumperly](https://geiserx.g
 
 [pumperly-mcp](https://github.com/GeiserX/pumperly-mcp) (MCP server), [pumperly-ha](https://github.com/GeiserX/pumperly-ha) (Home Assistant), [n8n-nodes-pumperly](https://github.com/GeiserX/n8n-nodes-pumperly) (n8n node, archived). Also listed on [awesome-europe](https://github.com/GeiserX/awesome-europe#readme) and [ArtifactHub](https://artifacthub.io/packages/helm/pumperly/pumperly).
 
+## Useful tools & discounts
+
+If you are running your own Pumperly instance, these tools and discounts pair well with it:
+
+- **[Hostinger VPS](https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB)** — a VPS to self-host Pumperly with Docker Compose; **up to 20% off** your first 12+ month plan for new customers (code `ZETQINFOOMAB`).
+- **[Railway](https://railway.com?referralCode=QfZlHJ)** — run Pumperly as a managed service; **$20 credit** when you upgrade to a paid plan.
+- **[CashPilot](https://github.com/GeiserX/CashPilot)** — another project by the same author: a self-hosted dashboard that puts idle homelab hardware to work.
+- More tools and discounts across GeiserX projects: **[geiserx.github.io/referrals](https://geiserx.github.io/referrals/)**, and the [Tools & Discounts page](https://geiserx.github.io/Pumperly/tools/) has the details.
+
+<sub>Some links above may be affiliate links — if you use them, the author may earn a small commission at no extra cost to you, which helps keep Pumperly maintained. Direct support: [GitHub Sponsors](https://github.com/sponsors/geiserx) · [Buy Me a Coffee](https://www.buymeacoffee.com/geiser).</sub>
+
 ## License
 
 [AGPL-3.0-or-later](https://github.com/GeiserX/Pumperly/blob/main/LICENSE). If you run a modified version as a network service, you must offer its source code to the users of that service.

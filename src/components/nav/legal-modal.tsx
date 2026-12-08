@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useI18n } from "@/lib/i18n";
 
 interface LegalModalProps {
-  page: "privacy" | "terms" | "sources";
+  page: "privacy" | "terms" | "sources" | "tools";
   onClose: () => void;
 }
 
@@ -43,6 +43,7 @@ export function LegalModal({ page, onClose }: LegalModalProps) {
           {page === "privacy" && <PrivacyContent />}
           {page === "terms" && <TermsContent />}
           {page === "sources" && <SourcesContent />}
+          {page === "tools" && <ToolsContent />}
         </div>
 
         <p className="mt-4 text-[11px] text-gray-400">
@@ -180,6 +181,54 @@ function SourcesContent() {
       </ul>
 
       <p>If you are a data provider and have concerns about how your data is used, please contact us at support@pumperly.com.</p>
+    </>
+  );
+}
+
+// Reader-first: the tools and what each one is good for come first, the direct
+// support links sit under their own small heading, and a muted one-line note at
+// the end says some links may be affiliate links.
+const TOOLS = [
+  { name: "Hostinger VPS", href: "https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB", offerKey: "tools.hostinger" },
+  { name: "Railway", href: "https://railway.com?referralCode=QfZlHJ", offerKey: "tools.railway" },
+] as const;
+
+const SPONSORS = [
+  { name: "GitHub Sponsors", href: "https://github.com/sponsors/geiserx" },
+  { name: "Buy Me a Coffee", href: "https://www.buymeacoffee.com/geiser" },
+] as const;
+
+export function ToolsContent() {
+  const { t } = useI18n();
+  return (
+    <>
+      <p>{t("tools.intro")}</p>
+      <ul>
+        {TOOLS.map((tool) => (
+          <li key={tool.name}>
+            <a href={tool.href} target="_blank" rel="sponsored noopener noreferrer" className="font-semibold underline">{tool.name}</a>: {t(tool.offerKey)}
+          </li>
+        ))}
+        <li>
+          <a href="https://github.com/GeiserX/CashPilot" target="_blank" rel="noopener noreferrer" className="font-semibold underline">CashPilot</a>: {t("tools.cashpilot")}
+        </li>
+      </ul>
+      <p>
+        <a href="https://geiserx.github.io/referrals/" target="_blank" rel="noopener noreferrer" className="underline">{t("tools.hub")}</a>
+      </p>
+
+      <h3>{t("tools.support")}</h3>
+      <p>{t("tools.direct")}</p>
+      <ul>
+        <li><a href="https://github.com/GeiserX/Pumperly" target="_blank" rel="noopener noreferrer" className="underline">GitHub</a></li>
+        {SPONSORS.map((s) => (
+          <li key={s.name}>
+            <a href={s.href} target="_blank" rel="noopener noreferrer" className="underline">{s.name}</a>
+          </li>
+        ))}
+      </ul>
+
+      <small data-testid="tools-note" className="mt-3 block text-[11px] leading-snug text-gray-400 dark:text-gray-500">{t("tools.note")}</small>
     </>
   );
 }

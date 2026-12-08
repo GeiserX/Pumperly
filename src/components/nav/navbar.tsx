@@ -96,7 +96,7 @@ function FuelSelect({ selectedFuel, onFuelChange, className }: { selectedFuel: F
 
 const navBtnCls = "flex h-7 w-7 shrink-0 items-center justify-center rounded border border-white/[0.08] transition-all hover:border-white/15 hover:bg-white/10";
 
-type LegalPage = "privacy" | "terms" | "sources" | null;
+type LegalPage = "privacy" | "terms" | "sources" | "tools" | null;
 
 export function Navbar({ selectedFuel, onFuelChange, geoState, onGeolocate }: NavbarProps) {
   const currentFuel = FUEL_TYPE_MAP.get(selectedFuel);
@@ -255,7 +255,7 @@ export function Navbar({ selectedFuel, onFuelChange, geoState, onGeolocate }: Na
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 top-9 z-30 w-56 rounded-lg border border-white/10 bg-[#0c111b] py-1 shadow-xl">
+              <div className="absolute right-0 top-9 z-30 w-56 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain rounded-lg border border-white/10 bg-[#0c111b] py-1 shadow-xl">
                 {/* Language + Currency — mobile only */}
                 <div className="flex flex-col gap-2 border-b border-white/[0.06] px-3 py-2 md:hidden">
                   <select
@@ -340,6 +340,13 @@ export function Navbar({ selectedFuel, onFuelChange, geoState, onGeolocate }: Na
                 >
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125" /></svg>
                   {t("menu.sources")}
+                </button>
+                <button
+                  onClick={() => { setLegalPage("tools"); closeMenu(); }}
+                  className="flex w-full items-center gap-3 px-3 py-2 text-[13px] text-gray-300 hover:bg-white/5"
+                >
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z" /><path strokeLinecap="round" strokeLinejoin="round" d="M6 6h.008v.008H6V6Z" /></svg>
+                  {t("menu.tools")}
                 </button>
               </div>
             )}
