@@ -31,6 +31,7 @@
 - [Glossary](<https://geiserx.github.io/Pumperly/reference/glossary/index.md>)
 - [Related projects](<https://geiserx.github.io/Pumperly/related/index.md>)
 - [Roadmap](<https://geiserx.github.io/Pumperly/roadmap/index.md>)
+- [Tools & Discounts](<https://geiserx.github.io/Pumperly/tools/index.md>)
 - [EV charging](<https://geiserx.github.io/Pumperly/using/ev-charging/index.md>)
 - [Share links and deep links](<https://geiserx.github.io/Pumperly/using/links/index.md>)
 - [The map](<https://geiserx.github.io/Pumperly/using/map/index.md>)

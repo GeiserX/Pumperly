@@ -139,7 +139,11 @@ flowchart LR
 - Configuration: [Countries and scrape schedule](<https://geiserx.github.io/Pumperly/configuration/countries-and-schedule/index.md>) · [Routing with Valhalla](<https://geiserx.github.io/Pumperly/configuration/routing-valhalla/index.md>) · [Geocoding with Photon](<https://geiserx.github.io/Pumperly/configuration/geocoding-photon/index.md>) · [API keys](<https://geiserx.github.io/Pumperly/configuration/api-keys/index.md>)
 - Operations: [Upgrading](<https://geiserx.github.io/Pumperly/operations/upgrading/index.md>) · [Backing up the database](<https://geiserx.github.io/Pumperly/operations/backup-and-restore/index.md>) · [Monitoring and troubleshooting](<https://geiserx.github.io/Pumperly/operations/troubleshooting/index.md>)
 - Reference: [Environment variables](<https://geiserx.github.io/Pumperly/reference/environment-variables/index.md>) · [HTTP API](<https://geiserx.github.io/Pumperly/reference/api/index.md>) · [Data model](<https://geiserx.github.io/Pumperly/reference/data-model/index.md>) · [Fuel types](<https://geiserx.github.io/Pumperly/reference/fuel-types/index.md>) · [Currencies and exchange rates](<https://geiserx.github.io/Pumperly/reference/currencies/index.md>) · [Glossary](<https://geiserx.github.io/Pumperly/reference/glossary/index.md>)
-- Project: [Roadmap](<https://geiserx.github.io/Pumperly/roadmap/index.md>) · [Related projects](<https://geiserx.github.io/Pumperly/related/index.md>) · [Development](<https://geiserx.github.io/Pumperly/development/index.md>)
+- Project: [Roadmap](<https://geiserx.github.io/Pumperly/roadmap/index.md>) · [Related projects](<https://geiserx.github.io/Pumperly/related/index.md>) · [Development](<https://geiserx.github.io/Pumperly/development/index.md>) · [Tools & Discounts](<https://geiserx.github.io/Pumperly/tools/index.md>)
+
+## Useful tools & discounts
+
+Looking for a VPS or a managed platform to run your own Pumperly instance? See [Tools & Discounts](<https://geiserx.github.io/Pumperly/tools/index.md>).
 
 ## License
 
