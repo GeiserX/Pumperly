@@ -62,7 +62,7 @@ The full documentation lives at **[geiserx.github.io/Pumperly](https://geiserx.g
 
 If you are running your own Pumperly instance, these tools and discounts pair well with it:
 
-- **[Hostinger VPS](https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB)** — a VPS to self-host Pumperly with Docker Compose; **up to 20% off** your first 12+ month plan (code `ZETQINFOOMAB`).
+- **[Hostinger VPS](https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB)** — a VPS to self-host Pumperly with Docker Compose; **up to 20% off** your first 12+ month plan for new customers (code `ZETQINFOOMAB`).
 - **[Railway](https://railway.com?referralCode=QfZlHJ)** — run Pumperly as a managed service; **$20 credit** when you upgrade to a paid plan.
 - **[CashPilot](https://github.com/GeiserX/CashPilot)** — another project by the same author: a self-hosted dashboard that puts idle homelab hardware to work.
 - More tools and discounts across GeiserX projects: **[geiserx.github.io/referrals](https://geiserx.github.io/referrals/)**, and the [Tools & Discounts page](https://geiserx.github.io/Pumperly/tools/) has the details.

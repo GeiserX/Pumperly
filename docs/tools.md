@@ -6,7 +6,7 @@ Tools and discounts that pair well with Pumperly, if you run your own instance. 
 
 | Tool | How it helps | Discount / code |
 |---|---|---|
-| [Hostinger VPS](https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB) | A VPS to self-host Pumperly with [Docker Compose](getting-started/docker-compose.md), or the [full stack](getting-started/full-stack.md) with routing and geocoding | **Up to 20% off** your first 12+ month plan (code `ZETQINFOOMAB`) |
+| [Hostinger VPS](https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB) | A VPS to self-host Pumperly with [Docker Compose](getting-started/docker-compose.md), or the [full stack](getting-started/full-stack.md) with routing and geocoding | **Up to 20% off** your first 12+ month plan for new customers (code `ZETQINFOOMAB`) |
 | [Railway](https://railway.com?referralCode=QfZlHJ) | Run Pumperly as a managed service, with no server to look after | **$20 credit** when you upgrade to a paid plan |
 
 ## Companion projects
