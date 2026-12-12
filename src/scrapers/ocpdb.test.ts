@@ -443,6 +443,20 @@ describe("mergeLocations", () => {
     expect(prices[0].price).toBe(0.79);
   });
 
+  it("keeps a fast fallback when a cheaper slow tariff shares the location", () => {
+    const { prices } = mergeLocations([site({ unpriced: 150, dc: 50, ac: 22 })], hpc);
+    expect(prices[0]).toMatchObject({ price: 0.79 });
+  });
+
+  it("keeps the fast fallback and its operator when merging a faster unpriced site", () => {
+    const { stations, prices } = mergeLocations(
+      [site({ ac: 22 }), site({ dc: 50 }, { operator: { name: "Operator A" } }), site({ unpriced: 150 })],
+      hpc,
+    );
+    expect(stations[0]).toMatchObject({ maxPowerKw: 150, brand: "Operator A" });
+    expect(prices[0]).toMatchObject({ price: 0.79 });
+  });
+
   // Like ocpdb-52.65288_9.21849 (Mer): 150 kW unpriced, 22 kW priced. An AC
   // rate next to "150 kW" would undersell the fast charge.
   it("leaves a DC pin unpriced rather than show an AC rate", () => {

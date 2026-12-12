@@ -453,24 +453,19 @@ export interface OcpdbParseStats {
 interface Offer {
   tariff: TariffSummary;
   operator: string | null;
-  /** Power of the EVSE the tariff was found on. */
-  powerKw: number | null;
 }
 
 // From here a charger counts as fast (DC). A fallback price must come from an
 // EVSE of the same class as the pin's power, or a 150 kW pin shows a 22 kW rate.
 const FAST_KW = 50;
 
-function sameClass(a: number | null | undefined, b: number | null | undefined): boolean {
-  return (a ?? 0) >= FAST_KW === (b ?? 0) >= FAST_KW;
-}
-
 interface Pin {
   station: RawStation;
   /** Cheapest tariff on the EVSEs at the pin's top power. */
   top: Offer | null;
-  /** Cheapest tariff on any EVSE: the fallback when no top-power EVSE is priced. */
-  any: Offer | null;
+  /** Keep a fallback for each power class until the final pin power is known. */
+  anyFast: Offer | null;
+  anySlow: Offer | null;
   /** The location's own name or street, which the pin's name is built from. */
   site: string;
 }
@@ -490,7 +485,7 @@ function pinName(operator: string | null, site: string, key: string): string {
  * the cheapest on the EVSEs at the pin's top power, so the price shown is the
  * one paid at the kW shown next to it (a 22 kW rate must not pass for the
  * 150 kW one). Only when none of those EVSEs is priced does the cheapest
- * tariff on any EVSE stand in. A pin is labelled with the operator whose
+ * tariff in the same class stand in. A pin is labelled with the operator whose
  * tariff it shows, so a driver never sees one operator's name next to
  * another's price. Pure: the merge, the filters and the derived externalId
  * all live here, so this is what the tests cover.
@@ -545,12 +540,14 @@ export function mergeLocations(
     const evsePower = evses.map((e) => maxSanePowerKw(e.connectors.map((c) => (c.max_electric_power ?? 0) / 1000)));
     const powerKw = maxSanePowerKw(evsePower);
     let top: Offer | null = null;
-    let any: Offer | null = null;
+    let anyFast: Offer | null = null;
+    let anySlow: Offer | null = null;
     for (let i = 0; i < evses.length; i++) {
       const t = tariffsByEvse.get(evses[i].uid);
       if (!t) continue;
-      const offer = { tariff: t, operator, powerKw: evsePower[i] };
-      any = cheaperOffer(offer, any);
+      const offer = { tariff: t, operator };
+      if ((evsePower[i] ?? 0) >= FAST_KW) anyFast = cheaperOffer(offer, anyFast);
+      else anySlow = cheaperOffer(offer, anySlow);
       if (powerKw != null && evsePower[i] === powerKw) top = cheaperOffer(offer, top);
     }
 
@@ -583,7 +580,8 @@ export function mergeLocations(
       } else if (powerKw != null && powerKw === target.station.maxPowerKw) {
         target.top = cheaperOffer(top, target.top);
       }
-      target.any = cheaperOffer(any, target.any);
+      target.anyFast = cheaperOffer(anyFast, target.anyFast);
+      target.anySlow = cheaperOffer(anySlow, target.anySlow);
       continue;
     }
 
@@ -605,7 +603,8 @@ export function mergeLocations(
         maxPowerKw: powerKw,
       },
       top,
-      any,
+      anyFast,
+      anySlow,
       site,
     };
     pins.push(pin);
@@ -617,10 +616,10 @@ export function mergeLocations(
   }
 
   const prices: RawFuelPrice[] = [];
-  for (const { station, top, any, site } of pins) {
+  for (const { station, top, anyFast, anySlow, site } of pins) {
     // No priced EVSE at the top power: a cheaper one of the same class may
     // stand in, never an AC rate on a DC pin (or the other way round).
-    const offer = top ?? (any && sameClass(any.powerKw, station.maxPowerKw) ? any : null);
+    const offer = top ?? ((station.maxPowerKw ?? 0) >= FAST_KW ? anyFast : anySlow);
     if (!offer) continue;
     const { tariff, operator } = offer;
     if (operator && operator !== station.brand) {
