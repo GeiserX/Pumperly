@@ -1,33 +1,66 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { useI18n } from "@/lib/i18n";
 
 interface LegalModalProps {
   page: "privacy" | "terms" | "sources" | "tools";
   onClose: () => void;
+  returnFocusRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
-export function LegalModal({ page, onClose }: LegalModalProps) {
+export function LegalModal({ page, onClose, returnFocusRef }: LegalModalProps) {
   const { t } = useI18n();
-  const backdropRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [onClose]);
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current!;
+    const trigger = returnFocusRef?.current ?? document.activeElement;
+    if (dialog.showModal) dialog.showModal();
+    else dialog.setAttribute("open", "");
+    closeRef.current?.focus();
+    return () => {
+      dialog.close?.();
+      if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true });
+    };
+  }, [returnFocusRef]);
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLDialogElement>) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onClose();
+      return;
+    }
+    if (e.key !== "Tab") return;
+    const controls = e.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), a[href]");
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (e.shiftKey && e.target === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && e.target === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
 
   const title = t(`menu.${page}`);
 
   return (
-    <div
-      ref={backdropRef}
-      onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+    <dialog
+      ref={dialogRef}
+      aria-modal="true"
+      aria-labelledby={titleId}
+      onKeyDown={handleKeyDown}
+      onCancel={onClose}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className="fixed inset-0 z-50 m-0 h-dvh max-h-none w-full max-w-none items-center justify-center bg-black/50 p-4 backdrop-blur-sm open:flex backdrop:bg-transparent"
     >
       <div className="relative max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-900">
         <button
+          ref={closeRef}
           onClick={onClose}
           aria-label={t("common.close")}
           className="absolute right-4 top-4 rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-300"
@@ -37,7 +70,7 @@ export function LegalModal({ page, onClose }: LegalModalProps) {
           </svg>
         </button>
 
-        <h2 className="mb-4 text-lg font-bold text-gray-900 dark:text-gray-100">{title}</h2>
+        <h2 id={titleId} className="mb-4 text-lg font-bold text-gray-900 dark:text-gray-100">{title}</h2>
 
         <div className="prose prose-sm max-w-none text-gray-600 dark:prose-invert dark:text-gray-300 [&_h3]:mt-4 [&_h3]:mb-2 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-gray-800 [&_h3]:dark:text-gray-200 [&_p]:mb-2 [&_p]:text-[13px] [&_p]:leading-relaxed [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:text-[13px] [&_li]:mb-1">
           {page === "privacy" && <PrivacyContent />}
@@ -50,7 +83,7 @@ export function LegalModal({ page, onClose }: LegalModalProps) {
           Last updated: October 2026 &middot; Contact: <a href="mailto:support@pumperly.com" className="underline">support@pumperly.com</a>
         </p>
       </div>
-    </div>
+    </dialog>
   );
 }
 
