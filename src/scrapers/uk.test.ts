@@ -9,6 +9,7 @@ describe("UKScraper", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
     vi.resetModules();
   });
@@ -74,8 +75,35 @@ describe("UKScraper", () => {
     expect(e10Price).toBeDefined();
     expect(e10Price!.price).toBeCloseTo(1.429, 3);
     expect(e10Price!.currency).toBe("GBP");
+    expect(e10Price!.reportedAt?.toISOString()).toBe("2026-04-24T08:00:00.000Z");
 
     expect(prices.find((p) => p.fuelType === "B7_PREMIUM")!.price).toBeCloseTo(1.529, 3);
+  });
+
+  it("keeps each retailer's London update time across repeated scrapes", async () => {
+    const { UKScraper } = await import("./uk");
+    const scraper = new UKScraper();
+    const feed = (site_id: string, last_updated: string) => Response.json({
+      last_updated,
+      stations: [{
+        site_id, brand: "Station A", address: "", postcode: "",
+        location: { latitude: 52, longitude: -1 }, prices: { E10: 145, B7: 155 },
+      }],
+    });
+    for (let run = 0; run < 2; run++) {
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(feed("a", "24/11/2026 10:15:30"))
+        .mockResolvedValueOnce(feed("b", "01/05/2026 10:15:30"))
+        .mockResolvedValueOnce(feed("d", "01/05/2026"))
+        .mockImplementation(async () => feed("c", "29/03/2026 01:30:00")); // skipped spring hour
+      const { prices, complete } = await scraper.fetch();
+      expect(prices.map((p) => p.reportedAt?.toISOString())).toEqual([
+        "2026-11-24T10:15:30.000Z", "2026-11-24T10:15:30.000Z",
+        "2026-05-01T09:15:30.000Z", "2026-05-01T09:15:30.000Z",
+        "2026-04-30T23:00:00.000Z", "2026-04-30T23:00:00.000Z",
+      ]);
+      expect(complete).toBe(false);
+    }
   });
 
   it("skips sentinel prices >= 900 pence", async () => {
