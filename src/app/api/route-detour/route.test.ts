@@ -131,13 +131,15 @@ describe("route-detour API", () => {
     expect(response.data.error).toBe("Invalid parameters");
   });
 
-  it("returns detourMin=-1 when getRouteDuration throws", async () => {
+  it.each(["%o%s", "a".repeat(129)])("logs a bounded literal ID and echoes the original on failure (case %#)", async (id) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { getRouteDuration } = await import("@/lib/valhalla");
-    vi.mocked(getRouteDuration).mockRejectedValue(new Error("Valhalla down"));
+    const error = new Error("Valhalla down");
+    vi.mocked(getRouteDuration).mockRejectedValueOnce(error);
 
     const { POST } = await import("./route");
     const response = (await POST(makeRequest({
-      stations: [{ id: "s1", lon: -3.5, lat: 40.3 }],
+      stations: [{ id, lon: -3.5, lat: 40.3 }],
       origin: [-3.7, 40.4],
       destination: [-0.37, 39.47],
       routeDuration: 3600,
@@ -146,7 +148,10 @@ describe("route-detour API", () => {
 
     const text = await response.text();
     const result = JSON.parse(text.trim());
-    expect(result.detourMin).toBe(-1);
+    const calls = [...warn.mock.calls];
+    warn.mockRestore();
+    expect(result).toEqual({ id, detourMin: -1 });
+    expect(calls).toEqual([["[route-detour] station %s failed:", id.slice(0, 128), error]]);
   });
 
   it("computes route-relative detour against before/after anchors", async () => {
