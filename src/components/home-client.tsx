@@ -25,6 +25,7 @@ interface Props {
   clusterStations: boolean;
   locale?: Locale;
   dictionary?: Dictionary;
+  contentLocale?: Locale;
 }
 
 type GeoState = "idle" | "loading" | "active" | "denied";
@@ -127,7 +128,7 @@ function overlayBox(el: HTMLElement): ScreenBox {
   };
 }
 
-export function HomeClient({ defaultFuel, center, zoom, clusterStations, locale, dictionary }: Props) {
+export function HomeClient({ defaultFuel, center, zoom, clusterStations, locale, dictionary, contentLocale }: Props) {
   // One-shot deep-link parse (mount only). Lazy initializer keeps it off re-renders.
   const [deepLink] = useState(readDeepLink);
   const [selectedFuel, setSelectedFuel] = useState<FuelType>(deepLink.fuel ?? deepLink.bareFuel ?? (defaultFuel as FuelType));
@@ -657,7 +658,7 @@ export function HomeClient({ defaultFuel, center, zoom, clusterStations, locale,
 
   return (
     <ThemeProvider>
-    <I18nProvider defaultLocale={locale} dictionary={dictionary}>
+    <I18nProvider defaultLocale={locale} dictionary={dictionary} contentLocale={contentLocale}>
     <CurrencyProvider>
     <main className="flex h-dvh w-screen flex-col overflow-hidden">
       <Navbar

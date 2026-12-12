@@ -121,7 +121,7 @@ Each of the 17 languages has a TypeScript dictionary in [`src/lib/dictionaries/`
 2. Use the key in the component with `t("search.origin")`. If the active dictionary lacks the key, `t()` returns the key itself. It never looks up individual keys in Spanish.
 3. Run `npx vitest run src/lib/i18n.test.ts`. The completeness test fails if any dictionary has a different set of keys from `es.ts` or contains an empty or whitespace-only value.
 
-A standalone provider without a supplied dictionary loads the selected language in the browser. If that import fails, it tries the Spanish dictionary. If neither loads, it displays the keys.
+The server and the standalone browser provider both try Spanish if the selected dictionary fails to load. The page language follows the loaded text, and the saved preference stays the same. If neither dictionary loads, the page displays the keys.
 
 ### Add a language
 

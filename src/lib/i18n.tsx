@@ -1,6 +1,6 @@
 "use client";
 
-import { loadDictionary, type Dictionary } from "./dictionaries";
+import { loadDictionaryWithLocale, type Dictionary, type LoadedDictionary } from "./dictionaries";
 import { languageCode } from "./language-code";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
@@ -51,10 +51,11 @@ function detectBrowserLocale(): Locale | null {
 interface ProviderProps {
   defaultLocale?: Locale;
   dictionary?: Dictionary;
+  contentLocale?: Locale;
   children: ReactNode;
 }
 
-export function I18nProvider({ defaultLocale, dictionary, children }: ProviderProps) {
+export function I18nProvider({ defaultLocale, dictionary, contentLocale, children }: ProviderProps) {
   // URL locale (from [locale] route param) is authoritative when provided.
   // Fall back to localStorage → browser detection → "es" only when no URL locale.
   const [detectedLocale] = useState<Locale>(() => {
@@ -69,20 +70,16 @@ export function I18nProvider({ defaultLocale, dictionary, children }: ProviderPr
 
   // Both pages supply their dictionary for SSR and hydration. A standalone
   // provider without page props can still follow the browser preference.
-  const [loaded, setLoaded] = useState<{ locale: Locale; strings: Dictionary } | null>(null);
-  const strings = dictionary ?? (loaded?.locale === locale ? loaded.strings : null);
+  const [loaded, setLoaded] = useState<(LoadedDictionary & { locale: Locale }) | null>(null);
+  const current = loaded?.locale === locale ? loaded : null;
+  const strings = dictionary ?? current?.dictionary;
+  const lang = (dictionary ? contentLocale : current?.contentLocale) ?? locale;
   useEffect(() => {
     if (dictionary) return;
     let active = true;
-    void loadDictionary(locale)
-      .catch(() => {
-        // If Spanish is unavailable too, let t() show keys instead of a blank page.
-        if (!active || locale === "es") return {};
-        return loadDictionary("es").catch(() => ({}));
-      })
-      .then((strings) => {
-        if (active) setLoaded({ locale, strings });
-      });
+    void loadDictionaryWithLocale(locale).then((result) => {
+      if (active) setLoaded({ locale, ...result });
+    });
     return () => { active = false; };
   }, [dictionary, locale]);
 
@@ -100,11 +97,11 @@ export function I18nProvider({ defaultLocale, dictionary, children }: ProviderPr
     window.location.href = `/${l}${rest}${search}${hash}`;
   }, []);
 
-  // Sync <html lang> and ensure cookie exists for middleware (covers fresh visitors)
+  // Label the rendered text while keeping the visitor's requested language.
   useEffect(() => {
-    document.documentElement.lang = locale;
+    document.documentElement.lang = lang;
     document.cookie = `pumperly-locale=${locale};path=/;max-age=${60 * 60 * 24 * 365};samesite=lax`;
-  }, [locale]);
+  }, [lang, locale]);
 
   const t = useCallback((key: string) => {
     return strings?.[key] ?? key;

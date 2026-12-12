@@ -1,5 +1,8 @@
 import type { Viewport } from "next";
 import { headers } from "next/headers";
+import { loadDictionaryWithLocale } from "@/lib/dictionaries";
+import type { Locale } from "@/lib/i18n";
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "@/lib/og-translations";
 import "./globals.css";
 
 const deployedWebsiteIds = new Map([
@@ -21,7 +24,10 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const h = await headers();
-  const lang = h.get("x-pumperly-locale") || "es";
+  const locale = h.get("x-pumperly-locale") as Locale | null;
+  const lang = locale && SUPPORTED_LOCALES.includes(locale)
+    ? (await loadDictionaryWithLocale(locale)).contentLocale
+    : DEFAULT_LOCALE;
   const websiteId = deployedWebsiteIds.get(h.get("host") ?? "");
 
   return (
