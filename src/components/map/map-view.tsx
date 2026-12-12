@@ -16,7 +16,7 @@ import { RouteLayer } from "./route-layer";
 import { CountryMarkers } from "./country-markers";
 import { MapStatus, type MapStationsStatus } from "./map-status";
 import { useI18n } from "@/lib/i18n";
-import { useConvertedStations } from "@/lib/currency";
+import { useConvertedStations, useCurrency } from "@/lib/currency";
 import { useTheme } from "@/lib/theme";
 import type { PlannedStopMarker } from "@/components/search/refuel-planner";
 // Serve MapLibre's module worker ourselves. Before maplibre-gl 6.13 the bundler
@@ -113,6 +113,7 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
     ? (corridorPerRoute[primaryRouteIndex] || EMPTY_COLLECTION)
     : bboxStations;
   // Convert all prices to the user's selected currency
+  const { currency } = useCurrency();
   const displayStations = useConvertedStations(rawDisplayStations);
 
   const filteredStations: StationsGeoJSONCollection = useMemo(() => {
@@ -122,13 +123,13 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
       return real != null ? { ...f, properties: { ...f.properties, detourMin: real } } : f;
     });
     if (maxPrice != null) {
-      features = features.filter((f) => f.properties.price == null || f.properties.price <= maxPrice);
+      features = features.filter((f) => f.properties.currency !== currency || f.properties.price == null || f.properties.price <= maxPrice);
     }
     if (maxDetour != null && routes) {
       features = features.filter((f) => f.properties.detourMin == null || (f.properties.detourMin >= 0 && f.properties.detourMin <= maxDetour));
     }
     return { type: "FeatureCollection", features };
-  }, [displayStations, detourMap, maxPrice, maxDetour, routes]);
+  }, [displayStations, currency, detourMap, maxPrice, maxDetour, routes]);
 
   // Convert primary corridor stations for the station list panel
   const rawPrimaryStations = (routes && corridorPerRoute[primaryRouteIndex]) || EMPTY_COLLECTION;

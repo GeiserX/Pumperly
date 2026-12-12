@@ -17,13 +17,13 @@ interface PriceFilterProps {
   legendMax: number | null;
 }
 
-function priceRange(collection: StationsGeoJSONCollection, cap: number | null) {
+function priceRange(collection: StationsGeoJSONCollection, currency: string, cap: number | null) {
   let min: number | null = null;
   let max: number | null = null;
   let pricedCount = 0;
   for (const f of collection.features) {
     const p = f.properties.price;
-    if (p == null || (cap != null && p > cap)) continue;
+    if (f.properties.currency !== currency || p == null || (cap != null && p > cap)) continue;
     pricedCount++;
     if (min == null || p < min) min = p;
     if (max == null || p > max) max = p;
@@ -51,14 +51,14 @@ export function PriceFilter({
     }
   }, [currency, onMaxPriceChange]);
 
-  const { min, max, pricedCount } = useMemo(() => priceRange(stations, null), [stations]);
+  const { min, max, pricedCount } = useMemo(() => priceRange(stations, currency, null), [stations, currency]);
 
   // The ends of the legend name only stations that are drawn: without the
   // stations hidden by the max-price filter (and, on a route, by the detour
   // filter, which only drawnStations reflects).
   const drawn = useMemo(
-    () => priceRange(drawnStations ?? stations, maxPrice),
-    [drawnStations, stations, maxPrice],
+    () => priceRange(drawnStations ?? stations, currency, maxPrice),
+    [drawnStations, stations, currency, maxPrice],
   );
 
   // Build gradient string for the color legend
@@ -69,7 +69,7 @@ export function PriceFilter({
     }).join(", ");
   }, []);
 
-  const hasLegend = (legendMin != null && legendMax != null) || (maxPrice != null && min != null && max != null);
+  const hasLegend = (drawn.min != null && legendMin != null && legendMax != null) || (maxPrice != null && min != null && max != null);
   const hasFilter = min != null && max != null && pricedCount >= 2 && max - min >= 0.005;
 
   if (!hasLegend && !hasFilter && maxPrice == null) return null;
@@ -93,7 +93,7 @@ export function PriceFilter({
 
   const filteredCount = isActive
     ? stations.features.filter(
-        (f) => f.properties.price != null && f.properties.price <= maxPrice,
+        (f) => f.properties.currency === currency && f.properties.price != null && f.properties.price <= maxPrice,
       ).length
     : pricedCount;
 

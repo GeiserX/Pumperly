@@ -490,6 +490,18 @@ describe("SearchPanel — route sheet summary and retry", () => {
     expect(within(sheet).getAllByText("stations.loading")).toHaveLength(2);
   });
 
+  it("omits the cheapest summary when native prices cannot be compared", async () => {
+    stubViewport(true);
+    const foreign = station("b", "Station B", 6.5);
+    foreign.properties.currency = "PLN";
+    renderPanel({
+      routes: [ROUTE], initialRoute: INITIAL, maxPrice: 2,
+      primaryStations: { ...EMPTY, features: [station("a", "Station A", 1.5), foreign] },
+    });
+    const sheet = await screen.findByRole("region", { name: "sheet.routeAndStations" });
+    expect(sheet).not.toHaveTextContent("cheapest Station");
+  });
+
   it("shows the cheapest station's name and price in the summary", async () => {
     stubViewport(true);
     renderPanel({

@@ -81,6 +81,21 @@ function renderResults(props: Partial<React.ComponentProps<typeof StationResults
 }
 
 describe("StationResults", () => {
+  it("uses native precision and currency for the average and differences", () => {
+    renderResults({ avgPrice: 6.5, stationList: [
+      makeStation("a", { price: 6.4, currency: "PLN" }),
+      makeStation("b", { price: 6.6, currency: "PLN" }),
+    ] });
+    expect(screen.getByText("stations.avg 6.50 zł/L")).toBeInTheDocument();
+    expect(screen.getByText("−0.10 zł/L stations.vsAvg")).toBeInTheDocument();
+  });
+
+  it("does not show an average or differences for mixed currencies", () => {
+    renderResults({ avgPrice: 4, stationList: [makeStation("a"), makeStation("b", { price: 6.5, currency: "PLN" })] });
+    expect(screen.queryByText(/stations.avg/)).toBeNull();
+    expect(screen.queryByText(/stations.vsAvg/)).toBeNull();
+  });
+
   it("exposes the selected sort order and detour basis", () => {
     renderResults({ sortBy: "km", detourBasis: "any" });
     expect(screen.getByRole("button", { name: "stations.sortKm", pressed: true })).toBeInTheDocument();

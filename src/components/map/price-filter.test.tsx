@@ -26,6 +26,14 @@ function stations(prices: number[]): StationsGeoJSONCollection {
 }
 
 describe("PriceFilter", () => {
+  it("excludes native amounts in another currency from the slider and legend", () => {
+    const mixed = stations([1, 6]);
+    mixed.features[1].properties.currency = "PLN";
+    render(<PriceFilter stations={mixed} maxPrice={null} onMaxPriceChange={vi.fn()} legendMin={1} legendMax={1} />);
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(screen.queryByText("6.000 €")).toBeNull();
+  });
+
   it.each([[], [2], [2, 2.001], [1, 1.25]])("keeps Clear available when the range changes (%#)", (...prices) => {
     const change = vi.fn();
     render(

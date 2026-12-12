@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { StationGeoJSON, StationsGeoJSONCollection } from "@/types/station";
 
 // i18n: echo the key back so we can assert on stable identifiers.
@@ -204,6 +204,28 @@ describe("NearbyCheapest", () => {
       </CurrencyProvider>,
     );
     await waitFor(() => expect(onLoaded).toHaveBeenCalledTimes(1));
-    expect(onLoaded.mock.calls[0][0].map((s: StationGeoJSON) => s.properties.id)).toEqual(["a"]);
+    expect(onLoaded.mock.calls[0][0].map((s: StationGeoJSON) => s.properties.id)).toEqual(["a", "b"]);
+    expect(screen.queryByText("nearby.cheapest")).toBeNull();
+    expect(screen.getByText(/CHF/)).toBeInTheDocument();
+  });
+
+  it("reports fallback rows before the map deadline even if rates hang", async () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem("pumperly-currency", "EUR");
+      const features = [station("a", "Station A", north(1), 1.75, "CHF")];
+      fetchMock.mockImplementation(async (url: string) => url.includes("exchange-rates")
+        ? new Promise(() => {}) : Response.json({ type: "FeatureCollection", features }));
+      const onLoaded = vi.fn();
+      render(<CurrencyProvider>
+        <NearbyCheapest userLocation={ME} selectedFuel="B7" onFlyTo={() => {}} onLoaded={onLoaded} />
+      </CurrencyProvider>);
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(onLoaded).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+      expect(onLoaded).toHaveBeenCalledWith(features);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

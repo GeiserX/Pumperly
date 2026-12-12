@@ -3,6 +3,7 @@
 import type { Route } from "@/components/map/route-layer";
 import type { StationGeoJSON } from "@/types/station";
 import { useI18n } from "@/lib/i18n";
+import { priceCurrency } from "@/lib/geo";
 import { useCurrency, CURRENCIES } from "@/lib/currency";
 import { CorridorSlider } from "./corridor-slider";
 
@@ -50,7 +51,11 @@ export function StationResults({
   onStationSelect,
 }: StationResultsProps) {
   const { t } = useI18n();
-  const { symbol: currencySymbol, formatPrice } = useCurrency();
+  const { formatPrice } = useCurrency();
+  const code = priceCurrency(stationList);
+  const info = CURRENCIES.find((c) => c.code === code);
+  const currencySymbol = info?.symbol ?? code;
+  const formatAverage = (amount: number) => amount.toFixed(info?.decimals ?? 3);
 
   return (
     <div className="mt-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-black/[0.06] bg-white/90 shadow-xl shadow-black/[0.08] ring-1 ring-black/[0.03] backdrop-blur-xl dark:border-white/[0.07] dark:bg-gray-900/90 dark:shadow-black/40 dark:ring-white/[0.04]">
@@ -58,9 +63,9 @@ export function StationResults({
         <span className="text-xs font-bold uppercase tracking-wide text-gray-700 dark:text-gray-200">
           {t("stations.title")} <span className="font-semibold text-gray-500 dark:text-gray-400">({stationList.length})</span>
         </span>
-        {avgPrice != null && (
+        {code && avgPrice != null && (
           <span className="text-[10px] font-medium text-gray-500 dark:text-gray-400">
-            {t("stations.avg")} {formatPrice(avgPrice)} {currencySymbol}{stationList[0]?.properties.fuelType === "EV" ? "/kWh" : "/L"}
+            {t("stations.avg")} {formatAverage(avgPrice)} {currencySymbol}{stationList[0]?.properties.fuelType === "EV" ? "/kWh" : "/L"}
           </span>
         )}
       </div>
@@ -205,12 +210,12 @@ export function StationResults({
                     detoursLoading && <span className="text-[10px] text-gray-300 animate-pulse dark:text-gray-600">...</span>
                   )}
                 </div>
-                {avgPrice != null && station.properties.price != null && (() => {
+                {code && avgPrice != null && station.properties.price != null && (() => {
                   const diff = station.properties.price - avgPrice;
                   if (Math.abs(diff) < 0.001) return null;
                   // "−0.243 €/L vs avg": the unit and what it compares to. On its
                   // own line so the right column stays narrow and the name readable.
-                  const label = `${formatPrice(Math.abs(diff))} ${currencySymbol}${station.properties.fuelType === "EV" ? "/kWh" : "/L"} ${t("stations.vsAvg")}`;
+                  const label = `${formatAverage(Math.abs(diff))} ${currencySymbol}${station.properties.fuelType === "EV" ? "/kWh" : "/L"} ${t("stations.vsAvg")}`;
                   return diff < 0
                     ? <div className="text-[10px] font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{"\u2212"}{label}</div>
                     : <div className="text-[10px] tabular-nums text-gray-500 dark:text-gray-400">+{label}</div>;
