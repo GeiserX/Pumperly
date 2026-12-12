@@ -53,7 +53,7 @@ The **key** column is the name the scheduler and the logs use for the scraper. T
 | Poland | `PL` | [Fuelo.net](<https://geiserx.github.io/Pumperly/data/fuel-sources/index.md#fuelo>) | PLN | 12 h | E5 | Paused |
 | Portugal | `PT` | [DGEG](<https://geiserx.github.io/Pumperly/data/fuel-sources/index.md#portugal>) | EUR | 12 h | B7 | Running |
 | Romania | `RO` | [Peco Online](<https://geiserx.github.io/Pumperly/data/fuel-sources/index.md#romania>) | RON | 12 h | B7 | Running |
-| Serbia | `RS` | [NIS and cenagoriva.rs](<https://geiserx.github.io/Pumperly/data/fuel-sources/index.md#serbia>) | RSD | 12 h | E5 | Running |
+| Serbia | `RS` | [NIS and CenaGoriva.com](<https://geiserx.github.io/Pumperly/data/fuel-sources/index.md#serbia>) | RSD | 12 h | E5 | Running |
 | Slovakia | `SK` | [Fuelo.net](<https://geiserx.github.io/Pumperly/data/fuel-sources/index.md#fuelo>) | EUR | 12 h | E5 | Paused |
 | Slovenia | `SI` | [goriva.si](<https://geiserx.github.io/Pumperly/data/fuel-sources/index.md#slovenia>) | EUR | 6 h | B7 | Running |
 | Spain | `ES` | [MITECO](<https://geiserx.github.io/Pumperly/data/fuel-sources/index.md#spain>) | EUR | 12 h | B7 | Running |

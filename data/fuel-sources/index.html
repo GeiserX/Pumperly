@@ -3565,7 +3565,7 @@
 <li><strong>The brand stays empty.</strong> The feed gives the brand only as a numeric franchise id, which the scraper does not map.</li>
 </ul>
 <h3 id="spain">Spain<a class="headerlink" href="#spain" title="Permanent link">&para;</a></h3>
-<p>MITECO, the Spanish ministry for the ecological transition, publishes every station and its prices through one REST endpoint. The list holds about 12,000 stations.</p>
+<p>MITECO, the Spanish ministry for the ecological transition, publishes every station and its prices through one REST endpoint on <code>energia.serviciosmin.gob.es</code>. The list holds about 12,000 stations.</p>
 <table>
 <thead>
 <tr>
@@ -3667,6 +3667,7 @@
 <li><strong>Numbers use a decimal comma.</strong> Coordinates and prices both arrive as strings like <code>38,1234</code>.</li>
 <li><strong>No region is filtered out.</strong> The coordinate check spans the Canary and Balearic Islands, Ceuta and Melilla.</li>
 <li><strong>The response is checked before use.</strong> A reply whose <code>ResultadoConsulta</code> is not <code>OK</code>, or whose station list is empty, fails the run.</li>
+<li><strong>The old host is gone.</strong> The same API on <code>sedeaplicaciones.minetur.gob.es</code> answers HTTP 503 since December 2026.</li>
 </ul>
 <h3 id="taiwan">Taiwan<a class="headerlink" href="#taiwan" title="Permanent link">&para;</a></h3>
 <p>CPC Corporation, Taiwan's state oil company, publishes its national list prices and its station list as open data. List prices are set nationally and revised weekly.</p>
@@ -4234,7 +4235,7 @@
 <li><strong>Station ids are not unique upstream.</strong> The same <code>Id</code> can mean two different stations, or one station listed twice. The scraper adds the coordinates to every id, in the form <code>Id@lat,lng</code>, so each station keeps a stable identity.</li>
 </ul>
 <h3 id="serbia">Serbia<a class="headerlink" href="#serbia" title="Permanent link">&para;</a></h3>
-<p>Serbia has no station-level price feed. The scraper combines two sources. It reads station locations and the fuels each station sells from the NIS Gazprom station map. Then it reads each brand's price per fuel from cenagoriva.rs, which lists one price per chain.</p>
+<p>Serbia has no station-level price feed, and NIS does not publish its pump prices. The scraper combines two sources. It reads station locations and the fuels each station sells from the NIS Gazprom station map. Then it reads national prices from the free JSON API of CenaGoriva.com (<code>https://www.cenagoriva.com/api/prices</code>). It uses only BMB 95 and Evro dizel: the maximum retail price the Ministry of Internal and Foreign Trade sets every Friday. The chains sell at that maximum.</p>
 <table>
 <thead>
 <tr>
@@ -4269,44 +4270,30 @@
 <thead>
 <tr>
 <th>NIS fuel</th>
-<th>cenagoriva.rs page</th>
+<th>CenaGoriva.com price</th>
 <th>Code</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>EVRO PREMIJUM BMB-95</td>
-<td>BMB 95</td>
+<td><code>bmb95</code>, the ministry maximum</td>
 <td><code>E5</code></td>
 </tr>
 <tr>
-<td>EBMB100 GDRIVE100</td>
-<td>BMB 100</td>
-<td><code>E5_98</code></td>
-</tr>
-<tr>
 <td>EVRO DIZEL</td>
-<td>Evro Dizel</td>
+<td><code>evrodizel</code>, the ministry maximum</td>
 <td><code>B7</code></td>
-</tr>
-<tr>
-<td>G-DRIVE DIZEL</td>
-<td>Evro Dizel Premium</td>
-<td><code>B7_PREMIUM</code></td>
-</tr>
-<tr>
-<td>AUTOGAS TNG</td>
-<td>TNG</td>
-<td><code>LPG</code></td>
 </tr>
 </tbody>
 </table>
 <p>Things to know:</p>
 <ul>
 <li><strong>Only NIS Petrol and Gazprom Petrol stations appear.</strong> The scraper reads locations from the NIS map only.</li>
-<li><strong>Prices are chain prices, not station prices.</strong> Both brands take the <code>nis</code> price from cenagoriva.rs. Serbian fuel prices are regulated and close to uniform within a chain.</li>
-<li><strong>Some fuels have locations but no price.</strong> NIS lists CNG and AdBlue, but cenagoriva.rs has no page for them, so they are not priced.</li>
-<li><strong>A failing price page drops one fuel.</strong> It is logged and skipped, and that fuel has no prices until the next good run.</li>
+<li><strong>Prices are national prices, not station prices.</strong> Every NIS and Gazprom station that sells a fuel gets the same price for it.</li>
+<li><strong>Some fuels have locations but no price.</strong> NIS publishes no price for BMB 100, autogas, G-Drive, CNG or AdBlue. The API's BMB 100 (cheapest chain) and autogas (national average) figures are not NIS prices, so those fuels are not priced.</li>
+<li><strong>Stale or failed price data is refused.</strong> The run aborts and keeps the stored stations and prices when the API fails, answers in another currency, was last updated more than 10 days ago, or announced its next price change more than 3 days ago.</li>
+<li><strong>cenagoriva.rs is not used any more.</strong> It was the price source until its domain expired on 1 December 2026.</li>
 </ul>
 <h3 id="sweden">Sweden<a class="headerlink" href="#sweden" title="Permanent link">&para;</a></h3>
 <p>bensinpriser.nu is Sweden's long-running community price site. Its map loads every station from one bulk JSON feed, and the scraper reads that feed in one request. The site's <code>robots.txt</code> allows every path.</p>

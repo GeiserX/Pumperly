@@ -379,7 +379,7 @@ Things to know:
 
 ### Spain
 
-MITECO, the Spanish ministry for the ecological transition, publishes every station and its prices through one REST endpoint. The list holds about 12,000 stations.
+MITECO, the Spanish ministry for the ecological transition, publishes every station and its prices through one REST endpoint on `energia.serviciosmin.gob.es`. The list holds about 12,000 stations.
 
 |  |  |
 | --- | --- |
@@ -411,6 +411,7 @@ Things to know:
 - **Numbers use a decimal comma.** Coordinates and prices both arrive as strings like `38,1234`.
 - **No region is filtered out.** The coordinate check spans the Canary and Balearic Islands, Ceuta and Melilla.
 - **The response is checked before use.** A reply whose `ResultadoConsulta` is not `OK`, or whose station list is empty, fails the run.
+- **The old host is gone.** The same API on `sedeaplicaciones.minetur.gob.es` answers HTTP 503 since December 2026.
 
 ### Taiwan
 
@@ -631,7 +632,7 @@ Things to know:
 
 ### Serbia
 
-Serbia has no station-level price feed. The scraper combines two sources. It reads station locations and the fuels each station sells from the NIS Gazprom station map. Then it reads each brand's price per fuel from cenagoriva.rs, which lists one price per chain.
+Serbia has no station-level price feed, and NIS does not publish its pump prices. The scraper combines two sources. It reads station locations and the fuels each station sells from the NIS Gazprom station map. Then it reads national prices from the free JSON API of CenaGoriva.com (`https://www.cenagoriva.com/api/prices`). It uses only BMB 95 and Evro dizel: the maximum retail price the Ministry of Internal and Foreign Trade sets every Friday. The chains sell at that maximum.
 
 |  |  |
 | --- | --- |
@@ -641,20 +642,18 @@ Serbia has no station-level price feed. The scraper combines two sources. It rea
 | Every | 12 h |
 | API key | None |
 
-| NIS fuel | cenagoriva.rs page | Code |
+| NIS fuel | CenaGoriva.com price | Code |
 | --- | --- | --- |
-| EVRO PREMIJUM BMB-95 | BMB 95 | `E5` |
-| EBMB100 GDRIVE100 | BMB 100 | `E5_98` |
-| EVRO DIZEL | Evro Dizel | `B7` |
-| G-DRIVE DIZEL | Evro Dizel Premium | `B7_PREMIUM` |
-| AUTOGAS TNG | TNG | `LPG` |
+| EVRO PREMIJUM BMB-95 | `bmb95`, the ministry maximum | `E5` |
+| EVRO DIZEL | `evrodizel`, the ministry maximum | `B7` |
 
 Things to know:
 
 - **Only NIS Petrol and Gazprom Petrol stations appear.** The scraper reads locations from the NIS map only.
-- **Prices are chain prices, not station prices.** Both brands take the `nis` price from cenagoriva.rs. Serbian fuel prices are regulated and close to uniform within a chain.
-- **Some fuels have locations but no price.** NIS lists CNG and AdBlue, but cenagoriva.rs has no page for them, so they are not priced.
-- **A failing price page drops one fuel.** It is logged and skipped, and that fuel has no prices until the next good run.
+- **Prices are national prices, not station prices.** Every NIS and Gazprom station that sells a fuel gets the same price for it.
+- **Some fuels have locations but no price.** NIS publishes no price for BMB 100, autogas, G-Drive, CNG or AdBlue. The API's BMB 100 (cheapest chain) and autogas (national average) figures are not NIS prices, so those fuels are not priced.
+- **Stale or failed price data is refused.** The run aborts and keeps the stored stations and prices when the API fails, answers in another currency, was last updated more than 10 days ago, or announced its next price change more than 3 days ago.
+- **cenagoriva.rs is not used any more.** It was the price source until its domain expired on 1 December 2026.
 
 ### Sweden
 
