@@ -69,12 +69,18 @@ describe("stations API", () => {
     expect(f.properties.reportedAt).toBe("2026-04-20T10:00:00.000Z");
   });
 
-  it("flags a full bounding box result at the collection level", async () => {
-    vi.mocked(prisma.$queryRawUnsafe).mockResolvedValue(Array(20000).fill(mockRow));
-    const request = makeRequest({ bbox: "-4,39,-3,41", fuel: "B7" });
+  it.each([
+    { count: 20000, fuel: "B7" },
+    { count: 20001, fuel: "EV" },
+  ])("flags only omitted matches for $count $fuel rows", async ({ count, fuel }) => {
+    vi.mocked(prisma.$queryRawUnsafe).mockResolvedValue(Array(count).fill(mockRow));
+    const request = makeRequest({ bbox: "-4,39,-3,41", fuel });
     const response = await GET(request as Parameters<typeof GET>[0]);
-    const { data } = response as unknown as { data: { truncated?: boolean } };
-    expect(data.truncated).toBe(true);
+    const { data } = response as unknown as { data: { truncated?: boolean; features: unknown[] } };
+    expect(data.features).toHaveLength(20000);
+    if (count > 20000) expect(data.truncated).toBe(true);
+    else expect(data).not.toHaveProperty("truncated");
+    expect(vi.mocked(prisma.$queryRawUnsafe).mock.calls[0][0]).toContain("LIMIT 20001");
   });
 
   it("sets cache-control header", async () => {

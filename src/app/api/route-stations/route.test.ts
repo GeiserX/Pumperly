@@ -121,7 +121,6 @@ describe("route-stations API", () => {
     expect(sql).not.toContain("ST_LineSubstring");
     expect(sql).not.toContain("ST_Length");
     expect(sql).toContain("ORDER BY route_fraction");
-    expect(sql).toContain("LIMIT 5000");
     expect(sql).toContain("JOIN LATERAL");
     // Fuel branch binds: WKT=$1, dx=$2, dy=$3, meters=$4, fuel=$5.
     expect(sql).toContain("fuel_type = $5");
@@ -130,13 +129,19 @@ describe("route-stations API", () => {
     expect(sql).not.toContain("ST_GeomFromText($1, 4326)::geography");
   });
 
-  it("flags a full corridor result at the collection level", async () => {
+  it.each([
+    { count: 5000, fuel: "B7" },
+    { count: 5001, fuel: "EV" },
+  ])("flags only omitted matches for $count $fuel rows", async ({ count, fuel }) => {
     const { prisma } = await import("@/lib/db");
-    vi.mocked(prisma.$queryRawUnsafe).mockResolvedValueOnce(Array(5000).fill(mockStationRow));
+    vi.mocked(prisma.$queryRawUnsafe).mockResolvedValueOnce(Array(count).fill(mockStationRow));
     const { POST } = await import("./route");
-    const response = await POST(makeRequest(validBody) as Parameters<typeof POST>[0]);
-    const { data } = response as unknown as { data: { truncated?: boolean } };
-    expect(data.truncated).toBe(true);
+    const response = await POST(makeRequest({ ...validBody, fuel }) as Parameters<typeof POST>[0]);
+    const { data } = response as unknown as { data: { truncated?: boolean; features: unknown[] } };
+    expect(data.features).toHaveLength(5000);
+    if (count > 5000) expect(data.truncated).toBe(true);
+    else expect(data).not.toHaveProperty("truncated");
+    expect(vi.mocked(prisma.$queryRawUnsafe).mock.calls[0][0]).toContain("LIMIT 5001");
   });
 
   it("retains native prices when the feed is unavailable", async () => {
@@ -200,7 +205,6 @@ describe("route-stations API", () => {
     expect(sql).toContain("ST_LineLocatePoint(r.g, s.geom) AS route_fraction");
     expect(sql).not.toContain("ST_LineSubstring");
     expect(sql).not.toContain("ST_Length");
-    expect(sql).toContain("LIMIT 5000");
     expect(sql).toContain("LEFT JOIN LATERAL");
     expect(sql).toContain("fuel_type = 'EV'");
     expect(sql).toContain("s.max_power_kw::int AS max_power_kw");
