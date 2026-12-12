@@ -146,7 +146,8 @@ export async function POST(request: NextRequest) {
       return { id: s.id, detourMin };
     } catch (err) {
       // Bound only the log entry. Clients match responses by the full ID.
-      console.warn("[route-detour] station %s failed:", s.id.slice(0, 128), err);
+      // JSON quoting keeps line breaks in an ID from faking extra log lines.
+      console.warn("[route-detour] station %s failed:", JSON.stringify(s.id.slice(0, 128)), err);
       return { id: s.id, detourMin: -1 };
     }
   }

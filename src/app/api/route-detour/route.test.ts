@@ -131,7 +131,7 @@ describe("route-detour API", () => {
     expect(response.data.error).toBe("Invalid parameters");
   });
 
-  it.each(["%o%s", "a".repeat(129)])("logs a bounded literal ID and echoes the original on failure (case %#)", async (id) => {
+  it.each(["%o%s", "a".repeat(129), "x\n[route-detour] station y failed:"])("logs a bounded literal ID and echoes the original on failure (case %#)", async (id) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { getRouteDuration } = await import("@/lib/valhalla");
     const error = new Error("Valhalla down");
@@ -151,7 +151,8 @@ describe("route-detour API", () => {
     const calls = [...warn.mock.calls];
     warn.mockRestore();
     expect(result).toEqual({ id, detourMin: -1 });
-    expect(calls).toEqual([["[route-detour] station %s failed:", id.slice(0, 128), error]]);
+    expect(calls).toEqual([["[route-detour] station %s failed:", JSON.stringify(id.slice(0, 128)), error]]);
+    expect(calls[0][1]).not.toContain("\n");
   });
 
   it("computes route-relative detour against before/after anchors", async () => {

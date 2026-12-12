@@ -143,6 +143,7 @@ export function useDetourStream({ primaryStations, routeState, detourBasis }: Us
             // Retry this batch once. The API gives seconds until its minute window resets.
             const seconds = Number(res.headers.get("Retry-After"));
             const delayMs = seconds > 0 && seconds <= 60 ? seconds * 1000 : 60_000;
+            void res.body?.cancel().catch(() => {});
             await new Promise<void>((resolve) => {
               const timer = setTimeout(done, delayMs);
               function done() {
