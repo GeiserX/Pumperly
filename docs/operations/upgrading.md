@@ -6,19 +6,23 @@ Choose **v1.17.0 or later** as the upgrade target for the shipped Compose setup 
 
 ## How releases are cut
 
-When a change that touches the app's code lands on `main`, a workflow tags a new version on its own. Nobody picks the number by hand.
+After CI passes on a push to `main`, **Auto Tag** compares the tested files with the previous app tag. Release inputs include the app, Prisma, scripts, public assets, Docker files (including `.dockerignore`), `package.json` and its lockfile. Changes to TypeScript, Next.js, PostCSS, ESLint, Vitest or the Auto Tag workflow itself also count. A docs-only or chart-only change does not start an app release.
 
 ```mermaid
-flowchart LR
-    A[Merge to main] --> B{Touches src/, prisma/,<br/>docker/ or package.json?}
-    B -- no --> Z[No release]
-    B -- yes --> C[Auto Tag picks the next version]
-    C --> D[Tag vX.Y.Z pushed]
-    D --> E[Docker Publish:<br/>amd64 + arm64 images]
-    D --> F[GitHub Release<br/>with a changelog]
+flowchart TD
+    A[Push to main passes CI] --> B{Release inputs changed?}
+    B -- no --> Z[No app release]
+    B -- yes --> C[Auto Tag commits the new version and image pins]
+    C --> D[CI tests the version bump]
+    D -- success --> E[Auto Tag verifies the pins and tags the tested commit]
+    E --> F[Docker Publish builds amd64 and arm64 images]
+    E --> G[GitHub Release publishes the changelog]
+    F -- success --> H[Publish the Helm chart patch and update the docs]
 ```
 
-The version follows [semantic versioning](https://semver.org), read from the commit messages since the last tag:
+The bump updates the package version, lockfile, Compose image and Helm chart on `main`. A failed or cancelled CI run cannot publish a tag. If another change lands first, Auto Tag can tag a newer commit that passed CI with the same pins or prepare a new bump if the version changed.
+
+The version follows [semantic versioning](https://semver.org). Auto Tag reads the commit messages since the previous app tag.
 
 | Commits since the last tag | Next version |
 |----------------------------|--------------|
@@ -26,12 +30,12 @@ The version follows [semantic versioning](https://semver.org), read from the com
 | At least one `feat:` commit | Minor: `1.14.0` becomes `1.15.0` |
 | Anything else, such as `fix:` or `chore:` | Patch: `1.14.0` becomes `1.14.1` |
 
-The tag starts two workflows:
+The app tag starts both workflows in parallel.
 
 - **Docker Publish** builds the image on native `linux/amd64` and `linux/arm64` runners. It pushes both under one multi-architecture tag to [`drumsergio/pumperly`](https://hub.docker.com/r/drumsergio/pumperly).
 - **GitHub Release** writes a changelog from the commit subjects since the previous tag, grouped into features, bug fixes and other changes. Read it on the [releases page](https://github.com/GeiserX/Pumperly/releases).
 
-Changes that touch only the docs or the Helm chart do not cut an app release. The Helm chart has its own version and release path, described [below](#helm-chart-releases).
+The GitHub release can appear before the image is ready. Wait for **Docker Publish** to succeed before pulling it. Once the image is available, the [Helm chart](#helm-chart-releases) and the Compose example on this site are updated.
 
 The workflows live in [`.github/workflows/auto-tag.yml`](https://github.com/GeiserX/Pumperly/blob/main/.github/workflows/auto-tag.yml), [`docker-publish.yml`](https://github.com/GeiserX/Pumperly/blob/main/.github/workflows/docker-publish.yml) and [`release.yml`](https://github.com/GeiserX/Pumperly/blob/main/.github/workflows/release.yml).
 
@@ -163,7 +167,7 @@ The shipped file now binds database port 5433 to loopback. Before recreating the
 
 1. Read the [release notes](https://github.com/GeiserX/Pumperly/releases) for every release between yours and the new one.
 2. Back up the database. See [Backing up the database](backup-and-restore.md).
-3. Update the checkout. The compose file on `main` pins the newest release:
+3. Update the checkout. During a release the Compose pin on `main` can point to an image that is still being built. Check that Docker Publish succeeded for that version before continuing.
 
     ```bash
     git pull
@@ -220,7 +224,9 @@ For the chart's other values, see [Run on Kubernetes with Helm](../getting-start
 
 ### Helm chart releases { #helm-chart-releases }
 
-The chart is versioned on its own, in [`charts/pumperly/Chart.yaml`](https://github.com/GeiserX/Pumperly/blob/main/charts/pumperly/Chart.yaml). A merge to `main` that changes the chart publishes it with chart-releaser, under the version in that file. A chart version that already exists is not published again. So a new app release does not mean a new chart release, and the other way round.
+The chart is versioned on its own, in [`charts/pumperly/Chart.yaml`](https://github.com/GeiserX/Pumperly/blob/main/charts/pumperly/Chart.yaml). Each automatic app release increments the chart patch version and sets both `appVersion` and the default `image.tag` to the new app version. After Docker Publish succeeds, chart-releaser publishes the chart from the tagged commit.
+
+A chart-only change can ship separately. Give it a new chart version when merging it to `main`. The publisher skips versions that already exist.
 
 ## Checks after an upgrade { #after-an-upgrade }
 
