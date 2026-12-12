@@ -187,7 +187,7 @@ export async function GET(request: NextRequest) {
     }
 
     const withPrice = features.filter((f) => f.properties.price != null).length;
-    console.log(`[stations] bbox=${bbox.map((n) => n.toFixed(2)).join(",")} fuel=${fuel} → ${features.length} stations (${withPrice} with price)`);
+    console.log(`[stations] fuel=${fuel} → ${features.length} stations (${withPrice} with price)`);
 
     return NextResponse.json(collection, {
       headers: {

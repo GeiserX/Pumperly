@@ -218,7 +218,7 @@ export async function GET(request: NextRequest) {
     };
 
     const withPrice = features.filter((f) => f.properties.price != null).length;
-    console.log(`[stations/nearest] lat=${lat.toFixed(2)} lon=${lon.toFixed(2)} radius=${radius_km}km fuel=${fuel} → ${features.length} stations (${withPrice} with price)`);
+    console.log(`[stations/nearest] radius=${radius_km}km fuel=${fuel} → ${features.length} stations (${withPrice} with price)`);
 
     // With only the EUR fallback, LIMIT may have hidden a cheaper foreign
     // station even when every returned price has a euro value.
