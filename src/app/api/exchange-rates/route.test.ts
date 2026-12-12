@@ -18,6 +18,8 @@ describe("exchange-rates API", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -98,6 +100,32 @@ describe("exchange-rates API", () => {
     expect(response.data.rates.USD).toBeCloseTo(1.0876, 4);
     expect(response.data.rates.GBP).toBeCloseTo(0.8499, 4);
     expect(response.data.rates.PLN).toBeCloseTo(4.275, 4);
+  });
+
+  it("keeps the last good rates and sources after a successful HTML response", async () => {
+    vi.useFakeTimers();
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(new Response("<Cube time='2026-04-10'><Cube currency='ISK' rate='144'/></Cube>"))
+      .mockResolvedValueOnce(new Response("<html>Unavailable</html>"));
+    const { GET } = await import("./route");
+    await GET();
+    vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+    expect(await GET()).toMatchObject({
+      data: {
+        date: "2026-04-10", stale: true, rates: { ISK: 144, TWD: 36 },
+        source: { EUR: "ecb", ISK: "ecb", TWD: "approx" },
+      },
+    });
+  });
+
+  it.each([
+    "<Cube currency='USD' rate='1.1'/>",
+    "<Cube time='2026-02-30'><Cube currency='USD' rate='1.1'/></Cube>",
+    "<Cube time='2026-04-10'><Cube currency='USD' rate='0'/><Cube currency='GBP' rate='1.2.3'/></Cube>",
+  ])("rejects unusable feeds without a cache: %s", async (xml) => {
+    vi.mocked(fetch).mockResolvedValue(new Response(xml));
+    const { GET } = await import("./route");
+    expect((await GET()).status).toBe(502);
   });
 
   it("returns 502 when ECB fetch fails and no cache", async () => {

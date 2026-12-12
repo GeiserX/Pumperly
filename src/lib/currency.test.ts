@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createElement, type ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { StationGeoJSON, StationsGeoJSONCollection } from "@/types/station";
+import { I18nProvider } from "./i18n";
 import { CURRENCIES, CurrencyProvider, isValidExchangeRates, useConvertedStations, useCurrency, type Currency, type CurrencyInfo } from "./currency";
 
 describe("CURRENCIES", () => {
@@ -143,6 +144,21 @@ describe("CurrencyProvider", () => {
     expect(result.current.ctx.isAuto).toBe(true);
     expect(result.current.out.features[0].properties.price).toBe(1.8);
     expect(result.current.out.features[0].properties.originalCurrency).toBeUndefined();
+  });
+
+  it("labels both directions of an approximate conversion without an ECB date", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+      ...RATES, rates: { ...RATES.rates, TWD: 36 }, source: { TWD: "approx", CHF: "ecb", EUR: "ecb" },
+    }));
+    const { result } = renderHook(useCurrency, {
+      wrapper: ({ children }) => createElement(I18nProvider, null, wrapper({ children })),
+    });
+    await waitFor(() => expect(result.current.rates).not.toBeNull());
+    expect(result.current.rateInfo("CHF")).toContain("ECB");
+    expect(result.current.rateInfo("TWD")).toContain("approx.");
+    act(() => result.current.setCurrency("TWD"));
+    expect(result.current.rateInfo("EUR")).toContain("approx.");
+    expect(result.current.rateInfo("EUR")).not.toContain("ECB");
   });
 
   it("converts to a currency the user chose", async () => {
