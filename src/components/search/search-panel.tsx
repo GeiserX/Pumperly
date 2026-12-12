@@ -48,6 +48,7 @@ interface SearchPanelProps {
   stationsLoading?: boolean;
   stationsError?: boolean;
   detoursLoading?: boolean;
+  priceFilterRef?: React.Ref<HTMLDivElement>;
   maxPrice?: number | null;
   maxDetour?: number | null;
   onMaxDetourChange?: (detour: number | null) => void;
@@ -106,6 +107,7 @@ export function SearchPanel({
   stationsLoading,
   stationsError,
   detoursLoading,
+  priceFilterRef,
   maxPrice,
   maxDetour,
   onMaxDetourChange,
@@ -1180,6 +1182,7 @@ export function SearchPanel({
       {desktopPanel}
       {phase === "route" && (primaryRoute || loadingFirstRoute) && (
         <BottomSheet
+          priceFilterRef={priceFilterRef}
           snap={sheetSnap}
           onSnapChange={setSheetSnap}
           summary={loadingFirstRoute ? t("route.loading") : (

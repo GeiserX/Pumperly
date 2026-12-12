@@ -9,6 +9,7 @@ interface BottomSheetProps {
   /** Sheet content. The header (handle + optional summary) is rendered by the sheet. */
   children: React.ReactNode;
   /** Always-visible summary shown next to the drag handle (e.g. "6.4 km · 8 min"). */
+  priceFilterRef?: React.Ref<HTMLDivElement>;
   summary?: React.ReactNode;
   /** Controlled snap point. */
   snap: SheetSnap;
@@ -36,7 +37,7 @@ const TAP_SLOP = 4;
  * panel keeps its original side-card layout, so this component never mounts
  * there and the desktop tests are unaffected.
  */
-export function BottomSheet({ children, summary, snap, onSnapChange }: BottomSheetProps) {
+export function BottomSheet({ children, priceFilterRef, summary, snap, onSnapChange }: BottomSheetProps) {
   const { t } = useI18n();
   // Measure the viewport lazily so the first client paint already uses a real
   // height (avoids a full-open flash and a dead drag while vh is still 0).
@@ -169,6 +170,8 @@ export function BottomSheet({ children, summary, snap, onSnapChange }: BottomShe
       role="region"
       aria-label={t("sheet.routeAndStations")}
     >
+      {/* At peek the body is hidden. Anchor the filter just above the sheet. */}
+      {snap === "peek" && <div ref={priceFilterRef} data-map-overlay className="absolute bottom-full left-3 mb-2" />}
       {/* Drag handle — a real button so it's keyboard/AT operable. `touch-none`
           lives ONLY here (not the container) so the body below can still scroll
           on touch. Pointer events drive drag/tap; keys drive snap for keyboards. */}
@@ -189,6 +192,7 @@ export function BottomSheet({ children, summary, snap, onSnapChange }: BottomShe
       {/* Scrollable body — the station list scrolls here when the sheet is tall.
           pan-y lets vertical touch-scroll work even with the dragging ancestor. */}
       <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-2 pb-[env(safe-area-inset-bottom)]">
+        {snap !== "peek" && <div ref={priceFilterRef} className="[&>*]:w-full" />}
         {children}
       </div>
     </div>
