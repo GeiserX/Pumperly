@@ -1,4 +1,6 @@
 name: Docker Publish
+# The image gate needs the full ref to distinguish tag and branch dispatches.
+run-name: Docker Publish ${{ github.ref }}
 
 on:
   push:
@@ -165,8 +167,10 @@ jobs:
           }
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             version=$(digests "$DOCKER_IMAGE:$SOURCE")
-            latest=$(digests "$DOCKER_IMAGE:latest")
             echo "Version: $version"
-            echo "Latest: $latest"
-            test "$version" = "$latest"
+            if grep -Fxq "$DOCKER_IMAGE:latest" <<< "$TAGS"; then
+              latest=$(digests "$DOCKER_IMAGE:latest")
+              echo "Latest: $latest"
+              test "$version" = "$latest"
+            fi
           fi
