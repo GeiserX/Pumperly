@@ -72,8 +72,10 @@ describe("AutocompleteInput — dropdown closes on selection", () => {
     await screen.findByText("Madrid");
     await user.keyboard("{ArrowDown}{ArrowDown}");
     expect(screen.getByRole("option", { selected: true })).toHaveTextContent("Madrid");
+    expect(screen.getByRole("option", { selected: true })).toHaveClass("bg-emerald-50");
     await user.keyboard("{ArrowUp}");
     expect(screen.getByRole("option", { selected: true })).toHaveTextContent("My location");
+    expect(screen.getByRole("option", { selected: true })).toHaveClass("bg-emerald-50");
     await user.keyboard("{Enter}");
     expect(onLocationSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).not.toHaveBeenCalled();
@@ -170,6 +172,22 @@ describe("AutocompleteInput — failed, empty and slow searches", () => {
     expect(screen.queryByText("search.failed")).not.toBeInTheDocument();
   });
 
+  it("returns focus to the input so keyboard Retry can show suggestions", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(okResponse([place("Town A", null, null)])));
+    const user = userEvent.setup();
+    render(<Harness />);
+    const input = screen.getByRole("combobox");
+    await user.type(input, "Tow");
+    const retry = await screen.findByRole("button", { name: "search.retry" });
+    await user.tab();
+    expect(retry).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("option")).toHaveTextContent("Town A");
+    expect(input).toHaveFocus();
+  });
+
   it("says the search failed when the server answers 500", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) }));
     const user = userEvent.setup();
@@ -246,7 +264,9 @@ describe("AutocompleteInput — Enter picks only a matching place", () => {
 
     await user.keyboard("{Enter}");
     expect(onSelect).not.toHaveBeenCalled();
-    expect(screen.getByText("search.pickSuggestion")).toBeInTheDocument();
+    const hint = screen.getByRole("status");
+    expect(hint).toHaveTextContent("search.pickSuggestion");
+    expect(screen.getByRole("listbox")).not.toContainElement(hint);
     expect(screen.getByText("Museum B")).toBeInTheDocument();
   });
 
@@ -403,12 +423,68 @@ function ClearHarness({
     <>
       <AutocompleteInput ref={ref} placeholder="dest" value={value} onChange={setValue} onSelect={() => {}} />
       <button type="button" onClick={() => setValue("")}>clear</button>
+      <button type="button" onClick={() => setValue("Town B")}>swap</button>
       <button type="button" onClick={async () => onGeocoded?.((await ref.current?.geocode("Town A")) ?? null)}>
         go
       </button>
     </>
   );
 }
+
+describe("AutocompleteInput — focus changes", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps suggestions after keyboard Done until an outside press", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse([place("Town A", null, null)])));
+    const user = userEvent.setup();
+    render(<Harness />);
+    const input = screen.getByRole("combobox");
+    await user.type(input, "Tow");
+    await screen.findByRole("option");
+
+    // Dismissing the on-screen keyboard blurs without a new focus target.
+    act(() => input.blur());
+    expect(screen.getByRole("option")).toHaveTextContent("Town A");
+    await user.click(document.body);
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("closes on Tab and discards old suggestions when the parent swaps the text", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse([place("Town A", null, null)])));
+    const user = userEvent.setup();
+    render(<ClearHarness />);
+    const input = screen.getByRole("combobox");
+    await user.type(input, "Tow");
+    await screen.findByRole("option");
+    await user.tab();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "swap" }));
+    await user.click(input);
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(input).toHaveValue("Town B");
+  });
+
+  it("waits for refocus before showing a response that arrives after Tab", async () => {
+    const { fn, calls } = deferredFetch();
+    vi.stubGlobal("fetch", fn);
+    const user = userEvent.setup();
+    render(<ClearHarness />);
+    const input = screen.getByRole("combobox");
+    await user.type(input, "Tow");
+    await waitFor(() => expect(calls).toHaveLength(1));
+    await user.tab();
+    expect(input).not.toHaveFocus();
+    await act(async () => { calls[0].resolve(okResponse([place("Town A", null, null)])); });
+
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await user.click(input);
+    expect(screen.getByRole("option")).toHaveTextContent("Town A");
+  });
+});
 
 describe("AutocompleteInput — late answers cannot jump ahead", () => {
   afterEach(() => {

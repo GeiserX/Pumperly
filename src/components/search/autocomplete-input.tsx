@@ -53,6 +53,7 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
   // Monotonic request id — guards against a stale fetch resolving after the
   // user has already picked a result and re-opening/reshuffling the list.
   const requestIdRef = useRef(0);
+  const typedValueRef = useRef(value);
 
   // `failed` separates a broken request (offline, 5xx) from a real empty answer,
   // so a failure never reads as "this place does not exist".
@@ -158,20 +159,23 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
       setResults(data);
       setFailed(didFail);
       setNoResults(!didFail && data.length === 0);
-      setIsOpen(data.length > 0);
+      setIsOpen(data.length > 0 && document.activeElement === internalInputRef.current);
       setActiveOption(-1);
     },
     [doGeocode, resetSuggestions],
   );
 
-  // The parent can shorten the text without a keystroke (the × button clears it).
+  // Swapping or clearing fields bypasses handleChange. Drop pending searches
+  // and cached options unless this is the text we just sent to the parent.
   useEffect(() => {
-    if (value.length < 2) resetSuggestions();
+    if (value !== typedValueRef.current) resetSuggestions();
+    typedValueRef.current = value;
   }, [value, resetSuggestions]);
 
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const val = e.target.value;
+      typedValueRef.current = val;
       onChange(val);
       onClearCoordinates?.();
       resetSuggestions();
@@ -277,10 +281,11 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
           if (results.length > 0) setIsOpen(true);
           onFocus?.();
         }}
-        onBlur={() => {
+        onBlur={(e) => {
           setShowShortLocation(false);
           setActiveOption(-1);
-          setIsOpen(false);
+          // Keyboard Done blurs without moving focus. Outside presses close separately.
+          if (e.relatedTarget != null) setIsOpen(false);
           onBlur?.();
         }}
         placeholder={placeholder}
@@ -289,63 +294,61 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
 
       {/* Location option shown when focused with no/short input; also prepended to results */}
       {optionCount > 0 ? (
-        <ul id={listId} role="listbox" aria-label={placeholder} className="absolute z-50 mt-1.5 max-h-56 w-full overflow-auto rounded-xl border border-black/[0.06] bg-white/95 p-1 shadow-xl shadow-black/10 ring-1 ring-black/[0.04] backdrop-blur-xl dark:border-white/[0.07] dark:bg-gray-900/95 dark:shadow-black/40 dark:ring-white/[0.04]">
+        <div className="absolute z-50 mt-1.5 max-h-56 w-full overflow-auto rounded-xl border border-black/[0.06] bg-white/95 p-1 shadow-xl shadow-black/10 ring-1 ring-black/[0.04] backdrop-blur-xl dark:border-white/[0.07] dark:bg-gray-900/95 dark:shadow-black/40 dark:ring-white/[0.04]">
           {pickHint && isOpen && results.length > 0 && (
-            <li role="status" className="px-2.5 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+            <div role="status" className="px-2.5 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
               {t("search.pickSuggestion")}
-            </li>
+            </div>
           )}
-          {showLocation && (
-            <li
-              id={`${listId}-0`}
-              role="option"
-              aria-selected={activeOption === 0}
-              onMouseEnter={() => setActiveOption(0)}
-              className="aria-selected:outline aria-selected:outline-2 aria-selected:-outline-offset-2 flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-gray-700 transition-colors hover:bg-emerald-50 hover:text-emerald-700 dark:text-gray-200 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300"
-              onMouseDown={(e) => {
-                e.preventDefault();
-                handleLocationSelect();
-              }}
-            >
-              <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
-                <span className="absolute h-3 w-3 animate-ping rounded-full bg-emerald-400/40" />
-                <span className="relative h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-500/25" />
-              </span>
-              <span className="font-medium">{locationLabel}</span>
-            </li>
-          )}
-          {isOpen && results.map((r, i) => (
-            <li
-              id={`${listId}-${i + resultOffset}`}
-              role="option"
-              aria-selected={i === activeIndex}
-              key={`${r.coordinates[0]}-${r.coordinates[1]}-${i}`}
-              className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors ${
-                i === activeIndex
-                  ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200"
-                  : "text-gray-700 hover:bg-gray-100/80 dark:text-gray-200 dark:hover:bg-white/[0.06]"
-              }`}
-              onMouseDown={(e) => { e.preventDefault(); handleSelect(r); }}
-              onMouseEnter={() => setActiveOption(i + resultOffset)}
-            >
-              <svg
-                className={`h-4 w-4 shrink-0 ${i === activeIndex ? "text-emerald-500 dark:text-emerald-400" : "text-gray-400 dark:text-gray-500"}`}
-                fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor"
+          <ul id={listId} role="listbox" aria-label={placeholder}>
+            {showLocation && (
+              <li
+                id={`${listId}-0`}
+                role="option"
+                aria-selected={activeOption === 0}
+                onMouseEnter={() => setActiveOption(0)}
+                className={optionClassName(activeOption === 0)}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleLocationSelect();
+                }}
               >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
-              </svg>
-              <span className="min-w-0 truncate">
-                <span className="font-medium">{r.name}</span>
-                {(r.city || r.state) && (
-                  <span className="ml-1 text-gray-500 dark:text-gray-400">
-                    {[r.city, r.state].filter(Boolean).join(", ")}
-                  </span>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
+                <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
+                  <span className="absolute h-3 w-3 animate-ping rounded-full bg-emerald-400/40" />
+                  <span className="relative h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-500/25" />
+                </span>
+                <span className="font-medium">{locationLabel}</span>
+              </li>
+            )}
+            {isOpen && results.map((r, i) => (
+              <li
+                id={`${listId}-${i + resultOffset}`}
+                role="option"
+                aria-selected={i === activeIndex}
+                key={`${r.coordinates[0]}-${r.coordinates[1]}-${i}`}
+                className={optionClassName(i === activeIndex)}
+                onMouseDown={(e) => { e.preventDefault(); handleSelect(r); }}
+                onMouseEnter={() => setActiveOption(i + resultOffset)}
+              >
+                <svg
+                  className={`h-4 w-4 shrink-0 ${i === activeIndex ? "text-emerald-500 dark:text-emerald-400" : "text-gray-400 dark:text-gray-500"}`}
+                  fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+                </svg>
+                <span className="min-w-0 truncate">
+                  <span className="font-medium">{r.name}</span>
+                  {(r.city || r.state) && (
+                    <span className="ml-1 text-gray-500 dark:text-gray-400">
+                      {[r.city, r.state].filter(Boolean).join(", ")}
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
       {searching && !isOpen && value.length >= 2 ? (
         <div role="status" className={MESSAGE_CLASS}>
@@ -358,7 +361,10 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
             type="button"
             className="shrink-0 rounded-md px-2 py-1 text-sm font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-500/10"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => fetchResults(value)}
+            onClick={() => {
+              internalInputRef.current?.focus();
+              fetchResults(value);
+            }}
           >
             {t("search.retry")}
           </button>
@@ -371,6 +377,14 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
     </div>
   );
 });
+
+function optionClassName(active: boolean) {
+  return `flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors ${
+    active
+      ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200"
+      : "text-gray-700 hover:bg-gray-100/80 dark:text-gray-200 dark:hover:bg-white/[0.06]"
+  }`;
+}
 
 const MESSAGE_CLASS =
   "absolute z-50 mt-1.5 w-full rounded-xl border border-black/[0.06] bg-white/95 px-3 py-2.5 text-sm text-gray-500 shadow-xl shadow-black/10 ring-1 ring-black/[0.04] backdrop-blur-xl dark:border-white/[0.07] dark:bg-gray-900/95 dark:text-gray-400 dark:shadow-black/40 dark:ring-white/[0.04]";
