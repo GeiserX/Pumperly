@@ -53,7 +53,7 @@ const DEFAULT_INTERVALS: Record<string, number> = {
   EV_MK: 24, EV_TR: 24, EV_MD: 24, EV_IS: 24, EV_CY: 24, EV_TW: 24, EV_AU: 24, EV_AR: 24, EV_MX: 24,
   EV_US: 24,
   // Spain Mapa REVE — the API allows only 5 requests/hour, so this crawls a
-  // few pages at a time and must run hourly to get through the registry.
+  // few pages at a time, hourly by default.
   EV_ES_REVE: 1,
   // Germany BNetzA Ladesäulenregister — one bulk TSV, regenerated daily.
   EV_DE_BNETZA: 24,
@@ -122,7 +122,7 @@ export async function registerNode() {
   const { StaticScraper } = await import("./scrapers/static");
   const { STATIC_DATASETS } = await import("./scrapers/data");
 
-  const scraperFactories: Record<string, () => BaseScraper> = {
+  const scraperFactories: Record<string, (intervalMs: number) => BaseScraper> = {
     ES: () => new SpainScraper(),
     FR: () => new FranceScraper(),
     PT: () => new PortugalScraper(),
@@ -206,7 +206,7 @@ export async function registerNode() {
     // US has no national fuel-price API — EV-only coverage via OCM (#85)
     EV_US: () => new OCMScraper("US"),
     // Spain's official EV registry — supersedes EV_ES when a key is set (#121)
-    EV_ES_REVE: () => new REVEScraper(),
+    EV_ES_REVE: (intervalMs) => new REVEScraper(intervalMs),
     // Germany's official EV registry — keyless, PUMPERLY_DE_EV_SOURCE=bnetza
     EV_DE_BNETZA: () => new BNetzAScraper(),
     // Germany's register + operator feeds with ad-hoc prices — the default DE EV source
@@ -305,7 +305,7 @@ export async function registerNode() {
       }
       running = true;
       try {
-        const scraper = scraperFactories[code]();
+        const scraper = scraperFactories[code](intervalMs);
         const result = await scraper.run();
         const status = result.errors.length === 0 ? "OK" : `${result.errors.length} error(s)`;
         console.log(`[scraper] ${code}: ${status} — ${result.stationsUpserted} stations, ${result.pricesUpserted} prices in ${(result.durationMs / 1000).toFixed(1)}s`);

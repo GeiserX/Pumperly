@@ -205,6 +205,16 @@ describe("REVEScraper", () => {
 });
 
 describe("pagesForRun", () => {
+  it.each([1, 2, 6])("covers the registry when scheduled every %i hours", async (hours) => {
+    const { pagesForRun } = await import("./reve");
+    const intervalMs = hours * HOUR_MS;
+    const seen = new Set<number>();
+    for (let run = 0; run < 50; run++) {
+      for (const page of pagesForRun(16, 4, run * intervalMs, intervalMs)) seen.add(page);
+    }
+    expect(seen.size).toBe(16);
+  });
+
   it("advances the window every hour so no cursor is needed", async () => {
     const { pagesForRun } = await import("./reve");
     const hour = 1000 * HOUR_MS;

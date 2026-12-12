@@ -28,7 +28,7 @@ import { BaseScraper, maxSanePowerKw, type RawFuelPrice, type RawStation, type S
 //
 // The page window advances by wall clock rather than a stored cursor:
 //
-//   startIndex = (hoursSinceEpoch * PAGES_PER_RUN) mod totalPages
+//   startIndex = (intervalsSinceEpoch * PAGES_PER_RUN) mod totalPages
 //
 // That is a pure function of time, so it needs no state anywhere. A container
 // restart, a redeploy or a fresh self-host resumes exactly where the clock says
@@ -47,7 +47,7 @@ const PAGE_LIMIT = 100; // API maximum — do not raise, larger values are ignor
 const RATE_LIMIT_PER_HOUR = 5;
 
 // Pages fetched per run. The default of 4 leaves one request spare for a manual
-// `scraper:run` or a probe without tripping the limit. Runs are scheduled hourly
+// `scraper:run` or a probe without tripping the limit. Runs default to hourly
 // (see instrumentation-node.ts).
 const rawPagesPerRun = Number(process.env.PUMPERLY_REVE_PAGES_PER_RUN ?? "4");
 const PAGES_PER_RUN =
@@ -154,13 +154,13 @@ type REVELocation = z.infer<typeof LocationSchema>;
 /**
  * Pages to fetch this run, 1-based, wrapping at `totalPages`.
  *
- * Derived from the hour bucket so the crawl advances without stored state and
+ * Derived from the scheduled interval so the crawl advances without stored state and
  * survives restarts. Exported for tests.
  */
-export function pagesForRun(totalPages: number, pagesPerRun: number, nowMs: number): number[] {
+export function pagesForRun(totalPages: number, pagesPerRun: number, nowMs: number, intervalMs = HOUR_MS): number[] {
   if (totalPages < 1) return [1];
   const count = Math.min(pagesPerRun, totalPages);
-  const start = (Math.floor(nowMs / HOUR_MS) * pagesPerRun) % totalPages;
+  const start = (Math.floor(nowMs / intervalMs) * pagesPerRun) % totalPages;
   return Array.from({ length: count }, (_, i) => ((start + i) % totalPages) + 1);
 }
 
@@ -201,6 +201,10 @@ function maxPowerKw(loc: REVELocation): number | null {
 }
 
 export class REVEScraper extends BaseScraper {
+  constructor(private readonly intervalMs = HOUR_MS) {
+    super();
+  }
+
   readonly country = "ES";
   readonly source = "reve";
 
@@ -268,10 +272,8 @@ export class REVEScraper extends BaseScraper {
 
     // First run in this process does not yet know how many pages exist. Page 1
     // both answers that and returns real data, so nothing is wasted.
-    const pages =
-      REVEScraper.knownTotalPages > 0
-        ? pagesForRun(REVEScraper.knownTotalPages, PAGES_PER_RUN, Date.now())
-        : [1];
+    const now = Date.now();
+    const pages = pagesForRun(REVEScraper.knownTotalPages, PAGES_PER_RUN, now, this.intervalMs);
 
     const byId = new Map<string, REVELocation>();
     let fetched = 0;
@@ -295,7 +297,7 @@ export class REVEScraper extends BaseScraper {
       // Page 1 was a probe because the page count was unknown; now that it is
       // known, spend the rest of this run's budget on the real rotation.
       if (i === 0 && pages.length === 1 && REVEScraper.knownTotalPages > 0) {
-        const rest = pagesForRun(REVEScraper.knownTotalPages, PAGES_PER_RUN, Date.now()).filter(
+        const rest = pagesForRun(REVEScraper.knownTotalPages, PAGES_PER_RUN, now, this.intervalMs).filter(
           (p) => p !== 1,
         );
         pages.push(...rest.slice(0, PAGES_PER_RUN - 1));
