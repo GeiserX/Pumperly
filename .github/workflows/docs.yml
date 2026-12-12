@@ -41,6 +41,9 @@ on:
   # No paths filter on pull requests: a filtered-out required check blocks the merge.
   pull_request:
   workflow_dispatch:
+  workflow_run:
+    workflows: [Docker Publish]
+    types: [completed]
 
 # One run at a time per ref, never cancelled. GitHub keeps one running and one
 # pending run per group, and a run that joins later replaces the pending one.
@@ -57,10 +60,23 @@ permissions:
 jobs:
   build:
     name: build (strict)
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      published: ${{ steps.image.outputs.published }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Use the main snapshot for Docker completions, including intervening docs.
+          # Deployment checks the app tag. PR builds need only the checked-out tree.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
           # This job never pushes; a persisted token is readable by pip and by the build.
           persist-credentials: false
 
@@ -97,8 +113,37 @@ jobs:
       - name: Check the built site
         run: python -I .github/scripts/site-check.py site
 
+      # A later docs push can also carry a bump still waiting for CI or Docker.
+      # Check the tag for the actual Compose pin, even on a manual deployment.
+      - name: Check that Docker Publish succeeded for the pinned image
+        id: image
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          version=$(awk '/^  image: drumsergio\/pumperly:/ {split($2, a, ":"); print a[2]}' docker/docker-compose.yml)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if ! sha=$(git rev-parse --verify -q "refs/tags/v$version^{commit}"); then
+            echo "Waiting for v$version to be tagged."
+            exit 0
+          fi
+          if [[ "$sha" != "$PUBLISHED_SHA" ]]; then
+            runs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/docker-publish.yml/runs" \
+              -f event=push -f status=success -f head_sha="$sha" --jq '.total_count')
+            [[ "$runs" =~ ^[0-9]+$ ]]
+            if [[ "$runs" == 0 ]]; then
+              echo "Waiting for Docker Publish for v$version."
+              exit 0
+            fi
+          fi
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
   deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: >-
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+      !startsWith(github.event.head_commit.message, 'chore: bump version to v') &&
+      needs.build.outputs.published == 'true'
     needs: build
     runs-on: ubuntu-latest
     permissions:
