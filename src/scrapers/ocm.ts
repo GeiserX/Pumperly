@@ -347,16 +347,16 @@ export class OCMScraper extends BaseScraper {
     if (result.incomplete || result.errors.length) return result;
 
     try {
-      await this.sweepEvRows({
+      const swept = await this.sweepEvRows({
         ownPrefix: "ocm-",
         retirePrefixes: [],
         minStations: 1,
-        // Country sizes vary widely. Allow an isolated closure even in
-        // small countries, but never sweep after a large coverage loss.
-        maxMissingShare: 0.05,
+        // Spread a large loss across runs so a brief omission has limited impact.
+        maxRemovalShare: 0.05,
         runDurationMs: result.durationMs,
         label: "OpenChargeMap",
       });
+      result.incomplete = !swept;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       result.errors.push("Cleanup: " + message);

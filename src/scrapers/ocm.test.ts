@@ -311,13 +311,13 @@ describe("OCMScraper", () => {
       expect(warnSpy.mock.calls.some((c) => String(c[0]).includes("partial"))).toBe(true);
     });
 
-    async function pipeline(total: number) {
+    async function pipeline(total: number, removed = 1, listed?: number) {
       const { PrismaClient } = await import("../generated/prisma/client");
       const { OCMScraper } = await import("./ocm");
       const query = vi.fn(async (sql: string, ...params: unknown[]) => {
         if (sql.includes("SELECT id, external_id")) return [];
-        if (sql.includes("DELETE FROM stations")) return [{ count: BigInt(1) }];
-        return [{ count: BigInt((params[2] as string[]).length), total: BigInt(total) }];
+        if (sql.includes("DELETE FROM stations")) return [{ count: BigInt(removed) }];
+        return [{ count: BigInt(listed ?? (params[2] as string[]).length), total: BigInt(total) }];
       });
       vi.mocked(PrismaClient).mockImplementation(function () {
         return {
@@ -353,15 +353,19 @@ describe("OCMScraper", () => {
       expect(deletes[0][3]).toEqual(["ocm-1", "ocm-2"]);
     });
 
-    it("skips the sweep if more than five percent disappeared", async () => {
-      vi.mocked(fetch).mockResolvedValueOnce(Response.json(cappedPois.slice(0, 18)));
-      expect((await pipeline(20)).deletes).toHaveLength(0);
+    it("bounds a large sweep by five percent and reports the backlog", async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json(cappedPois.slice(0, 4)));
+      const { result, deletes } = await pipeline(49, 2);
+      expect(result).toMatchObject({ errors: [], incomplete: true });
+      expect(deletes).toHaveLength(1);
+      expect(deletes[0][0]).toMatch(/ORDER BY updated_at, id\s+LIMIT \$5/);
+      expect(deletes[0][5]).toBe(2);
     });
 
-    it("keeps chargers when coverage drops sharply despite an under-cap response", async () => {
+    it("reports a skipped sweep when the database cannot confirm any listed charger", async () => {
       vi.mocked(fetch).mockResolvedValueOnce(Response.json(cappedPois.slice(0, 4)));
-      const { result, deletes } = await pipeline(20);
-      expect(result.errors).toEqual([]);
+      const { result, deletes } = await pipeline(20, 0, 0);
+      expect(result).toMatchObject({ errors: [], incomplete: true });
       expect(deletes).toHaveLength(0);
     });
 

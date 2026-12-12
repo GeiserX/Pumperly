@@ -97,7 +97,7 @@ All Open Charge Map scrapers share one rate limit on Open Charge Map's side, so 
 The scrapers read these values once, when the app starts. A value that is not a number, or is out of range, falls back to the default.
 
 !!! note "When a charger disappears from Open Charge Map"
-    A complete traversal can remove missing Open Charge Map chargers in that country. The scraper skips cleanup if more than 5% are missing, with an allowance of one charger in small countries. It keeps recent writes and any charger whose ID is readable even if its details are malformed. Missing IDs or an unfinished traversal block cleanup.
+    A complete traversal can remove missing Open Charge Map chargers in that country. Each run removes up to 5% of the country’s stored Open Charge Map chargers, oldest update first, with an allowance of one charger in small countries. If any missing chargers remain, the run reports `PARTIAL` and the next complete run checks them again. It keeps recent writes and any charger whose ID is readable even if its details are malformed. Missing IDs or an unfinished traversal block cleanup.
 
 ## Mapa REVE, Spain {#mapa-reve}
 

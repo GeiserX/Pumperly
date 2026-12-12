@@ -161,7 +161,7 @@ The cleanup runs only when every station batch in step 3 succeeded. If a batch f
 | `stationsUpserted` | Stations sent in batches that succeeded, written or unchanged. |
 | `pricesUpserted` | Prices the run holds for this source after duplicates collapse, written or unchanged. The log line says how many rows were actually changed, new and removed. |
 | `durationMs` | Wall time of the whole run. |
-| `incomplete` | The run received a partial response. The CLI warns and exits successfully if the data was saved without errors. |
+| `incomplete` | The run received a partial response or deferred Open Charge Map cleanup. The CLI warns and exits successfully if the data was saved without errors. |
 | `errors` | Failures that make the CLI exit with status 1. |
 
 ### What a failure leaves behind
@@ -285,9 +285,10 @@ The EV scrapers use variations of the same idea, because EV rows are never remov
 
 | Scraper | Retires | Condition |
 | --- | --- | --- |
-| Sweden, `bensinpriser` | Prices of the retired sources, then Swedish fuel stations left without a price | Error-free run and at least 200 stations |
-| Mapa REVE, `EV_ES_REVE` | Spanish OpenChargeMap chargers (`ocm-` ids) | Error-free run and the local REVE rows reach a share of the registry, 95% by default (`PUMPERLY_REVE_CUTOVER_RATIO`) |
-| BNetzA, `EV_DE_BNETZA` | German OpenChargeMap and OCPDB chargers, and its own chargers that left the register | Error-free run and at least `PUMPERLY_BNETZA_MIN_STATIONS` stations (default 10,000) listed by this run and present in the database |
-| OCPDB, `EV_DE_OCPDB` | German OpenChargeMap and BNetzA chargers, and its own chargers that left the database | Error-free run and at least `PUMPERLY_OCPDB_MIN_STATIONS` stations (default 10,000) listed by this run and present in the database |
+| Sweden, `bensinpriser` | Prices of the retired sources, then Swedish fuel stations left without a price | Complete, error-free run and at least 200 stations |
+| Open Charge Map, `EV_XX` | Missing Open Charge Map chargers in that country, oldest update first | Complete, error-free traversal with at least one listed charger in the database. Each run can remove 5% of stored Open Charge Map chargers, rounded down with a minimum of one. |
+| Mapa REVE, `EV_ES_REVE` | Spanish OpenChargeMap chargers (`ocm-` ids) | Complete, error-free run and the local REVE rows reach a share of the registry, 95% by default (`PUMPERLY_REVE_CUTOVER_RATIO`) |
+| BNetzA, `EV_DE_BNETZA` | German OpenChargeMap and OCPDB chargers, and its own chargers that left the register | Complete, error-free run and at least `PUMPERLY_BNETZA_MIN_STATIONS` stations (default 10,000) listed by this run and present in the database |
+| OCPDB, `EV_DE_OCPDB` | German OpenChargeMap and BNetzA chargers, and its own chargers that left the database | Complete, error-free run and at least `PUMPERLY_OCPDB_MIN_STATIONS` stations (default 10,000) listed by this run and present in the database |
 
 [EV charging sources](ev-sources.md) describes the EV handovers in detail. [Adding a country](adding-a-country.md) covers when a new scraper needs this pattern.
