@@ -67,6 +67,16 @@ function CategoryIcon({ category }: { category: string }) {
   );
 }
 
+// Compact forms of internal fuel codes for the closed mobile picker.
+// The native options and accessible selected value keep the full translation.
+const shortFuelCodes: Partial<Record<FuelType, string>> = {
+  B7_PREMIUM: "B7+",
+  B_AGRICULTURAL: "B",
+  E5_PREMIUM: "E5+",
+  E5_98: "E5 98",
+  E98_E10: "98 E10",
+};
+
 function FuelSelect({ selectedFuel, onFuelChange, className }: { selectedFuel: FuelType; onFuelChange: (fuel: FuelType) => void; className?: string }) {
   const { t } = useI18n();
   return (
@@ -183,11 +193,19 @@ export function Navbar({ selectedFuel, onFuelChange, geoState, onGeolocate }: Na
           <span className="text-emerald-400/80">
             {currentFuel && <CategoryIcon category={currentFuel.category} />}
           </span>
-          <FuelSelect
-            selectedFuel={selectedFuel}
-            onFuelChange={onFuelChange}
-            className="h-11 md:h-7 min-w-0 max-w-[140px] cursor-pointer appearance-none rounded border border-white/[0.08] bg-[#0c111b] py-0 pr-6 pl-2 text-[13px] font-medium text-gray-200 transition-all hover:border-white/15 hover:bg-white/10 focus:border-emerald-400/40 focus:bg-white/10 focus:ring-1 focus:ring-emerald-400/20 focus:outline-none sm:max-w-none [&_option]:bg-[#0c111b] [&_option]:text-gray-200 [&_optgroup]:bg-[#0c111b] [&_optgroup]:text-gray-400"
-          />
+          <div className="relative min-w-0 max-sm:w-24">
+            <FuelSelect
+              selectedFuel={selectedFuel}
+              onFuelChange={onFuelChange}
+              className="block h-11 w-full max-w-full max-sm:text-transparent md:h-7 cursor-pointer appearance-none rounded border border-white/[0.08] bg-[#0c111b] py-0 pr-6 pl-2 text-[13px] font-medium text-gray-200 transition-all hover:border-white/15 hover:bg-white/10 focus:border-emerald-400/40 focus:bg-white/10 focus:ring-1 focus:ring-emerald-400/20 focus:outline-none [&_option]:bg-[#0c111b] [&_option]:text-gray-200 [&_optgroup]:bg-[#0c111b] [&_optgroup]:text-gray-400"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-2 flex items-center whitespace-nowrap text-[13px] font-medium text-gray-200 sm:hidden forced-colors:hidden"
+            >
+              {shortFuelCodes[selectedFuel] ?? selectedFuel}
+            </span>
+          </div>
 
           <div className="hidden h-4 w-px bg-white/[0.08] md:block" />
 
