@@ -17,10 +17,12 @@ const RESULT: PhotonResult = {
 // Controlled wrapper mirroring how SearchPanel drives the input: onSelect feeds
 // the formatted label back into `value` (as handleDestSelect/handleOriginSelect do).
 function Harness({
+  mapCenter,
   withLocation,
   onLocationSelect,
   onSelect,
 }: {
+  mapCenter?: [number, number];
   withLocation?: boolean;
   onLocationSelect?: () => void;
   onSelect?: (r: PhotonResult) => void;
@@ -28,6 +30,7 @@ function Harness({
   const [value, setValue] = useState("");
   return (
     <AutocompleteInput
+      mapCenter={mapCenter}
       placeholder="dest"
       value={value}
       onChange={setValue}
@@ -48,6 +51,15 @@ describe("AutocompleteInput — dropdown closes on selection", () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("limits the map centre sent for suggestions to one decimal place", async () => {
+    render(<Harness mapCenter={[-3.77654, 40.41234]} />);
+    await userEvent.setup().type(screen.getByPlaceholderText("dest"), "Mad");
+    await screen.findByText("Madrid");
+    const params = new URL(String(vi.mocked(fetch).mock.calls[0][0]), window.location.href).searchParams;
+    expect(params.get("lon")).toBe("-3.8");
+    expect(params.get("lat")).toBe("40.4");
   });
 
   // user-event drives real pointer + focus semantics, so it exercises the

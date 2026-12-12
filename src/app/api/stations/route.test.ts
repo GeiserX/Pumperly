@@ -57,6 +57,18 @@ describe("stations API", () => {
     expect((await GET(req as Parameters<typeof GET>[0])).status).toBe(200);
   });
 
+  it("omits coordinates from search logs", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      vi.mocked(prisma.$queryRawUnsafe).mockResolvedValue([]);
+      await GET(makeRequest({ bbox: "-4,39,-3,41", fuel: "B7" }) as Parameters<typeof GET>[0]);
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("fuel=B7"));
+      expect(log.mock.calls.flat().join(" ")).not.toMatch(/bbox=|-4\.00|39\.00/);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it("returns GeoJSON FeatureCollection for valid bbox", async () => {
     vi.mocked(prisma.$queryRawUnsafe).mockResolvedValue([mockRow]);
 

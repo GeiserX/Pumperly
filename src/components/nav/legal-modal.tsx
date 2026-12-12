@@ -94,7 +94,7 @@ export function PrivacyContent() {
 
       <h3>Data we collect</h3>
       <ul>
-        <li><strong>Location data</strong> &mdash; If you grant permission, your browser shares your approximate GPS coordinates so we can show nearby stations and calculate routes. This data is processed in your browser and is not stored on our servers.</li>
+        <li><strong>Location data</strong> &mdash; With your permission, your browser shares your location with the map. To find nearby stations, it sends your approximate position to our server. The app does not log these coordinates.</li>
         <li><strong>Preferences</strong> &mdash; Your language, currency, and theme selections are saved in your browser&apos;s local storage. The fuel you pick is kept in the <code>pumperly-fuel</code> cookie, which the server reads to open the map on it.</li>
         <li><strong>Route queries</strong> &mdash; When you plan a route, origin/destination coordinates are sent to our server to compute the route and find nearby stations. We do not log these queries or associate them with any identity.</li>
         <li><strong>Mobile apps</strong> &mdash; The Pumperly apps for iPhone and Android show this website. With your permission they read your device location and pass it to the page, as a browser would. The iPhone home screen widget sends your location, rounded to about 110 m, to our stations API to find the stations near you, and keeps your chosen fuel and that rounded position on your device only. The apps have no accounts or ads. Their webview counts visits as described below.</li>
@@ -116,7 +116,7 @@ export function PrivacyContent() {
       <h3>Third-party services</h3>
       <ul>
         <li><strong>Map tiles</strong> &mdash; Served via OpenStreetMap-based tile servers. Your browser downloads tiles directly; the tile server may see your IP address per standard HTTP.</li>
-        <li><strong>Geocoding</strong> &mdash; Search queries are sent to a geocoding service (Photon/Komoot) to convert place names to coordinates.</li>
+        <li><strong>Geocoding</strong> &mdash; For address suggestions, our server sends your search text and, when available, the map centre rounded to one decimal place to the Photon geocoder. The app does not log these coordinates.</li>
       </ul>
 
       <h3>Data retention</h3>

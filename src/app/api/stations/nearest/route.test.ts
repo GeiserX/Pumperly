@@ -55,6 +55,18 @@ describe("stations/nearest API", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  it("omits coordinates from search logs", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      vi.mocked(prisma.$queryRawUnsafe).mockResolvedValue([]);
+      await GET(makeRequest(validParams) as Parameters<typeof GET>[0]);
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("fuel=B7"));
+      expect(log.mock.calls.flat().join(" ")).not.toMatch(/lat=|lon=|40\.4|-3\.7/);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it.each(["B7", "EV"])("orders %s prices in euros before limiting by count", async (fuel) => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("<Cube time='2026-01-02'><Cube currency='CHF' rate='0.93'/></Cube>")));
     vi.mocked(prisma.$queryRawUnsafe).mockResolvedValue([

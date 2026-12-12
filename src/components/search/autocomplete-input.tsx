@@ -61,8 +61,8 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
     async (query: string): Promise<{ results: PhotonResult[]; failed: boolean }> => {
       const params = new URLSearchParams({ q: query });
       if (mapCenter) {
-        params.set("lon", String(mapCenter[0]));
-        params.set("lat", String(mapCenter[1]));
+        params.set("lon", mapCenter[0].toFixed(1));
+        params.set("lat", mapCenter[1].toFixed(1));
       }
       try {
         const res = await fetch(`/api/geocode?${params}`);
