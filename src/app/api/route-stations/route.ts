@@ -115,7 +115,7 @@ export async function POST(request: NextRequest) {
     // A price's age is GREATEST(reported_at, price_sources.confirmed_at): a
     // scraper run rewrites only the prices that changed, and confirmed_at is
     // when its source last vouched for the rest.
-    const rows = isEV
+    const matches = isEV
       ? await prisma.$queryRawUnsafe<StationRow[]>(
           `
           WITH route AS (SELECT ST_GeomFromText($1, 4326) AS g)
@@ -142,7 +142,7 @@ export async function POST(request: NextRequest) {
             AND s.geom && ST_Expand(r.g::geometry, $2, $3)
             AND ST_DWithin(s.geom::geography, r.g::geography, $4)
           ORDER BY route_fraction
-          LIMIT ${MAX_RESULTS}
+          LIMIT ${MAX_RESULTS + 1}
           `,
           routeWkt,
           padLonDeg,
@@ -170,7 +170,7 @@ export async function POST(request: NextRequest) {
           WHERE s.geom && ST_Expand(r.g::geometry, $2, $3)
             AND ST_DWithin(s.geom::geography, r.g::geography, $4)
           ORDER BY route_fraction
-          LIMIT ${MAX_RESULTS}
+          LIMIT ${MAX_RESULTS + 1}
           `,
           routeWkt,
           padLonDeg,
@@ -179,6 +179,8 @@ export async function POST(request: NextRequest) {
           fuel,
         );
 
+    const truncated = matches.length > MAX_RESULTS;
+    const rows = truncated ? matches.slice(0, MAX_RESULTS) : matches;
     // Planar fractions preserve route order, so only convert rows that survived LIMIT.
     const distanceFraction = buildRouteFractionConverter(coords);
     const rates = stationRates(rows);
@@ -212,9 +214,9 @@ export async function POST(request: NextRequest) {
       features,
     };
 
-    if (rows.length >= MAX_RESULTS) {
+    if (truncated) {
       collection.truncated = true;
-      console.warn(`[route-stations] result hit LIMIT ${MAX_RESULTS} (may be truncated)`);
+      console.warn(`[route-stations] result truncated at ${MAX_RESULTS}`);
     }
 
     console.log(`[route-stations] fuel=${fuel} corridor=${corridorKm}km → ${features.length} stations`);

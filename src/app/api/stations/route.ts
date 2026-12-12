@@ -71,7 +71,7 @@ export async function GET(request: NextRequest) {
     // A price's age is GREATEST(reported_at, price_sources.confirmed_at): a
     // scraper run rewrites only the prices that changed, and confirmed_at is
     // when its source last vouched for the rest.
-    const rows: StationRow[] = isEV
+    const matches: StationRow[] = isEV
       ? await prisma.$queryRawUnsafe(
           `
           SELECT
@@ -104,7 +104,7 @@ export async function GET(request: NextRequest) {
               s.geom,
               ST_MakeEnvelope($1, $2, $3, $4, 4326)
             )
-          LIMIT ${RESULT_LIMIT}
+          LIMIT ${RESULT_LIMIT + 1}
           `,
           minLon,
           minLat,
@@ -141,7 +141,7 @@ export async function GET(request: NextRequest) {
             s.geom,
             ST_MakeEnvelope($1, $2, $3, $4, 4326)
           )
-          LIMIT ${RESULT_LIMIT}
+          LIMIT ${RESULT_LIMIT + 1}
           `,
           minLon,
           minLat,
@@ -150,6 +150,8 @@ export async function GET(request: NextRequest) {
           fuel,
         );
 
+    const truncated = matches.length > RESULT_LIMIT;
+    const rows = truncated ? matches.slice(0, RESULT_LIMIT) : matches;
     const features: StationGeoJSON[] = rows.map((row) => ({
       type: "Feature",
       geometry: {
@@ -178,7 +180,7 @@ export async function GET(request: NextRequest) {
       features,
     };
 
-    if (rows.length >= RESULT_LIMIT) {
+    if (truncated) {
       collection.truncated = true;
       console.warn(`[stations] result truncated at ${RESULT_LIMIT}`);
     }
