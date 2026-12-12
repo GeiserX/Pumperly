@@ -8,7 +8,7 @@ This page installs Pumperly on a Kubernetes cluster with the Helm chart in [`cha
 |---|---|---|---|
 | The app | Deployment, Service, ServiceAccount | yes | One replica, `Recreate` updates. Service on port 3000. |
 | Ingress | Ingress | no | Turn on with `ingress.enabled`. |
-| PostGIS | StatefulSet, Service | yes | `postgis/postgis:17-3.4-alpine`, 5 GiB volume. |
+| PostGIS | StatefulSet, Service | yes | `postgis/postgis:17-3.6-alpine`, 5 GiB volume. |
 | Credentials | Secret | yes | Holds `DATABASE_URL`, the PostGIS login and any API keys. Skipped when you set `existingSecret`. |
 | Valhalla | Deployment, Service, PersistentVolumeClaim | no | Routing. 100 GiB volume. |
 | Photon | Deployment, Service, PersistentVolumeClaim | no | Address search. 300 GiB volume. You supply the image. |
@@ -57,7 +57,7 @@ ingress:
 - Every value under `config` is a string. The chart's schema rejects numbers and booleans there. With `--set`, use `--set-string`, for example `--set-string config.evEnabled=0`.
 - The database password is generated on first install, 24 random characters, and kept across upgrades. Set `postgis.auth.password` only if you want to choose it.
 
-The bundled `postgis/postgis:17-3.4-alpine` image is amd64-only. On a cluster with both arm64 and amd64 nodes, add this to `my-values.yaml` to schedule the database on an amd64 node.
+The bundled `postgis/postgis:17-3.6-alpine` image is amd64-only. On a cluster with both arm64 and amd64 nodes, add this to `my-values.yaml` to schedule the database on an amd64 node.
 
 ```yaml
 postgis:
@@ -65,7 +65,7 @@ postgis:
     kubernetes.io/arch: amd64
 ```
 
-On an arm64-only cluster, use an arm64 PostGIS image or [an external database](#the-database). The selector above would leave the database pod pending. Pick an image with PostgreSQL 17 and PostGIS 3.4 or later. If the volume already holds data, keep the base system that created it: Alpine for the chart default, or Debian if you overrode the image with a Debian one. Debian and Alpine sort text differently, so switching between them leaves text indexes in the wrong order. The chart turns on WAL compression only for `postgis/postgis`. To keep it on another image, set `postgis.extraArgs` yourself, but only if that image’s PostgreSQL build includes lz4. Without lz4, PostgreSQL refuses to start.
+On an arm64-only cluster, use an arm64 PostGIS image or [an external database](#the-database). The selector above would leave the database pod pending. Pick an image with PostgreSQL 17 and PostGIS 3.6 or later. If the volume already holds data, keep the base system that created it: Alpine for the chart default, or Debian if you overrode the image with a Debian one. Debian and Alpine sort text differently, so switching between them leaves text indexes in the wrong order. The chart turns on WAL compression only for `postgis/postgis`. To keep it on another image, set `postgis.extraArgs` yourself, but only if that image’s PostgreSQL build includes lz4. Without lz4, PostgreSQL refuses to start.
 
 ### 3. Install
 

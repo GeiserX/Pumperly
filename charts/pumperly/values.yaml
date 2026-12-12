@@ -52,7 +52,7 @@ postgis:
   enabled: true
   image:
     repository: postgis/postgis
-    tag: "17-3.4-alpine"
+    tag: "17-3.6-alpine"
   # Extra arguments for the postgres server. Left unset, the chart adds
   # ["-c", "wal_compression=lz4"] for the postgis/postgis image at major 15 or
   # later: less WAL on any storage, a little CPU. Another image or an older tag

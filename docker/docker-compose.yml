@@ -5,7 +5,7 @@ x-app-image: &app-image
 
 services:
   db:
-    image: postgis/postgis:17-3.4
+    image: postgis/postgis:17-3.6
     container_name: pumperly-db
     restart: unless-stopped
     # Compress full-page images in the WAL (Postgres 15+). It cuts WAL volume

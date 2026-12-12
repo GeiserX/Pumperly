@@ -300,7 +300,7 @@ docker run --rm -d --name pumperly-scratch-db \
   -e POSTGRES_PASSWORD=not-a-secret \
   -e POSTGRES_DB=pumperly \
   -p 127.0.0.1:55432:5432 \
-  postgis/postgis:17-3.4
+  postgis/postgis:17-3.6
 
 # -h 127.0.0.1 waits for the real server, not the one the image runs during init
 until docker exec pumperly-scratch-db pg_isready -h 127.0.0.1 -U pumperly -d pumperly; do sleep 1; done

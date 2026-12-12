@@ -150,7 +150,7 @@ d("BaseScraper write-on-change (integration)", () => {
   beforeAll(async () => {
     // The same server setting the compose file and the Helm chart ship; an
     // image without lz4 refuses to start with it.
-    container = await new PostgreSqlContainer("postgis/postgis:17-3.4")
+    container = await new PostgreSqlContainer("postgis/postgis:17-3.6")
       // autovacuum off keeps background WAL out of the walBytes samples.
       .withCommand(["postgres", "-c", "wal_compression=lz4", "-c", "autovacuum=off"])
       .start();
@@ -208,6 +208,28 @@ d("BaseScraper write-on-change (integration)", () => {
     // No marker yet: readers show exactly the stored reported_at, as before.
     const legacy = await shown("legacy");
     expect(legacy).toHaveLength(2);
+  });
+
+  it("rebuilds the indexes and catches up the PostGIS functions after a database image switch", async () => {
+    // What a data directory from an image with another C library looks like.
+    await client.query(`UPDATE pg_database SET datcollversion = '0.0' WHERE datname = current_database()`);
+    const log = migrate(MIGRATIONS);
+    expect(log).toContain("collation version changed from 0.0 to");
+    const coll = await client.query<{ same: boolean }>(
+      `SELECT datcollversion = pg_database_collation_actual_version(oid) AS same
+         FROM pg_database WHERE datname = current_database()`,
+    );
+    expect(coll.rows[0].same).toBe(true);
+    // Every PostGIS extension matches the library the server ships.
+    const stale = await client.query(
+      `SELECT e.extname FROM pg_extension e JOIN pg_available_extensions a ON a.name = e.extname
+        WHERE e.extname LIKE 'postgis%' AND e.extversion <> a.default_version`,
+    );
+    expect(stale.rows).toEqual([]);
+    // Nothing left to do: the next run changes nothing.
+    const again = migrate(MIGRATIONS);
+    expect(again).not.toContain("collation version changed");
+    expect(again).not.toContain("updating postgis");
   });
 
   it("collapses legacy duplicates on the first run, then writes nothing for an unchanged run", async () => {

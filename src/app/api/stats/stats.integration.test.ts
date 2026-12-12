@@ -26,7 +26,7 @@ d("stats GET handler (integration)", () => {
   let GET: () => Promise<Response>;
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer("postgis/postgis:17-3.4").start();
+    container = await new PostgreSqlContainer("postgis/postgis:17-3.6").start();
     client = new Client({ connectionString: container.getConnectionUri() });
     await client.connect();
     await client.query(`
