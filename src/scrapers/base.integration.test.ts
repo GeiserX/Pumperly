@@ -213,7 +213,9 @@ d("BaseScraper write-on-change (integration)", () => {
   it("rebuilds the indexes and catches up the PostGIS functions after a database image switch", async () => {
     // What a data directory from an older image looks like: another C library
     // and the PostGIS functions of an older release.
-    await client.query(`UPDATE pg_database SET datcollversion = '0.0' WHERE datname = current_database()`);
+    // The image's own databases (postgres, template1, template_postgis) carry
+    // the old version too; a stale template breaks CREATE DATABASE.
+    await client.query(`UPDATE pg_database SET datcollversion = '0.0' WHERE datallowconn`);
     await client.query(`UPDATE pg_extension SET extversion = '3.5.0' WHERE extname = 'postgis'`);
     // A rebuilt index gets a new file; the recorded collation version alone
     // would not show a skipped REINDEX.
@@ -231,6 +233,16 @@ d("BaseScraper write-on-change (integration)", () => {
          FROM pg_database WHERE datname = current_database()`,
     );
     expect(coll.rows[0].same).toBe(true);
+    const others = await client.query<{ datname: string }>(
+      `SELECT datname FROM pg_database
+        WHERE datallowconn AND datcollversion IS DISTINCT FROM pg_database_collation_actual_version(oid)`,
+    );
+    expect(others.rows).toEqual([]);
+    for (const name of ["postgres", "template1", "template_postgis"]) {
+      expect(log).toContain(`${name}: collation version changed from 0.0 to`);
+    }
+    await client.query(`CREATE DATABASE collation_check TEMPLATE template_postgis`);
+    await client.query(`DROP DATABASE collation_check`);
     // Every PostGIS extension matches the library the server ships.
     const stale = await client.query(
       `SELECT e.extname FROM pg_extension e JOIN pg_available_extensions a ON a.name = e.extname
