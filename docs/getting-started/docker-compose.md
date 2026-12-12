@@ -143,6 +143,24 @@ This section is for an instance other people will reach. Work through it before 
 
 The app has no login. Anyone who can reach it can read the map and call the [HTTP API](../reference/api.md). It has no way to change data from the browser.
 
+### Remote database clients
+
+Remote backups, pgAdmin and Grafana can no longer reach port 5433 by default. If a client on a private LAN needs direct access, change the default password as described above and restrict the port to trusted clients. With Compose 2.24.4 or later, save this as `docker/db-lan.yml`, replacing `<lan-ip>` with the Docker host's private LAN address.
+
+```yaml
+services:
+  db:
+    ports: !override ["<lan-ip>:5433:5432"]
+```
+
+Use both files whenever you recreate the stack.
+
+```bash
+docker compose -f docker/docker-compose.yml -f docker/db-lan.yml up -d
+```
+
+`!override` replaces the loopback binding. Host tools must also use the LAN address. Appending a plain `5433:5432` mapping can cause a port conflict.
+
 ### Checklist
 
 | Item | Why | Where |

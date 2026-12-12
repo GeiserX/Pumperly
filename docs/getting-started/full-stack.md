@@ -27,6 +27,19 @@ Pumperly is designed to be self-hosted. Four services stay up after a one-shot m
 | **Disk** | ~300 GB (Photon imports + Valhalla tiles) | ~100 GB |
 | **CPU** | Multi-core recommended for tile building | Any |
 
+## Coming from the earlier single-file example
+
+Before the first `up`, back up the database and Photon index. Note the old project name with `docker compose ls`, then run `docker compose down` with the old file and project to free the container names. **Leave off `-v` to keep the volumes.**
+
+- The new files default to project `docker`. If the old name differs, Compose creates fresh `docker_*` volumes and the database looks empty. Use `docker compose -p "<old-project>"` on every command below to reuse the old volumes. Keep the existing database password in `.env`'s `DATABASE_URL`.
+- The examples now cover Spain. Restore your Photon `REGIONS` and `LANGS`, set `PUMPERLY_ENABLED_COUNTRIES` in `.env` and use a [single merged routing extract](../configuration/routing-valhalla.md) for the same countries.
+- Photon ignores the old `.imported_spain` and `.import_done` markers. **It deletes the index before importing if `/photon/.import_complete` is missing.** To keep a verified, complete index and its JAR, run this once after saving the override and before starting the stack. Replace `<old-project>` with the name you recorded.
+
+```bash
+docker compose -p "<old-project>" -f docker/docker-compose.yml -f docker/full-stack.yml \
+  run --rm --no-deps --entrypoint touch photon /photon/.import_complete
+```
+
 ## Quick start
 
 ```bash
