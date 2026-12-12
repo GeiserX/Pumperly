@@ -20,6 +20,11 @@ jobs:
       group: auto-tag
       cancel-in-progress: false
     runs-on: ubuntu-latest
+    env:
+      # Git pathspecs shared by the initial check and the push retry.
+      RELEASE_INPUTS: >-
+        src prisma prisma.config.ts scripts public package.json package-lock.json
+        tsconfig.json next.config.* eslint.config.* docker .github/workflows/auto-tag.yml
     steps:
       - name: Checkout tested commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,18 +43,20 @@ jobs:
         id: bump
         run: |
           # Ignore superseded runs and retries of an already published commit.
-          INPUTS=(src prisma prisma.config.ts scripts public package.json package-lock.json
-                  tsconfig.json 'next.config.*' 'eslint.config.*' docker .github/workflows/auto-tag.yml)
-          if ! git diff --quiet HEAD origin/main -- "${INPUTS[@]}"; then
+          read -ra INPUTS <<< "$RELEASE_INPUTS"
+          git rev-parse --verify origin/main >/dev/null
+          git diff --quiet HEAD origin/main -- "${INPUTS[@]}" || {
+            status=$?
+            if [[ $status != 1 ]]; then exit "$status"; fi
             echo "CI ran on an older main commit."
             exit 0
-          fi
+          }
           LATEST=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null || true)
           if [[ -z "$LATEST" ]]; then
             echo "new_tag=v0.0.1" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # CI also tests CI-only changes. Release only when image inputs changed.
+          # Release changes to image inputs or Auto Tag itself, not CI-only edits.
           if git diff --quiet "$LATEST" HEAD -- "${INPUTS[@]}"; then
             exit 0
           fi
@@ -88,6 +95,7 @@ jobs:
           fi
 
           # Preserve intervening docs-only pushes. The resulting commit needs its own CI.
+          TESTED=$(git rev-parse HEAD)
           git switch --detach origin/main
           npm version "$VERSION" --no-git-tag-version --ignore-scripts
           sed -i -E "s#(image: drumsergio/pumperly:)[0-9][0-9.]*#\1${VERSION}#" docker/docker-compose.yml
@@ -105,4 +113,20 @@ jobs:
           git add package.json package-lock.json docker/docker-compose.yml
           git add charts/pumperly/Chart.yaml charts/pumperly/values.yaml
           git commit -m "$SUBJECT"
-          git push origin HEAD:refs/heads/main
+          if ! git push origin HEAD:refs/heads/main; then
+            # A docs-only push has no CI run to retry the release for us.
+            git fetch origin refs/heads/main:refs/remotes/origin/main
+            if [[ $(git rev-parse HEAD^) == "$(git rev-parse origin/main)" ]]; then
+              echo "::error::Bump push failed without a change to main."
+              exit 1
+            fi
+            read -ra INPUTS <<< "$RELEASE_INPUTS"
+            git diff --quiet "$TESTED" origin/main -- "${INPUTS[@]}" || {
+              status=$?
+              if [[ $status != 1 ]]; then exit "$status"; fi
+              echo "CI ran on an older main commit. Leaving the release to the newer run."
+              exit 0
+            }
+            git rebase origin/main
+            git push origin HEAD:refs/heads/main
+          fi
