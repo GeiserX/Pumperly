@@ -41,7 +41,7 @@ const cli = readSrc("scrapers/cli.ts");
 // EV_XX interval entries: `EV_XX: 24`
 const intervalEvKeys = evKeys(instrumentation, /\b(EV_[A-Z]{2}(?:_[A-Z0-9]+)?)\s*:\s*\d+/g);
 // EV_XX scraperFactories entries: `EV_XX: () => new OCMScraper(...)`
-const factoryEvKeys = evKeys(instrumentation, /\b(EV_[A-Z]{2}(?:_[A-Z0-9]+)?)\s*:\s*\(\)\s*=>/g);
+const factoryEvKeys = evKeys(instrumentation, /\b(EV_[A-Z]{2}(?:_[A-Z0-9]+)?)\s*:\s*\(\w*\)\s*=>/g);
 // EV_XX CLI SCRAPERS entries: `EV_XX: [() => new OCMScraper(...)]`
 const cliEvKeys = evKeys(cli, /\b(EV_[A-Z]{2}(?:_[A-Z0-9]+)?)\s*:\s*\[/g);
 
