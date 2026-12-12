@@ -374,6 +374,24 @@ describe("RefuelPlanner", () => {
     expect(screen.getByText("planner.invalidConsumption")).toBeInTheDocument();
   });
 
+  it.each([
+    ["fuel", "tank"],
+    ["fuel", "consumption"],
+    ["ev", "battery"],
+    ["ev", "consumptionEv"],
+    ["ev", "maxChargeKw"],
+  ] as const)("keeps the example after leaving the %s %s field untouched", async (mode, field) => {
+    const { setMounted } = renderPlanner({ mode });
+    await userEvent.click(screen.getByText(mode === "ev" ? "planner.titleEv" : "planner.title"));
+    await userEvent.click(screen.getByLabelText(`planner.${field}`));
+    await userEvent.tab();
+
+    setMounted(false);
+    setMounted(true);
+    expect(screen.getByText(mode === "ev" ? "planner.exampleValuesEv" : "planner.exampleValues")).toBeInTheDocument();
+    expect(localStorage.getItem(mode === "ev" ? "pumperly-ev" : "pumperly-vehicle")).toBeNull();
+  });
+
   it("marks the figures and the plan as the example car until the person enters their own", async () => {
     renderPlanner();
     await userEvent.click(screen.getByText("planner.title"));
