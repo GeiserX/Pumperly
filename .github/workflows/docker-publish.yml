@@ -45,11 +45,11 @@ jobs:
         with:
           images: ${{ env.DOCKER_IMAGE }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}
-            type=semver,pattern={{raw}}
-            type=raw,value=${{ github.event.inputs.tag }},enable=${{ github.event.inputs.tag != '' }}
-          flavor: suffix=-amd64
+            type=raw,value=run-${{ github.run_id }},enable=${{ github.ref_type != 'tag' }}
+          flavor: |
+            latest=false
+            suffix=-amd64
           labels: |
             io.artifacthub.package.readme-url=https://raw.githubusercontent.com/GeiserX/Pumperly/main/README.md
             io.artifacthub.package.license=AGPL-3.0-or-later
@@ -97,11 +97,11 @@ jobs:
         with:
           images: ${{ env.DOCKER_IMAGE }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}
-            type=semver,pattern={{raw}}
-            type=raw,value=${{ github.event.inputs.tag }},enable=${{ github.event.inputs.tag != '' }}
-          flavor: suffix=-arm64
+            type=raw,value=run-${{ github.run_id }},enable=${{ github.ref_type != 'tag' }}
+          flavor: |
+            latest=false
+            suffix=-arm64
 
       - name: Build and push Docker image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -135,15 +135,38 @@ jobs:
           images: ${{ env.DOCKER_IMAGE }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
-            type=semver,pattern={{version}}
+            type=semver,pattern={{version}},priority=950
             type=semver,pattern={{raw}}
             type=raw,value=${{ github.event.inputs.tag }},enable=${{ github.event.inputs.tag != '' }}
 
       - name: Create multi-arch manifest
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          # The highest-priority semver rule yields the same version as the builds.
+          SOURCE: ${{ github.ref_type == 'tag' && steps.meta.outputs.version || format('run-{0}', github.run_id) }}
         run: |
-          tags="${{ steps.meta.outputs.tags }}"
-          for tag in $tags; do
-            docker buildx imagetools create -t "$tag" \
-              "$tag-amd64" \
-              "$tag-arm64"
-          done
+          set -eo pipefail
+          args=()
+          while IFS= read -r tag; do
+            if [[ -n "$tag" ]]; then
+              args+=(-t "$tag")
+            fi
+          done <<< "$TAGS"
+          docker buildx imagetools create "${args[@]}" \
+            "$DOCKER_IMAGE:$SOURCE-amd64" "$DOCKER_IMAGE:$SOURCE-arm64"
+
+          # Ignore provenance descriptors. Require both Linux platforms and
+          # compare their image digests, independent of index ordering.
+          digests() {
+            docker buildx imagetools inspect --raw "$1" | jq -ec '
+              [.manifests[] | select(.platform.os == "linux") |
+                {arch: .platform.architecture, digest}] | sort_by(.arch) |
+              select(map(.arch) == ["amd64","arm64"] and all(.digest != null))'
+          }
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version=$(digests "$DOCKER_IMAGE:$SOURCE")
+            latest=$(digests "$DOCKER_IMAGE:latest")
+            echo "Version: $version"
+            echo "Latest: $latest"
+            test "$version" = "$latest"
+          fi
