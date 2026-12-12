@@ -169,6 +169,7 @@ export function HomeClient({ defaultFuel, center, zoom, clusterStations, locale 
   // the map would stay at the default view. We stash the bbox and apply it from
   // handleMapReady when the ref is live.
   const pendingRouteFitRef = useRef<[number, number, number, number] | null>(null);
+  const [priceFilterTarget, setPriceFilterTarget] = useState<HTMLDivElement | null>(null);
   const [maxPrice, setMaxPrice] = useState<number | null>(null);
   // Default to a 5-minute max detour so users see only worthwhile stops; they
   // can widen it (up to "no limit") via the slider.
@@ -679,6 +680,7 @@ export function HomeClient({ defaultFuel, center, zoom, clusterStations, locale 
           selectedStationId={selectedStationId}
           onSelectStation={handleSelectStation}
           maxPrice={maxPrice}
+          priceFilterTarget={priceFilterTarget}
           onMaxPriceChange={setMaxPrice}
           maxDetour={maxDetour}
           onMapMove={handleMapMove}
@@ -708,6 +710,7 @@ export function HomeClient({ defaultFuel, center, zoom, clusterStations, locale 
           primaryStations={enrichedStations}
           stationsLoading={stationsLoading}
           stationsError={stationsError}
+          priceFilterRef={setPriceFilterTarget}
           detoursLoading={detoursLoading}
           maxPrice={maxPrice}
           maxDetour={maxDetour}

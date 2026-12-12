@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Map from "react-map-gl/maplibre";
 import type { MapRef, ViewStateChangeEvent } from "react-map-gl/maplibre";
 import { setWorkerUrl } from "maplibre-gl";
@@ -51,6 +52,7 @@ interface MapViewProps {
   primaryRouteIndex: number;
   selectedStationId?: string | null;
   onSelectStation?: (id: string | null) => void;
+  priceFilterTarget?: HTMLDivElement | null;
   maxPrice: number | null;
   onMaxPriceChange: (price: number | null) => void;
   maxDetour: number | null;
@@ -69,7 +71,7 @@ interface MapViewProps {
 }
 
 export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
-  { selectedFuel, center, zoom, clusterStations, corridorKm, routes, displayRoutes, primaryRouteIndex, selectedStationId, onSelectStation, maxPrice, onMaxPriceChange, maxDetour, onMapMove, onSelectRoute, onPrimaryStationsChange, onStationsLoadingChange, onStationsErrorChange, detourMap, userLocation, plannedStops, onSelectPlannedStop, onMapReady },
+  { selectedFuel, center, zoom, clusterStations, corridorKm, routes, displayRoutes, primaryRouteIndex, selectedStationId, onSelectStation, priceFilterTarget, maxPrice, onMaxPriceChange, maxDetour, onMapMove, onSelectRoute, onPrimaryStationsChange, onStationsLoadingChange, onStationsErrorChange, detourMap, userLocation, plannedStops, onSelectPlannedStop, onMapReady },
   ref,
 ) {
   const { mapStyle } = useTheme();
@@ -357,6 +359,17 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
     fetchStations(selectedFuel);
   }, [fetchStations, selectedFuel]);
 
+  const priceFilter = (
+    <PriceFilter
+      stations={showCountryMarkers ? EMPTY_COLLECTION : displayStations}
+      drawnStations={showCountryMarkers ? EMPTY_COLLECTION : filteredStations}
+      maxPrice={maxPrice}
+      onMaxPriceChange={onMaxPriceChange}
+      legendMin={showCountryMarkers ? null : legendRange.min}
+      legendMax={showCountryMarkers ? null : legendRange.max}
+    />
+  );
+
   return (
     <Map
       ref={mapRef}
@@ -412,25 +425,17 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
           </div>
         </Marker>
       ))}
-      {!showCountryMarkers && (
+      {(!showCountryMarkers || maxPrice != null) && (
         // Marked so the first-locate fit keeps stations clear of the legend card.
         // The status card stacks above the legend at the bottom of the map: at
         // the top the search card, its nearby list and its toasts would cover
-        // it. The legend positions itself absolutely; inside this column it
-        // must flow, hence the important `static` on the children.
+        // it. Mobile routes provide a slot in the sheet instead.
         <div
           data-map-overlay
-          className="pointer-events-none absolute bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-3 z-10 flex max-w-[calc(100%-4rem)] flex-col items-start gap-2 [&>*]:pointer-events-auto [&>*]:static!"
+          className="pointer-events-none absolute bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-3 z-10 flex max-w-[calc(100%-4rem)] flex-col items-start gap-2 [&>*]:pointer-events-auto"
         >
-          {!routes && <MapStatus status={bboxStatus} onRetry={handleRetry} />}
-          <PriceFilter
-            stations={displayStations}
-            drawnStations={filteredStations}
-            maxPrice={maxPrice}
-            onMaxPriceChange={onMaxPriceChange}
-            legendMin={legendRange.min}
-            legendMax={legendRange.max}
-          />
+          {!showCountryMarkers && !routes && <MapStatus status={bboxStatus} onRetry={handleRetry} />}
+          {priceFilterTarget ? createPortal(priceFilter, priceFilterTarget) : priceFilter}
         </div>
       )}
     </Map>

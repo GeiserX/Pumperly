@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { PriceFilter } from "./price-filter";
 import type { StationsGeoJSONCollection } from "@/types/station";
 
@@ -26,6 +26,38 @@ function stations(prices: number[]): StationsGeoJSONCollection {
 }
 
 describe("PriceFilter", () => {
+  it.each([[], [2], [2, 2.001], [1, 1.25]])("keeps Clear available when the range changes (%#)", (...prices) => {
+    const change = vi.fn();
+    render(
+      <PriceFilter
+        stations={stations(prices)}
+        drawnStations={stations(prices.filter((price) => price <= 1.5))}
+        maxPrice={1.5}
+        onMaxPriceChange={change}
+        legendMin={null}
+        legendMax={null}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "filter.clear" }));
+    expect(change).toHaveBeenCalledWith(null);
+  });
+
+  it("keeps the uncapped price range when no dots remain", () => {
+    const { container } = render(
+      <PriceFilter
+        stations={stations([2, 3])}
+        drawnStations={stations([])}
+        maxPrice={1.5}
+        onMaxPriceChange={() => {}}
+        legendMin={null}
+        legendMax={null}
+      />,
+    );
+    const labels = container.querySelectorAll("div.rounded-full + div > span");
+    expect(labels[0]).toHaveTextContent("2.000 €");
+    expect(labels[1]).toHaveTextContent("3.000 €");
+  });
+
   // The colour scale runs from P5 to P95, but the legend must never print a
   // lowest price above a station that is on the map.
   it("labels the legend with the real cheapest and dearest prices, matching the slider", () => {

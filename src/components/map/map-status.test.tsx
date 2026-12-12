@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
-import { forwardRef, useEffect, useImperativeHandle, type ReactNode } from "react";
+import { useState, forwardRef, useEffect, useImperativeHandle, type ReactNode } from "react";
 import { MapStatus } from "./map-status";
+import { BottomSheet, type SheetSnap } from "../search/bottom-sheet";
 import { MapView } from "./map-view";
 import type { Route } from "./route-layer";
 
@@ -70,9 +71,10 @@ describe("MapView station status", () => {
     bbox: [-3.7, 40.41, -3.6, 40.5],
   } as Route;
 
-  function mapView(routes: Route[] | null) {
+  function mapView(routes: Route[] | null, priceFilterTarget?: HTMLDivElement | null) {
     return (
       <MapView
+        priceFilterTarget={priceFilterTarget}
         selectedFuel="B7"
         center={[-3.7, 40.415]}
         zoom={14}
@@ -92,6 +94,32 @@ describe("MapView station status", () => {
   const pending = () => new Promise<Response>(() => {});
 
   afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("places the price filter above peek and in the scroll area when expanded", () => {
+    vi.stubGlobal("innerWidth", 390);
+    vi.stubGlobal("innerHeight", 844);
+    vi.stubGlobal("fetch", vi.fn(pending));
+    const routes = [route];
+    function MobileRoute({ snap }: { snap: SheetSnap }) {
+      const [target, setTarget] = useState<HTMLDivElement | null>(null);
+      return (
+        <>
+          {mapView(routes, target)}
+          <BottomSheet snap={snap} onSnapChange={() => {}} priceFilterRef={setTarget}>
+            <div>results</div>
+          </BottomSheet>
+        </>
+      );
+    }
+    const { rerender } = render(<MobileRoute snap="peek" />);
+    const filter = screen.getByTestId("legend");
+    expect(screen.getByRole("region")).toContainElement(filter);
+    expect(filter.parentElement).toHaveClass("absolute", "bottom-full");
+    for (const snap of ["half", "full"] as const) {
+      rerender(<MobileRoute snap={snap} />);
+      expect(screen.getByText("results").parentElement).toContainElement(screen.getByTestId("legend"));
+    }
+  });
 
   // The search card, its nearby list and its toasts cover the top of the map,
   // so the status stacks above the price legend at the bottom instead.

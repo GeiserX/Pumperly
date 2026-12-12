@@ -69,10 +69,10 @@ export function PriceFilter({
     }).join(", ");
   }, []);
 
-  const hasLegend = legendMin != null && legendMax != null;
+  const hasLegend = (legendMin != null && legendMax != null) || (maxPrice != null && min != null && max != null);
   const hasFilter = min != null && max != null && pricedCount >= 2 && max - min >= 0.005;
 
-  if (!hasLegend && !hasFilter) return null;
+  if (!hasLegend && !hasFilter && maxPrice == null) return null;
 
   const factor = Math.pow(10, decimals);
   const step = 1 / factor;
@@ -83,12 +83,13 @@ export function PriceFilter({
   const sliderMin = hasFilter ? roundDown(min) : 0;
   const sliderMax = hasFilter ? roundUp(max) : 1;
   const currentValue = maxPrice ?? sliderMax;
-  const isActive = hasFilter && maxPrice != null && maxPrice < sliderMax;
+  const isActive = maxPrice != null;
   // The colours spread over P5..P95, but the labels show the real cheapest and
   // dearest drawn prices, so no dot on the map lies outside the labels. With no
   // filter on, they are the slider's ends: the card shows one range, not two.
-  const legendLow = drawn.min != null ? roundDown(drawn.min) : (legendMin ?? 0);
-  const legendHigh = drawn.max != null ? roundUp(drawn.max) : (legendMax ?? 0);
+  // If the cap hides every price, fall back to the range before the cap.
+  const legendLow = roundDown(drawn.min ?? min ?? legendMin ?? 0);
+  const legendHigh = roundUp(drawn.max ?? max ?? legendMax ?? 0);
 
   const filteredCount = isActive
     ? stations.features.filter(
@@ -97,7 +98,7 @@ export function PriceFilter({
     : pricedCount;
 
   return (
-    <div className="absolute bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-3 z-10 flex w-[184px] flex-col gap-2 rounded-lg border border-black/10 bg-white/70 px-3 py-2.5 shadow-md backdrop-blur-md dark:border-white/10 dark:bg-gray-900/70">
+    <div className="flex w-[184px] flex-col gap-2 rounded-lg border border-black/10 bg-white/70 px-3 py-2.5 shadow-md backdrop-blur-md dark:border-white/10 dark:bg-gray-900/70">
       {/* Color legend gradient */}
       {hasLegend && (
         <div>
@@ -113,7 +114,7 @@ export function PriceFilter({
       )}
 
       {/* Price filter slider */}
-      {hasFilter && (
+      {(hasFilter || isActive) && (
         <div>
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400">{t("filter.maxPrice")}</span>
@@ -126,7 +127,10 @@ export function PriceFilter({
               </button>
             )}
           </div>
-
+        </div>
+      )}
+      {hasFilter && (
+        <div>
           <input
             type="range"
             min={sliderMin}
