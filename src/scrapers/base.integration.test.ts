@@ -215,7 +215,15 @@ d("BaseScraper write-on-change (integration)", () => {
     // and the PostGIS functions of an older release.
     await client.query(`UPDATE pg_database SET datcollversion = '0.0' WHERE datname = current_database()`);
     await client.query(`UPDATE pg_extension SET extversion = '3.5.0' WHERE extname = 'postgis'`);
+    // A rebuilt index gets a new file; the recorded collation version alone
+    // would not show a skipped REINDEX.
+    const file = async () =>
+      (await client.query<{ f: string }>(`SELECT pg_relation_filenode('stations_external_id_country_key')::text AS f`))
+        .rows[0].f;
+    const before = await file();
     const log = migrate(MIGRATIONS);
+    const rebuilt = await file();
+    expect(rebuilt).not.toBe(before);
     expect(log).toContain("collation version changed from 0.0 to");
     expect(log).toMatch(/updating postgis 3\.5\.0 -> 3\.6\./);
     const coll = await client.query<{ same: boolean }>(
@@ -233,6 +241,7 @@ d("BaseScraper write-on-change (integration)", () => {
     const again = migrate(MIGRATIONS);
     expect(again).not.toContain("collation version changed");
     expect(again).not.toContain("updating postgis");
+    expect(await file()).toBe(rebuilt);
   });
 
   it("collapses legacy duplicates on the first run, then writes nothing for an unchanged run", async () => {
