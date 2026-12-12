@@ -32,7 +32,7 @@ The repository ships one compose file, [`docker/docker-compose.yml`](https://git
 --8<-- "docker/docker-compose.yml"
 ```
 
-- `db` is PostGIS: the container is `pumperly-db` and runs the `postgis/postgis:17-3.4` image. The user, password and database are all `pumperly`. It publishes PostgreSQL on port 5433 of the host, so tools on the host can reach it at `localhost:5433`; inside the compose network it stays on port 5432. Data lives in the named volume `pumperly-pgdata`. The healthcheck runs `pg_isready` over TCP every 5 seconds.
+- `db` is PostGIS: the container is `pumperly-db` and runs the `postgis/postgis:17-3.4` image. The user, password and database are all `pumperly`. Compose publishes PostgreSQL only on the host’s loopback interface at `127.0.0.1:5433`. Services on the Compose network still use port 5432. Data lives in the named volume `pumperly-pgdata`. The healthcheck runs `pg_isready` over TCP every 5 seconds.
 - `migrate` runs once per `up` and exits. It applies the SQL migrations under `prisma/migrations` that the database has not recorded yet. See [step 4](#4-create-the-database-schema).
 - `app` is Pumperly: the container is `pumperly` and runs the `drumsergio/pumperly` image, pinned to a release. It starts only after `migrate` has finished without an error, reads its settings from `.env` at the repository root, and listens on port 3000.
 
@@ -138,8 +138,8 @@ The scrape schedule is read once, when the app starts. A change to `PUMPERLY_ENA
 
 This section is for an instance other people will reach. Work through it before the app leaves your own machine. A private instance on your laptop needs none of it.
 
-!!! warning "The database port is open with a known password"
-    The shipped compose file publishes PostgreSQL on port 5433 of every host interface, with the password `pumperly`. On a host other machines can reach, block that port in the firewall, or change the password before the first start. `POSTGRES_PASSWORD` only takes effect when the volume is first created, and `DATABASE_URL` in `.env` must carry the same password.
+!!! warning "Keep PostgreSQL private"
+    The database port is bound to loopback, but other users on the host can still connect with the default password. On a shared host, change `POSTGRES_PASSWORD` before the first start and update `DATABASE_URL` in `.env` to match. For an existing volume, change the password in PostgreSQL itself and update `DATABASE_URL`.
 
 The app has no login. Anyone who can reach it can read the map and call the [HTTP API](../reference/api.md). It has no way to change data from the browser.
 
