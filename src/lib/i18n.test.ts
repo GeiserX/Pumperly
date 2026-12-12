@@ -145,6 +145,14 @@ describe("shared strings for the web fixes", () => {
     }
   });
 
+  it("gives every fuel a distinct, non-empty mobile label in every locale", () => {
+    for (const { code } of LOCALES) {
+      const labels = FUEL_TYPE_CODES.map((fuel) => translations[code][`fuel.short.${fuel}`]?.trim());
+      expect(labels.every(Boolean), code).toBe(true);
+      expect(new Set(labels).size, code).toBe(FUEL_TYPE_CODES.length);
+    }
+  });
+
   it("every locale has the tools page keys, non-empty", () => {
     const keys = ["menu.tools", ...Object.keys(translations.en).filter((k) => k.startsWith("tools."))];
     expect(keys).toHaveLength(9);
