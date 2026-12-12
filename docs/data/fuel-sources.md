@@ -269,7 +269,7 @@ MIMIT, the Italian ministry for enterprise, publishes two pipe-delimited CSV fil
 
 Things to know:
 
-- **Unlisted names are matched by keyword.** A name containing `gasolio` or `diesel` becomes `B7`, `benzina` or `super` becomes `E5`, `gpl` becomes `LPG`, `metano` or `gnc` becomes `CNG`, and `gnl` becomes `LNG`.
+- **Unlisted names are matched by keyword.** The scraper checks `hvo` first and maps it to `HVO`. A name containing `gasolio` or `diesel` becomes `B7`, `benzina` or `super` becomes `E5`, `gpl` becomes `LPG`, `metano` or `gnc` becomes `CNG`, and `gnl` becomes `LNG`.
 - **Self-service and attended prices share a code.** The price file lists both, and the scraper stores both under the same fuel code. The map shows one of them.
 - **A price whose station is not in the registry file is skipped.**
 
@@ -464,7 +464,7 @@ Things to know:
 
 - **Shell is not included.** It publishes HTML instead of JSON.
 - **Prices arrive in pence per litre.** The scraper divides by 100. Values of 900 pence or more, or 1 penny or less, are placeholders and are skipped.
-- **A failing feed hides its retailer.** Each feed is fetched on its own, and a failure is logged and skipped. That retailer's stations drop off the map until a later run reads the feed again.
+- **A failed feed keeps its last prices.** Other retailers can still update prices and remove listings. The scraper uses each feed's update time, capped at the time of the scrape. Dates without a time mean midnight in London. A missing or unreadable timestamp falls back to scrape time.
 - **Northern Ireland is included.** Stations between 49–61° N and 11° W–2.5° E are kept.
 - **The feeds carry no town field.** The town stays empty.
 

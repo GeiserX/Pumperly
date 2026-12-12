@@ -318,7 +318,7 @@ export async function registerNode() {
       try {
         const scraper = scraperFactories[code](intervalMs);
         const result = await scraper.run();
-        const status = result.errors.length === 0 ? "OK" : `${result.errors.length} error(s)`;
+        const status = result.errors.length ? `${result.errors.length} error(s)` : result.incomplete ? "PARTIAL" : "OK";
         console.log(`[scraper] ${code}: ${status} — ${result.stationsUpserted} stations, ${result.pricesUpserted} prices in ${(result.durationMs / 1000).toFixed(1)}s`);
       } catch (err) {
         console.error(`[scraper] ${code}: fatal error —`, err);
