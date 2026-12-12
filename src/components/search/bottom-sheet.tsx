@@ -187,7 +187,9 @@ export function BottomSheet({ children, priceFilterRef, summary, snap, onSnapCha
         type="button"
         aria-label={t("sheet.resize")}
         aria-expanded={snap !== "peek"}
-        className="w-full shrink-0 cursor-grab touch-none select-none px-4 pb-1 pt-2 text-left active:cursor-grabbing"
+        className="min-h-11 w-full shrink-0 cursor-grab touch-none select-none px-4 pb-1 pt-2 text-left active:cursor-grabbing"
+        // Pointer taps already cycle in settle. Click-only activations have no click count.
+        onClick={(e) => { if (e.detail === 0) cycleSnap(); }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={settle}

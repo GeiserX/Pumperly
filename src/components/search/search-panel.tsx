@@ -926,7 +926,7 @@ export function SearchPanel({
         >
           {/* Origin row */}
           <div className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
-            <div className="flex w-9 shrink-0 items-center justify-center">
+            <div className="flex w-11 shrink-0 sm:w-9 items-center justify-center">
               <span className="h-3 w-3 rounded-full border-[2.5px] border-emerald-500 bg-white dark:bg-gray-900" />
             </div>
             <AutocompleteInput
@@ -958,7 +958,7 @@ export function SearchPanel({
                   setTimeout(() => originRef.current?.focus(), 50);
                 }}
                 aria-label={t("search.clearOrigin")}
-                className="mr-1 rounded-full p-2 text-gray-400 transition-colors hover:bg-gray-200/70 hover:text-gray-600 dark:hover:bg-white/10 dark:hover:text-gray-200"
+                className="mr-1 grid size-11 shrink-0 place-items-center rounded-full p-2 text-gray-400 sm:size-auto transition-colors hover:bg-gray-200/70 hover:text-gray-600 dark:hover:bg-white/10 dark:hover:text-gray-200"
               >
                 <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -972,13 +972,13 @@ export function SearchPanel({
             <div key={wp.id}>
               {/* Connector */}
               <div className="flex h-2.5">
-                <div className="flex w-9 shrink-0 justify-center">
+                <div className="flex w-11 shrink-0 sm:w-9 justify-center">
                   <div className="h-full w-0 border-l-2 border-dotted border-gray-300 dark:border-gray-600" />
                 </div>
               </div>
               {/* Waypoint row */}
               <div className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
-                <div className="flex w-9 shrink-0 items-center justify-center">
+                <div className="flex w-11 shrink-0 sm:w-9 items-center justify-center">
                   {wp.isStationLeg ? (
                     <svg className="h-4 w-4 text-emerald-500" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
@@ -1006,7 +1006,7 @@ export function SearchPanel({
                 <button
                   onClick={() => removeWaypoint(wp.id)}
                   aria-label={t("search.removeWaypoint")}
-                  className="mr-1 rounded-full p-2 text-gray-400 transition-colors hover:bg-gray-200/70 hover:text-gray-600 dark:hover:bg-white/10 dark:hover:text-gray-200"
+                  className="mr-1 grid size-11 shrink-0 place-items-center rounded-full p-2 text-gray-400 sm:size-auto transition-colors hover:bg-gray-200/70 hover:text-gray-600 dark:hover:bg-white/10 dark:hover:text-gray-200"
                 >
                   <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -1017,15 +1017,15 @@ export function SearchPanel({
           ))}
 
           {/* Connector before destination */}
-          <div className="relative flex h-2.5">
-            <div className="flex w-9 shrink-0 justify-center">
+          <div className="relative flex h-5 sm:h-2.5">
+            <div className="flex w-11 shrink-0 sm:w-9 justify-center">
               <div className="h-full w-0 border-l-2 border-dotted border-gray-300 dark:border-gray-600" />
             </div>
             {/* Swap button */}
             {origin && destination && (
               <button
                 onClick={handleSwap}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full border border-gray-200 bg-white p-2 text-gray-500 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-600 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:border-emerald-500/50 dark:hover:text-emerald-400"
+                className="absolute left-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full sm:left-auto sm:right-1.5 sm:size-auto border border-gray-200 bg-white p-2 text-gray-500 shadow-sm transition-colors hover:border-emerald-300 hover:text-emerald-600 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:border-emerald-500/50 dark:hover:text-emerald-400"
                 title={t("search.swap")}
               >
                 <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
@@ -1038,7 +1038,7 @@ export function SearchPanel({
 
         {/* Destination row — the always-visible primary box (single box on open) */}
         <div className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
-          <div className="flex w-9 shrink-0 items-center justify-center">
+          <div className="flex w-11 shrink-0 sm:w-9 items-center justify-center">
             {showOrigin ? (
               <svg className="h-[18px] w-[18px] text-gray-500 dark:text-gray-300" fill="currentColor" viewBox="0 0 24 24">
                 <path fillRule="evenodd" d="M11.54 22.351l.07.04.028.016a.76.76 0 00.723 0l.028-.015.071-.041a16.975 16.975 0 001.144-.742 19.58 19.58 0 002.683-2.282c1.944-1.99 3.963-4.98 3.963-8.827a8.25 8.25 0 00-16.5 0c0 3.846 2.02 6.837 3.963 8.827a19.58 19.58 0 002.682 2.282 16.975 16.975 0 001.145.742zM12 13.5a3 3 0 100-6 3 3 0 000 6z" clipRule="evenodd" />
@@ -1076,7 +1076,7 @@ export function SearchPanel({
                 setTimeout(() => destRef.current?.focus(), 50);
               }}
               aria-label={t("search.clearDestination")}
-              className="mr-1 rounded-full p-2 text-gray-400 transition-colors hover:bg-gray-200/70 hover:text-gray-600 dark:hover:bg-white/10 dark:hover:text-gray-200"
+              className="mr-1 grid size-11 shrink-0 place-items-center rounded-full p-2 text-gray-400 sm:size-auto transition-colors hover:bg-gray-200/70 hover:text-gray-600 dark:hover:bg-white/10 dark:hover:text-gray-200"
             >
               <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -1090,7 +1090,7 @@ export function SearchPanel({
           <div className="mt-1 flex items-center border-t border-black/[0.05] pt-0.5 dark:border-white/[0.06]">
             <button
               onClick={addWaypoint}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-500 transition-colors hover:bg-emerald-50/70 hover:text-emerald-600 dark:text-gray-400 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300"
+              className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-1.5 sm:min-h-0 text-xs font-medium text-gray-500 transition-colors hover:bg-emerald-50/70 hover:text-emerald-600 dark:text-gray-400 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300"
             >
               <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gray-200/80 text-gray-500 group-hover/field:bg-emerald-100 dark:bg-white/10 dark:text-gray-300">
                 <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">

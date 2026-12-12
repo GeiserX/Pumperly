@@ -70,8 +70,9 @@ export function StationResults({
           {(["price", "detour", "km"] as const).map((key) => (
             <button
               key={key}
+              aria-pressed={sortBy === key}
               onClick={() => onSortByChange(key)}
-              className={`min-h-8 rounded-full px-2.5 py-1 text-[10px] font-semibold transition-colors ${
+              className={`min-h-11 min-w-11 sm:min-h-8 sm:min-w-0 rounded-full px-2.5 py-1 text-[10px] font-semibold transition-colors ${
                 sortBy === key
                   ? "bg-gray-800 text-white dark:bg-gray-100 dark:text-gray-900"
                   : "bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-white/[0.06] dark:text-gray-300 dark:hover:bg-white/10"
@@ -87,8 +88,9 @@ export function StationResults({
             {(["selected", "any"] as const).map((key) => (
               <button
                 key={key}
+                aria-pressed={detourBasis === key}
                 onClick={() => onDetourBasisChange?.(key)}
-                className={`min-h-8 rounded-full px-2.5 py-1 text-[10px] font-semibold transition-colors ${
+                className={`min-h-11 min-w-11 sm:min-h-8 sm:min-w-0 rounded-full px-2.5 py-1 text-[10px] font-semibold transition-colors ${
                   detourBasis === key
                     ? "bg-gray-800 text-white dark:bg-gray-100 dark:text-gray-900"
                     : "bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-white/[0.06] dark:text-gray-300 dark:hover:bg-white/10"
