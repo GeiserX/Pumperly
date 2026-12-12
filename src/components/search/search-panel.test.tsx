@@ -8,9 +8,10 @@ import type { PhotonResult } from "@/lib/photon";
 vi.mock("@/lib/i18n", () => ({
   useI18n: () => ({ t: (k: string) => (k === "stations.cheapestSummary" ? "cheapest {name} {price}" : k) }),
 }));
+let browserRates: { rates: Record<string, number> } | null = null;
 vi.mock("@/lib/currency", () => ({
   useCurrency: () => ({
-    currency: "EUR", rates: null, symbol: "€", decimals: 3,
+    currency: "EUR", rates: browserRates, symbol: "€", decimals: 3,
     formatPrice: (n: number) => n.toFixed(3), convert: (n: number) => n,
   }),
   CURRENCIES: [{ code: "EUR", symbol: "€", decimals: 3 }],
@@ -18,8 +19,11 @@ vi.mock("@/lib/currency", () => ({
 // Dumb children — not under test here.
 vi.mock("./route-alternatives", () => ({ RouteAlternatives: () => null }));
 vi.mock("./station-results", () => ({
-  StationResults: ({ balancedId }: { balancedId: string | null }) => (
-    <span data-testid="balanced">{balancedId}</span>
+  StationResults: ({ balancedId, stationList }: React.ComponentProps<typeof import("./station-results").StationResults>) => (
+    <>
+      <span data-testid="balanced">{balancedId}</span>
+      <span data-testid="order">{stationList.map((s) => s.properties.id).join(",")}</span>
+    </>
   ),
 }));
 
@@ -400,6 +404,7 @@ describe("SearchPanel — route sheet summary and retry", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    browserRates = null;
   });
 
   it("reverses only manual stops when swapping a route with a station preview", async () => {
@@ -492,6 +497,26 @@ describe("SearchPanel — route sheet summary and retry", () => {
     expect(sheet).not.toHaveTextContent("(0)");
     // Once in the summary, once in the card under it.
     expect(within(sheet).getAllByText("stations.loading")).toHaveLength(2);
+  });
+
+  it("uses browser rates for converted route rows and keeps valid server comparisons for the rest", async () => {
+    stubViewport(true);
+    const rows = [1, 1.1].map((price, i) => {
+      const row = station(String(i), `Station ${i}`, price);
+      return { ...row, properties: { ...row.properties, priceEur: price } };
+    });
+    const converted = station("b", "Station B", 0.9);
+    const native = station("c", "Station C", 0.2);
+    const features = [
+      ...rows,
+      { ...converted, properties: { ...converted.properties, originalCurrency: "PLN", originalPrice: 3.6, priceEur: null } },
+      { ...native, properties: { ...native.properties, currency: "CHF", priceEur: 1.05 } },
+    ];
+    browserRates = { rates: { PLN: 4, CHF: 0 } };
+    renderPanel({ routes: [ROUTE], initialRoute: INITIAL, primaryStations: { ...EMPTY, features } });
+    const sheet = await screen.findByRole("region", { name: "sheet.routeAndStations" });
+    expect(within(sheet).getByTestId("order")).toHaveTextContent("b,0,c,1");
+    expect(sheet).toHaveTextContent("cheapest Station B ≈ 0.900 €");
   });
 
   it("omits the cheapest summary when native prices cannot be compared", async () => {
