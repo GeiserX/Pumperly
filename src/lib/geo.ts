@@ -25,17 +25,18 @@ export function priceCurrency(features: StationGeoJSON[]) {
   return features.every((f) => f.properties.price == null || f.properties.currency === code) ? code : undefined;
 }
 
-/** Prefer a complete EUR snapshot. Otherwise rank like amounts only, with
- * unmatched rows last and no overall cheapest claim. */
+/** Rank known EUR prices first. With fewer than two, prefer a shared
+ * currency if available. Never compare unmatched native amounts. */
 export function priceRanking(features: StationGeoJSON[], displayCurrency: string) {
   const common = priceCurrency(features);
-  const useEur = features.every((f) => f.properties.price == null || f.properties.priceEur != null);
+  const eurCount = features.filter(({ properties: p }) => p.price != null && p.priceEur != null).length;
+  const useEur = eurCount >= 2 || (eurCount === 1 && common == null);
   const value = ({ properties: p }: StationGeoJSON) => {
     if (p.price == null) return Infinity;
-    if (useEur) return p.priceEur!;
+    if (useEur) return p.priceEur ?? Infinity;
     return p.currency === (common ?? displayCurrency) ? p.price : Infinity;
   };
-  return { value, comparable: useEur || common != null };
+  return { value, comparable: eurCount >= 2 || common != null };
 }
 
 export function cheapestNearby(

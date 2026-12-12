@@ -43,6 +43,25 @@ describe("cheapestNearby", () => {
     expect(list[0].distanceKm).toBeCloseTo(1.3, 2);
   });
 
+  it("ranks a partial EUR snapshot first and only compares multiple known values", () => {
+    const a = station("A", kmNorth(3), 1.8);
+    a.properties.priceEur = 1.8;
+    const b = station("B", kmNorth(2), 6);
+    b.properties.currency = "PLN";
+    b.properties.priceEur = 1.4;
+    const c = station("C", kmNorth(1), 0.5);
+    c.properties.currency = "CHF";
+    c.properties.priceEur = null;
+
+    const rows = cheapestNearby([c, a, b], me, 3, "CHF");
+    expect(rows.map((row) => row.station.properties.id)).toEqual(["B", "A", "C"]);
+    expect(rows[0].comparable).toBe(true);
+
+    const single = cheapestNearby([c, b], me, 3, "CHF");
+    expect(single[0].station.properties.id).toBe("B");
+    expect(single[0].comparable).toBe(false);
+  });
+
   it("keeps only the first n", () => {
     const list = cheapestNearby([station("A", kmNorth(1), 1.9), station("B", kmNorth(2), 1.8)], me, 1);
     expect(list.map((s) => s.station.properties.id)).toEqual(["B"]);

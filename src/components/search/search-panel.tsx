@@ -708,15 +708,16 @@ export function SearchPanel({
       : null;
 
     // Badges: cheapest, shortest detour, balanced (only when 2+ stations)
-    const cheapest = ranking.comparable && withPrice.length > 0
-      ? withPrice.reduce((best, s) => (ranking.value(s) < ranking.value(best) ? s : best)).properties.id
+    const ranked = withPrice.filter((s) => Number.isFinite(ranking.value(s)));
+    const cheapest = ranking.comparable && ranked.length > 0
+      ? ranked.reduce((best, s) => (ranking.value(s) < ranking.value(best) ? s : best)).properties.id
       : null;
     const withKnownDetour = stationList.filter((s) => s.properties.detourMin != null && s.properties.detourMin >= 0);
     const shortestDetour = withKnownDetour.length > 0
       ? withKnownDetour.reduce((best, s) => (s.properties.detourMin! < best.properties.detourMin! ? s : best)).properties.id
       : null;
     // Balanced: normalize price (0-1) and detour (0-1) — requires both values
-    const withPriceAndDetour = stationList.filter((s) => s.properties.price != null && s.properties.detourMin != null && s.properties.detourMin >= 0);
+    const withPriceAndDetour = withKnownDetour.filter((s) => Number.isFinite(ranking.value(s)));
     const balanced = ranking.comparable && withPriceAndDetour.length >= 3 ? (() => {
       const prices = withPriceAndDetour.map(ranking.value);
       const detours = withPriceAndDetour.map((s) => s.properties.detourMin!);

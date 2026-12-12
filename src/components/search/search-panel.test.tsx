@@ -17,7 +17,11 @@ vi.mock("@/lib/currency", () => ({
 }));
 // Dumb children — not under test here.
 vi.mock("./route-alternatives", () => ({ RouteAlternatives: () => null }));
-vi.mock("./station-results", () => ({ StationResults: () => null }));
+vi.mock("./station-results", () => ({
+  StationResults: ({ balancedId }: { balancedId: string | null }) => (
+    <span data-testid="balanced">{balancedId}</span>
+  ),
+}));
 
 const MADRID: PhotonResult = {
   name: "Madrid", city: "Madrid", state: "Comunidad de Madrid", coordinates: [-3.7, 40.4],
@@ -500,6 +504,27 @@ describe("SearchPanel — route sheet summary and retry", () => {
     });
     const sheet = await screen.findByRole("region", { name: "sheet.routeAndStations" });
     expect(sheet).not.toHaveTextContent("cheapest Station");
+  });
+
+  it("excludes missing EUR values from route badges even when filters hide all ranked rows", async () => {
+    stubViewport(true);
+    const features = [1, 1.1, 2].map((price, i) => {
+      const row = station(String(i), `Station ${i}`, price);
+      return { ...row, properties: { ...row.properties, priceEur: price, detourMin: [10, 2, 0][i] } };
+    });
+    const foreign = station("d", "Station D", 0.2);
+    foreign.properties.currency = "CHF";
+    const rerender = renderPanel({
+      routes: [ROUTE], initialRoute: INITIAL,
+      primaryStations: { ...EMPTY, features: [...features, foreign] },
+    });
+    const sheet = await screen.findByRole("region", { name: "sheet.routeAndStations" });
+    expect(sheet).toHaveTextContent("cheapest Station 0 1.000 €");
+    expect(within(sheet).getByTestId("balanced")).toHaveTextContent("1");
+
+    rerender({ maxPrice: 0.5 });
+    expect(sheet).not.toHaveTextContent("cheapest Station");
+    expect(within(sheet).getByTestId("balanced")).toBeEmptyDOMElement();
   });
 
   it("shows the cheapest station's name and price in the summary", async () => {
