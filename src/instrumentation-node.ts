@@ -62,12 +62,29 @@ const DEFAULT_INTERVALS: Record<string, number> = {
   EV_DE_OCPDB: 6,
 };
 
+const HOUR_MS = 3_600_000;
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+function intervalHoursFor(key: string): number | undefined {
+  const name = `PUMPERLY_SCRAPE_INTERVAL_${key}`;
+  const raw = process.env[name];
+  if (raw == null) return undefined;
+  const hours = raw.trim() ? Number(raw) : NaN;
+  // Zero disables scraping. Negative per-key values also disable that key.
+  if (hours === 0 || (key !== "HOURS" && Number.isFinite(hours) && hours < 0)) return 0;
+  const ms = hours * HOUR_MS;
+  // Node truncates fractional milliseconds and replaces overflows with 1 ms.
+  if (Number.isFinite(hours) && ms >= 2 && ms <= MAX_TIMER_MS) return hours;
+  console.warn(`[scraper] Invalid ${name}, ignoring override`);
+  return undefined;
+}
+
 // Node-only scraper scheduler, loaded from instrumentation.ts. Kept in its own
 // module so the Edge instrumentation bundle never traces the scrapers and
 // their Node built-ins (node:crypto, Prisma's node:path).
 export async function registerNode() {
   // Global toggle — set to 0 to disable all automatic scraping
-  const globalInterval = parseFloat(process.env.PUMPERLY_SCRAPE_INTERVAL_HOURS ?? "-1");
+  const globalInterval = intervalHoursFor("HOURS");
   if (globalInterval === 0) {
     console.log("[scraper] PUMPERLY_SCRAPE_INTERVAL_HOURS=0 — automatic scraping disabled");
     return;
@@ -277,22 +294,14 @@ export async function registerNode() {
   // Resolve per-country intervals
   for (const code of countries) {
     // Priority: PUMPERLY_SCRAPE_INTERVAL_XX > PUMPERLY_SCRAPE_INTERVAL_HOURS > DEFAULT_INTERVALS
-    const perCountryEnv = process.env[`PUMPERLY_SCRAPE_INTERVAL_${code}`];
-    let intervalHours: number;
-    if (perCountryEnv != null) {
-      intervalHours = parseFloat(perCountryEnv);
-    } else if (globalInterval > 0) {
-      intervalHours = globalInterval;
-    } else {
-      intervalHours = DEFAULT_INTERVALS[code] ?? 12;
-    }
+    const intervalHours = intervalHoursFor(code) ?? globalInterval ?? DEFAULT_INTERVALS[code] ?? 12;
 
     if (intervalHours <= 0) {
       console.log(`[scraper] ${code}: automatic scraping disabled`);
       continue;
     }
 
-    const intervalMs = intervalHours * 60 * 60 * 1000;
+    const intervalMs = Math.floor(intervalHours * HOUR_MS);
     console.log(`[scraper] ${code}: scraping every ${intervalHours}h`);
 
     // Overlap mutex: if a scrape runs longer than its interval, skip the

@@ -25,8 +25,7 @@ The variables are not parsed by one shared routine. Each file reads its own. The
 
 - **Two on/off switches, two conventions.** [`PUMPERLY_CLUSTER_STATIONS`](#pumperly_cluster_stations) is on only for the word `true`, in any case. `1` or `yes` turn clustering off. [`PUMPERLY_EV_ENABLED`](#pumperly_ev_enabled) is off only for exactly `0`. `false` or `no` leave EV scraping on.
 - **Most tuning numbers fall back to their default** when the value is not a number or is out of range. The table for each variable says so.
-- **Three numbers do not fall back.** A bad [`VALHALLA_MAX_INFLIGHT`](#valhalla_max_inflight) stops routing. A bad [`PUMPERLY_SCRAPE_INTERVAL_<KEY>`](#pumperly_scrape_interval_key) makes that scraper run back to back. An empty [`PUMPERLY_OCM_TILE_DELAY_MS`](#pumperly_ocm_tile_delay_ms) means no delay at all.
-- **An empty value is not the same as unset.** `NAME=` in a `.env` file, or `NAME: ""` in Compose, sets the variable to an empty string. For most variables that behaves like unset. The exceptions are the three above and `PUMPERLY_CLUSTER_STATIONS`, which an empty value turns off. Delete the line instead of leaving it empty.
+- **Empty values can change behavior.** An empty [`PUMPERLY_OCM_TILE_DELAY_MS`](#pumperly_ocm_tile_delay_ms) removes the pause between tile requests. An empty [`PUMPERLY_CLUSTER_STATIONS`](#pumperly_cluster_stations) turns clustering off. Delete the line to use the default.
 
 ## Database {#database}
 
@@ -63,8 +62,8 @@ A scraper key names one scheduled scraper. Most are a country code (`ES`). The o
 | Variable | Default | Read by | Notes |
 |---|---|---|---|
 | <span id="pumperly_enabled_countries"></span>`PUMPERLY_ENABLED_COUNTRIES` | unset, meaning every scraper | `src/instrumentation-node.ts`, `src/lib/config.ts` | Comma-separated scraper keys. Case and spaces do not matter. A plain country code also enables that country's `EV_` scraper. Unknown codes are ignored without a warning. An empty value means unset. A value where nothing matches schedules nothing. [Choosing countries](../configuration/countries-and-schedule.md#choosing-countries) has the full rules. |
-| <span id="pumperly_scrape_interval_hours"></span>`PUMPERLY_SCRAPE_INTERVAL_HOURS` | unset, meaning each scraper's own default | `src/instrumentation-node.ts` | Hours between runs, for every scraper at once. Decimals work. `0` turns off all automatic scraping, including scrapers that have their own override. A negative value or one that is not a number means the defaults. Above about 596 hours the timer breaks and scrapers run back to back. |
-| <span id="pumperly_scrape_interval_key"></span>`PUMPERLY_SCRAPE_INTERVAL_<KEY>` | the scraper's default, see [How often scrapers run](../configuration/countries-and-schedule.md#how-often-scrapers-run) | `src/instrumentation-node.ts` | Hours between runs for one scraper key, for example `PUMPERLY_SCRAPE_INTERVAL_FR=0.5` or `PUMPERLY_SCRAPE_INTERVAL_EV_ES_REVE=1`. Beats the global interval. `0` or a negative value turns that scraper off. The value must be a number between 0 and about 596. An empty value or one that is not a number is not caught: the scraper then runs back to back and fills the log with skip warnings. |
+| <span id="pumperly_scrape_interval_hours"></span>`PUMPERLY_SCRAPE_INTERVAL_HOURS` | unset, meaning each scraper's own default | `src/instrumentation-node.ts` | Hours between runs, for every scraper at once. Decimals work. `0` turns off all automatic scraping, including scrapers that have their own override. Positive intervals must fit between 2 and 2,147,483,647 milliseconds (about 596 hours). Empty, malformed, negative or out-of-range values log a warning and leave each scraper on its default schedule. |
+| <span id="pumperly_scrape_interval_key"></span>`PUMPERLY_SCRAPE_INTERVAL_<KEY>` | the scraper's default, see [How often scrapers run](../configuration/countries-and-schedule.md#how-often-scrapers-run) | `src/instrumentation-node.ts` | Hours between runs for one scraper key, for example `PUMPERLY_SCRAPE_INTERVAL_FR=0.5` or `PUMPERLY_SCRAPE_INTERVAL_EV_ES_REVE=1`. Beats the global interval. `0` or a negative value turns that scraper off. Positive intervals have the same limits as the global setting. Empty, malformed or out-of-range overrides log a warning and fall back to the global interval or the scraper’s default. |
 
 ## Price validation {#price-validation}
 
@@ -89,7 +88,7 @@ Feature page: [Routing with Valhalla](../configuration/routing-valhalla.md).
 | Variable | Default | Read by | Notes |
 |---|---|---|---|
 | <span id="valhalla_url"></span>`VALHALLA_URL` | unset | `src/lib/valhalla.ts` | Base URL of a Valhalla server, without a trailing slash, for example `http://pumperly-valhalla:8002`. Pumperly appends `/route`. Unset turns route planning off: `/api/route` answers 502 and no detour times are computed. |
-| <span id="valhalla_max_inflight"></span>`VALHALLA_MAX_INFLIGHT` | `6` | `src/lib/valhalla.ts` | Most Valhalla requests the app runs at the same time, across all visitors. Further requests wait in a queue. Must be a whole number of 1 or more. `0`, an empty value or one that is not a number leaves no slot at all, so routing requests queue and never reach Valhalla. |
+| <span id="valhalla_max_inflight"></span>`VALHALLA_MAX_INFLIGHT` | `6` | `src/lib/valhalla.ts` | Most Valhalla requests the app runs at the same time, across all visitors. Further requests wait in a queue. Must be a whole number of 1 or more. Empty or invalid values use the default of `6`. |
 | <span id="pumperly_max_detour_stations"></span>`PUMPERLY_MAX_DETOUR_STATIONS` | `150` | `src/app/api/route-detour/route.ts` | Most stations one detour request may route. Extra stations are thinned out evenly along the route. The request itself is limited to 150 stations, so this setting can only lower the cap. A value below 1 or not a number means the default. |
 
 ## Geocoding {#geocoding}

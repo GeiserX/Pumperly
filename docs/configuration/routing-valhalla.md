@@ -58,8 +58,7 @@ Pumperly behaves the same way when Valhalla is set but unreachable, still buildi
 | [`VALHALLA_MAX_INFLIGHT`](../reference/environment-variables.md#valhalla_max_inflight) | `6` | How many Valhalla calls may run at once. Raise it if Valhalla has spare CPU and detour times arrive slowly. Lower it if Valhalla struggles. It must be a whole number of 1 or more. |
 | [`PUMPERLY_MAX_DETOUR_STATIONS`](../reference/environment-variables.md#pumperly_max_detour_stations) | `150` | The most stations one detour request may route. Lower it to reduce load. Extra stations are thinned out evenly along the route. |
 
-!!! danger "Never set `VALHALLA_MAX_INFLIGHT` to 0 or leave it empty"
-    With `0`, an empty value or one that is not a number, no call ever gets a slot. Every route request then hangs. Delete the variable to get the default.
+An empty or invalid `VALHALLA_MAX_INFLIGHT` falls back to six slots.
 
 ## Running Valhalla with Docker Compose {#running-valhalla-with-docker-compose}
 
@@ -217,7 +216,6 @@ Coordinates are `[longitude, latitude]`. A working setup returns `{"routes": [..
 | Routes fail in one country only | That country is not in the extract | Add it and rebuild. See [Choosing the map area](#choosing-the-map-area). |
 | The tile build crashes with `SIGABRT` | Several separate extracts | Merge them into one file. |
 | The tile build crash-loops with `double free or corruption` at the same point | Malformed `level` tags on indoor corridor ways in the OpenStreetMap data | Drop those ways before building: `osmium tags-filter -i merged.osm.pbf w/highway=corridor -o filtered.osm.pbf`. |
-| Route requests hang and never answer | `VALHALLA_MAX_INFLIGHT` is 0, empty or not a number | Delete it or set a whole number of 1 or more. |
 | Detour times arrive slowly | Few slots, or a busy Valhalla | Raise `VALHALLA_MAX_INFLIGHT` if Valhalla has spare CPU, or lower `PUMPERLY_MAX_DETOUR_STATIONS`. |
 | `429 Too many requests` | The per-client rate limit | Behind a proxy that does not set `X-Forwarded-For`, all visitors share one limit. Fix the proxy headers. |
 
