@@ -76,6 +76,18 @@ jobs:
           docker compose -f docker/docker-compose.yml config --format json |
             jq -e '.services.db.ports | length == 1 and .[0].host_ip == "127.0.0.1"'
 
+      - name: Check the documented full-stack override
+        run: |
+          unset BASE LANGS REGIONS r
+          awk '/^```yaml$/ {block=1; next} /^```$/ && block {exit} block' \
+            docs/getting-started/full-stack.md > "$RUNNER_TEMP/full-stack.yml"
+          docker compose -f docker/docker-compose.yml -f "$RUNNER_TEMP/full-stack.yml" config --format json |
+            jq -e '.services |
+              .app.image == .migrate.image and
+              .app.depends_on.migrate.condition == "service_completed_successfully" and
+              (.photon.command[0] | contains("$BASE") and contains("$LANGS") and
+                ([scan("photon.jar import")] | length == 1))'
+
       - name: Install dependencies
         run: pip install -r docs/requirements-docs.txt
 
