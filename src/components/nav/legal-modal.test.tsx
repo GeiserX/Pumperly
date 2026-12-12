@@ -39,7 +39,9 @@ describe("LegalModal", () => {
   it("gives the close button a translated name that closes the dialog", () => {
     const onClose = vi.fn();
     render(<LegalModal page="privacy" onClose={onClose} />);
-    fireEvent.click(screen.getByRole("button", { name: "common.close" }));
+    const close = screen.getByRole("button", { name: "common.close" });
+    expect(close).toHaveClass("size-11", "sm:size-7");
+    fireEvent.click(close);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
