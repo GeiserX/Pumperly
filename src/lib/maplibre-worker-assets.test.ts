@@ -82,3 +82,16 @@ describe("maplibre worker assets", () => {
     }
   });
 });
+
+it("copies the worker under the runtime version and caches versioned files", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { getVersion } = await import("maplibre-gl");
+  const { default: config } = await import("../../next.config");
+  execFileSync(process.execPath, [COPY_SCRIPT]);
+  expect(readFileSync(join(ROOT, "public", "maplibre", getVersion(), WORKER_ENTRY)))
+    .toEqual(readFileSync(join(DIST, WORKER_ENTRY)));
+  expect(await config.headers!()).toContainEqual({
+    source: "/maplibre/:version/:file",
+    headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+  });
+});

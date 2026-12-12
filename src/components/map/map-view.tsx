@@ -4,7 +4,7 @@ import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "r
 import { createPortal } from "react-dom";
 import Map from "react-map-gl/maplibre";
 import type { MapRef, ViewStateChangeEvent } from "react-map-gl/maplibre";
-import { setWorkerUrl } from "maplibre-gl";
+import { getVersion, setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import type { FuelType, StationsGeoJSONCollection } from "@/types/station";
@@ -28,7 +28,7 @@ import type { PlannedStopMarker } from "@/components/search/refuel-planner";
 // scripts/copy-maplibre-worker.mjs). Module scope, browser-only: it must be set
 // before the first Map mounts, and there is no worker to configure during SSR.
 if (typeof window !== "undefined") {
-  setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
+  setWorkerUrl(`/maplibre/${getVersion()}/maplibre-gl-worker.mjs`);
 }
 
 const DEBOUNCE_MS = 100;

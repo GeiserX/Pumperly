@@ -23,7 +23,8 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const src = join(root, "node_modules", "maplibre-gl", "dist");
-const dest = join(root, "public", "maplibre");
+const { version } = JSON.parse(readFileSync(join(root, "node_modules", "maplibre-gl", "package.json"), "utf8"));
+const dest = join(root, "public", "maplibre", version);
 
 // The worker entry plus any chunk it imports relatively. Each keeps its exact name.
 const FILES = ["maplibre-gl-worker.mjs"];
@@ -41,5 +42,4 @@ if (missing.length > 0) {
 mkdirSync(dest, { recursive: true });
 for (const file of FILES) copyFileSync(join(src, file), join(dest, file));
 
-const { version } = JSON.parse(readFileSync(join(root, "node_modules", "maplibre-gl", "package.json"), "utf8"));
-console.log(`[maplibre] copied worker assets for v${version} -> public/maplibre/`);
+console.log(`[maplibre] copied worker assets for v${version} -> public/maplibre/${version}/`);
