@@ -62,6 +62,26 @@ describe("cheapestNearby", () => {
     expect(single[0].comparable).toBe(false);
   });
 
+  it("does not claim a winner when the browser can normalize only one currency", () => {
+    const a = station("A", kmNorth(2), 1.8);
+    const b = station("B", kmNorth(1), 0.5);
+    b.properties.currency = "CHF";
+    const rows = cheapestNearby([b, a], me, 3, "EUR", { CHF: 0 });
+    expect(rows.map((row) => row.station.properties.id)).toEqual(["A", "B"]);
+    expect(rows[0].comparable).toBe(false);
+  });
+
+  it.each([0, -1, NaN, Infinity])("falls back to server EUR for invalid browser rate %s", (rate) => {
+    const a = station("A", kmNorth(1), 1.8);
+    const b = station("B", kmNorth(2), 2);
+    b.properties.currency = "CHF";
+    b.properties.priceEur = 1.5;
+    const rows = cheapestNearby([a, b], me, 3, "EUR", { CHF: rate });
+    expect(rows.map((row) => row.station.properties.id)).toEqual(["B", "A"]);
+    expect(rows[0].station.properties.priceEur).toBe(1.5);
+    expect(rows[0].comparable).toBe(true);
+  });
+
   it("keeps only the first n", () => {
     const list = cheapestNearby([station("A", kmNorth(1), 1.9), station("B", kmNorth(2), 1.8)], me, 1);
     expect(list.map((s) => s.station.properties.id)).toEqual(["B"]);

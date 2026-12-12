@@ -55,12 +55,10 @@ export function cheapestNearby(
     if (rate == null || !Number.isFinite(rate) || rate <= 0) return [station];
     return [{ ...station, properties: { ...station.properties, priceEur: price / rate } }];
   });
-  // With a browser snapshot, show only normalized rows if available.
-  // Without it, keep unmatched prices visible behind the ranked rows.
-  const candidates = rates && priced.some((f) => f.properties.priceEur != null)
-    ? priced.filter((f) => f.properties.priceEur != null)
-    : priced;
-  const { value, comparable } = priceRanking(candidates, displayCurrency);
+  // Check comparability before removing unmatched rows. A single known
+  // price among mixed currencies cannot earn the cheapest badge.
+  const { value, comparable } = priceRanking(priced, displayCurrency);
+  const candidates = rates && comparable ? priced.filter((f) => Number.isFinite(value(f))) : priced;
   return candidates
     .map((station) => ({ station, distanceKm: distanceKm(from, station.geometry.coordinates), comparable }))
     .sort((a, b) => value(a.station) - value(b.station) || a.distanceKm - b.distanceKm)
