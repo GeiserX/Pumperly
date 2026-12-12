@@ -196,7 +196,7 @@ The same selection rules as [`/api/stations`](#stations) apply: stations must ha
 
 Each feature carries `distanceKm`, the geographic distance from the query point rounded to three decimals. The server applies `sort=price` across the whole radius before `limit`. Lower `priceEur` comes first. Prices without a conversion and unpriced chargers come last. Ties use the unrounded distance, nearest first.
 
-For both this endpoint and [route stations](#route-stations), `priceEur` is the native unit price divided by the currency’s [exchange rate](#exchange-rates), without rounding or additional EV fees. The server uses the same fixed estimates and cached rates as the rates endpoint. Station searches use the current table while it refreshes in the background. Only `sort=price` waits for a first table. Euro prices always keep their value. Without a rate, `priceEur` is `null`. On older servers that omit this field, compare prices only within a single currency.
+For both this endpoint and [route stations](#route-stations), `priceEur` is the native unit price divided by the currency’s [exchange rate](#exchange-rates), without rounding or additional EV fees. The server uses the same fixed estimates and cached rates as the rates endpoint. Station searches use the current table while it refreshes in the background. Only `sort=price` waits for a first table, unless a refresh failed in the last five minutes. While a euro value is missing, the response is not cached. Euro prices always keep their value. Without a rate, `priceEur` is `null`. On older servers that omit this field, compare prices only within a single currency.
 
 ```bash
 curl -s "https://pumperly.com/api/stations/nearest?lat=40.4168&lon=-3.7038&radius_km=5&fuel=E5&limit=3"
@@ -282,7 +282,7 @@ Shape of the response, with illustrative rates:
 
 The server keeps the rates in memory for 24 hours after a successful fetch. Within that time it does not call the ECB again. A valid feed needs a reference date and at least one finite positive non-euro rate. If a later fetch fails or the feed is invalid, it serves the old copy with `"stale": true` and `Cache-Control: public, s-maxage=60`, so caches retry soon. After any failed refresh, the server waits five minutes before trying the feed again, even if it has no cached rates.
 
-**Errors:** `502` with `Failed to fetch exchange rates` when the ECB fetch fails and there is no copy in memory.
+**Errors:** `502` with `Failed to fetch exchange rates` when the ECB fetch fails and there is no copy in memory. For five minutes after that failure, the server answers `502` again without calling the feed.
 
 ## POST /api/route {#route}
 

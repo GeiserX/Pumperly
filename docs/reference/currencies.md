@@ -159,7 +159,7 @@ A missing or invalid reference date, or a feed without a positive finite non-eur
 - If there is a copy in memory, the server keeps serving it with `"stale": true` and a short `Cache-Control: public, s-maxage=60`, so caches retry soon.
 - If there is no copy, the endpoint returns `502` and the browser shows prices unconverted.
 
-Nearest and route searches use the cached rates while a refresh runs in the background. Only a nearest search with `sort=price` and no cached table waits for the feed. Without a table, only euro prices have a numeric `priceEur`.
+Nearest and route searches use the cached rates while a refresh runs in the background. Only a nearest search with `sort=price` and no cached table waits for the feed, unless a refresh failed in the last five minutes. Without a table, only euro prices have a numeric `priceEur`, and the nearest response is sent with `Cache-Control: no-store` so shared caches do not keep the missing values.
 
 Shared caches may keep a good response for an hour (`s-maxage=3600`), and serve it up to a day longer while they refresh it (`stale-while-revalidate=86400`).
 
