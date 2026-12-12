@@ -6,6 +6,7 @@ import type { Route } from "@/components/map/route-layer";
 import type { StationGeoJSON, StationsGeoJSONCollection } from "@/types/station";
 import { AutocompleteInput, type AutocompleteRef } from "./autocomplete-input";
 import { RouteAlternatives } from "./route-alternatives";
+import { CorridorSlider } from "./corridor-slider";
 import { StationResults } from "./station-results";
 import { NearbyCheapest } from "./nearby-cheapest";
 import { RefuelPlanner, DEFAULT_PLANNER_SETTINGS, type PlannedStopMarker } from "./refuel-planner";
@@ -825,6 +826,13 @@ export function SearchPanel({
       {phase === "route" && !stationsLoading && allCorridorStations.length === 0 && routes && !routeCollapsed && (
         <div className="mt-2 rounded-2xl border border-black/[0.06] bg-white/90 px-4 py-4 text-center shadow-xl shadow-black/[0.08] ring-1 ring-black/[0.03] backdrop-blur-xl dark:border-white/[0.07] dark:bg-gray-900/90 dark:shadow-black/40 dark:ring-white/[0.04]">
           <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{t(stationsError ? (offline ? "route.offline" : "stations.loadError") : "stations.noStations")}</span>
+          {!stationsError && (
+            <CorridorSlider
+              corridorKm={corridorKm}
+              onCorridorKmChange={onCorridorKmChange}
+              detoursLoading={detoursLoading}
+            />
+          )}
           {stationsError && origin && destination && (
             <button
               onClick={retryRoute}
