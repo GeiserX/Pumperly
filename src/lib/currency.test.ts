@@ -89,6 +89,10 @@ describe("isValidExchangeRates", () => {
     expect(isValidExchangeRates({ base: "EUR", date: "2026-06-07" })).toBe(false);
   });
 
+  it("rejects rates quoted against another base", () => {
+    expect(isValidExchangeRates({ base: "USD", rates: { CHF: 0.9 }, date: "2026-06-07" })).toBe(false);
+  });
+
   it("rejects payload with missing base", () => {
     expect(isValidExchangeRates({ rates: { USD: 1.1 }, date: "2026-06-07" })).toBe(false);
   });
