@@ -22,6 +22,15 @@ describe("valhalla module", () => {
   });
 
   describe("concurrency semaphore", () => {
+    it.each(["", "0", "x", "-1", "1.5", "Infinity"])("uses six slots for an invalid limit %j", async (value) => {
+      process.env.VALHALLA_MAX_INFLIGHT = value;
+      const { __semaphore } = await import("./valhalla");
+      expect(__semaphore.maxInflight()).toBe(6);
+      await __semaphore.acquire();
+      expect(__semaphore.inflight()).toBe(1);
+      __semaphore.release();
+    });
+
     it("bounds in-flight slots to the configured max and queues the rest", async () => {
       const { __semaphore } = await import("./valhalla");
       const max = __semaphore.maxInflight();

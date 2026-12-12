@@ -15,7 +15,9 @@ const VALHALLA_URL = process.env.VALHALLA_URL;
 // Single-instance only (Pumperly runs one Node process — same assumption as
 // the rate limiter). A counting semaphore: `inflight` tracks active slots,
 // `waiters` is a FIFO queue of callers parked waiting for a free slot.
-const MAX_VALHALLA_INFLIGHT = Number(process.env.VALHALLA_MAX_INFLIGHT ?? 6);
+const configuredInflight = Number(process.env.VALHALLA_MAX_INFLIGHT);
+const MAX_VALHALLA_INFLIGHT =
+  Number.isSafeInteger(configuredInflight) && configuredInflight > 0 ? configuredInflight : 6;
 
 interface Waiter {
   resolve: () => void;
