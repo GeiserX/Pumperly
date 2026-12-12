@@ -816,13 +816,14 @@ export class OcpdbScraper extends BaseScraper {
     if (result.incomplete || result.errors.length > 0) return result;
 
     try {
-      await this.sweepEvRows({
+      const swept = await this.sweepEvRows({
         ownPrefix: "ocpdb-",
         retirePrefixes: otherGermanyEvPrefixes("ocpdb-"),
         minStations: MIN_STATIONS,
         runDurationMs: result.durationMs,
         label: "OCPDB",
       });
+      result.incomplete = !swept;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error(`[${this.source}] Cleanup failed: ${msg}`);

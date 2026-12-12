@@ -374,13 +374,14 @@ export class BNetzAScraper extends BaseScraper {
     if (result.incomplete || result.errors.length > 0) return result;
 
     try {
-      await this.sweepEvRows({
+      const swept = await this.sweepEvRows({
         ownPrefix: "bnetza-",
         retirePrefixes: otherGermanyEvPrefixes("bnetza-"),
         minStations: MIN_STATIONS,
         runDurationMs: result.durationMs,
         label: "the register",
       });
+      result.incomplete = !swept;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error(`[${this.source}] Cleanup failed: ${msg}`);

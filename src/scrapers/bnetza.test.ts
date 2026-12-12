@@ -550,7 +550,8 @@ describe("BNetzAScraper cleanup", () => {
     const stub = await setup({ results: [[{ count: BigInt(42) }]] });
     const { BNetzAScraper } = await import("./bnetza");
 
-    await new BNetzAScraper().run();
+    const result = await new BNetzAScraper().run();
+    expect(result).toMatchObject({ errors: [], incomplete: true });
 
     expect(stub.queries).toHaveLength(1);
     expect(stub.queries[0].sql).not.toMatch(/DELETE/);
