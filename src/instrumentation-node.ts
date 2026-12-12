@@ -64,6 +64,8 @@ const DEFAULT_INTERVALS: Record<string, number> = {
 
 const HOUR_MS = 3_600_000;
 const MAX_TIMER_MS = 2 ** 31 - 1;
+// Anything shorter would hammer upstream sources back to back.
+const MIN_INTERVAL_MS = 60_000;
 
 function intervalHoursFor(key: string): number | undefined {
   const name = `PUMPERLY_SCRAPE_INTERVAL_${key}`;
@@ -73,8 +75,8 @@ function intervalHoursFor(key: string): number | undefined {
   // Zero disables scraping. Negative per-key values also disable that key.
   if (hours === 0 || (key !== "HOURS" && Number.isFinite(hours) && hours < 0)) return 0;
   const ms = hours * HOUR_MS;
-  // Node truncates fractional milliseconds and replaces overflows with 1 ms.
-  if (Number.isFinite(hours) && ms >= 2 && ms <= MAX_TIMER_MS) return hours;
+  // Node replaces timer overflows with 1 ms.
+  if (Number.isFinite(hours) && ms >= MIN_INTERVAL_MS && ms <= MAX_TIMER_MS) return hours;
   console.warn(`[scraper] Invalid ${name}, ignoring override`);
   return undefined;
 }

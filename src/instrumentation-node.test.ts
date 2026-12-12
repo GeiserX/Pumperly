@@ -29,7 +29,7 @@ describe("scraper intervals", () => {
   it.each(["FR", "HOURS"])("validates the %s interval before scheduling", async (key) => {
     const interval = vi.spyOn(globalThis, "setInterval");
     const name = `PUMPERLY_SCRAPE_INTERVAL_${key}`;
-    for (const value of ["", "abc", "2h", "Infinity", "720", "0.0000001"]) {
+    for (const value of ["", "abc", "2h", "Infinity", "720", "0.0000001", "0.000001", "0.01"]) {
       vi.stubEnv(name, value);
       await registerNode();
       await vi.advanceTimersByTimeAsync(10_000);
