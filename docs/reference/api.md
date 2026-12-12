@@ -345,7 +345,7 @@ Returns the stations within a set distance of a route line, ordered from the sta
 | `fuel` | yes | A fuel code. |
 | `corridorKm` | no | Corridor half-width in km, 0.5 to 50. Defaults to `5`. |
 
-A station is in the [corridor](glossary.md#corridor) when its true distance to the line, measured on the globe, is at most `corridorKm`. Selection by fuel follows the same rules as [`/api/stations`](#stations).
+A station is in the [corridor](glossary.md#corridor) when its true distance to the line, measured on the globe, is at most `corridorKm`. The distance to the line is used only for filtering and is absent from the feature. Selection by fuel follows the same rules as [`/api/stations`](#stations).
 
 **Response:** a `FeatureCollection` of [station features](#the-station-feature), each with an extra `routeFraction`. The server projects the station onto the supplied line in longitude and latitude. It divides the geographic length up to that point by the whole line’s geographic length, from `0` at the start to `1` at the end. A zero-length line gives `0`. Multiply the fraction by the route distance in kilometres to estimate the kilometre marker. Features come sorted by `routeFraction`.
 

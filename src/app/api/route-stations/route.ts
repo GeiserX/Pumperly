@@ -56,7 +56,6 @@ interface StationRow {
   currency: string;
   reported_at: Date | null;
   route_fraction: number;
-  distance_m: number;
   /** EV query only. */
   max_power_kw?: number | null;
   /** EV query only: fees on top of the per-kWh price. */
@@ -132,8 +131,7 @@ export async function POST(request: NextRequest) {
             fp.price::float AS price, COALESCE(fp.currency, 'EUR') AS currency,
             fp.reported_at, fp.ev_fees,
             s.max_power_kw::int AS max_power_kw,
-            ${routeFraction} AS route_fraction,
-            ST_Distance(s.geom::geography, r.g::geography)::float AS distance_m
+            ${routeFraction} AS route_fraction
           FROM stations s
           CROSS JOIN route r
           LEFT JOIN LATERAL (
@@ -166,8 +164,7 @@ export async function POST(request: NextRequest) {
             fp.price::float AS price,
             COALESCE(fp.currency, 'EUR') AS currency,
             fp.reported_at,
-            ${routeFraction} AS route_fraction,
-            ST_Distance(s.geom::geography, r.g::geography)::float AS distance_m
+            ${routeFraction} AS route_fraction
           FROM route r, stations s
           JOIN LATERAL (
             SELECT p.price, p.currency, GREATEST(p.reported_at, ps.confirmed_at) AS reported_at FROM fuel_prices p
