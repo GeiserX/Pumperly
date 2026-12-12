@@ -79,7 +79,7 @@ Each service has a one-time initialization step. Subsequent starts are fast.
 
 Save this block as `docker/full-stack.yml`. It extends the [shipped Compose file](docker-compose.md#what-the-shipped-compose-file-runs), which keeps the app and migration service on the same image and makes the app wait for a successful migration. The override sets both service URLs for the app. Keep the other settings in `.env`.
 
-The example covers Spain. Use one PBF extract for Valhalla. For several countries, [merge the extracts first](../configuration/routing-valhalla.md). Set Photon's `REGIONS` and `LANGS` as described in [Geocoding with Photon](../configuration/geocoding-photon.md). Keep the doubled dollar signs so Compose leaves the shell variables intact. Photon imports all regions in one pass before it serves any searches.
+The example covers Spain. Use one PBF extract for Valhalla. For several countries, [merge the extracts first](../configuration/routing-valhalla.md). Set Photon's `REGIONS` and `LANGS` as described in [Geocoding with Photon](../configuration/geocoding-photon.md). Keep the doubled dollar signs so Compose leaves the shell variables intact. Photon imports all regions in one pass before it serves any searches. Photon 1.0.1 can exit successfully after logging an import error, so the script also checks the output and looks for a Lucene commit file before writing the marker.
 
 ```yaml
 services:
@@ -127,8 +127,15 @@ services:
             zstd -dc "/photon/$$r.jsonl.zst" >> /photon/all.jsonl
             rm "/photon/$$r.jsonl.zst"
           done
+          test -s all.jsonl
           java -Xmx4g -jar /photon/photon.jar import \
-            -import-file /photon/all.jsonl -languages "$$LANGS"
+            -import-file /photon/all.jsonl -languages "$$LANGS" 2>&1 |
+            awk '
+              { print; fflush() }
+              /ERROR|FATAL|Exception|[Ee]rror[ :]/ { failed = 1 }
+              END { exit (NR == 0 || failed) }
+            '
+          test -n "$$(find photon_data -type f -name 'segments_*' -size +0c -print -quit)"
           rm /photon/all.jsonl
           touch /photon/.import_complete
         fi
