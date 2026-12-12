@@ -762,8 +762,10 @@ d("BaseScraper write-on-change (integration)", () => {
     try {
       const { OcpdbScraper, stationKey } = await import("./ocpdb");
       const scraper = new OcpdbScraper();
-      const seeded = [50.0001, 49.9998, 50.0003].map((latitude, i) =>
-        station(stationKey(latitude, 9), i, { latitude, longitude: 9, stationType: "ev_charger" }),
+      // The last anchor merges at just under 25 m in the plane, but is
+      // just over 25 m from the malformed location on the spheroid.
+      const seeded = [[50.0001, 9], [49.9998, 9], [50.0003, 9], [50, 9.0003493]].map(([latitude, longitude], i) =>
+        station(stationKey(latitude, longitude), i, { latitude, longitude, stationType: "ev_charger" }),
       );
       vi.spyOn(scraper, "fetch").mockResolvedValueOnce({
         stations: seeded,
@@ -774,7 +776,7 @@ d("BaseScraper write-on-change (integration)", () => {
       });
       expect((await scraper.run()).errors).toEqual([]);
       const before = await shown(scraper.source);
-      expect(before).toHaveLength(3);
+      expect(before).toHaveLength(4);
       await client.query("UPDATE stations SET updated_at = now() - interval '1 hour' WHERE country = 'DE'");
       vi.stubGlobal("fetch", vi.fn(async (url: string) => {
         const page = (items: unknown[]) => Response.json({ items, total_count: items.length });
@@ -790,10 +792,10 @@ d("BaseScraper write-on-change (integration)", () => {
         ]);
       }));
       expect(await scraper.run()).toMatchObject({ errors: [], incomplete: false });
-      expect(await shown(scraper.source)).toEqual(before.slice(0, 2));
+      expect(await shown(scraper.source)).toEqual(before.slice(0, 3));
       const rows = await client.query("SELECT external_id FROM stations WHERE country = 'DE' ORDER BY external_id");
       expect(rows.rows.map((r) => r.external_id)).toEqual([
-        seeded[1].externalId, seeded[0].externalId, stationKey(51, 9),
+        seeded[1].externalId, seeded[3].externalId, seeded[0].externalId, stationKey(51, 9),
       ]);
     } finally {
       vi.unstubAllGlobals();

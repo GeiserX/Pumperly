@@ -720,7 +720,24 @@ describe("OcpdbScraper.fetch", () => {
     const result = await new OcpdbScraper().fetch();
     expect(result).toMatchObject({ complete: true, keepExternalIds: ids, failedStationIds: ids });
     expect(JSON.parse(query.mock.calls[0][1])).toEqual([coordinates]);
-    expect(query.mock.calls[0][2]).toBe(25);
+    expect(query.mock.calls[0][0]).toContain("ST_DWithin");
+  });
+
+  it("protects a merged anchor just outside 25 metres on the spheroid", async () => {
+    const { PrismaClient } = await import("../generated/prisma/client");
+    const { OcpdbScraper } = await import("./ocpdb");
+    const anchor = location({ lat: 55, lon: 9 });
+    const feed = location({ lat: 55, lon: 9.0003907, source: "test" });
+    expect(mergeLocations([anchor, feed], new Map()).stats.merged).toBe(1);
+
+    const external_id = stationKey(55, 9);
+    const query = vi.fn(async (_sql, _points, radius) => radius >= 25.002506 ? [{ external_id }] : []);
+    vi.mocked(PrismaClient).mockImplementation(function () {
+      return { $queryRawUnsafe: query, $disconnect: vi.fn() };
+    } as never);
+    stubApi({ broken: { coordinates: feed.coordinates }, extra: 200 });
+    const result = await new OcpdbScraper().fetch();
+    expect(result).toMatchObject({ complete: true, keepExternalIds: [external_id], failedStationIds: [external_id] });
   });
 
   it("does not enable price deletion for identified failures during paging drift", async () => {

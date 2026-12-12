@@ -122,6 +122,9 @@ const DE_BBOX = { latMin: 47, latMax: 56, lonMin: 5.5, lonMax: 15.5 };
 
 /** Feed locations closer than this to a pin fold into it. */
 const MERGE_RADIUS_M = 25;
+// ST_DWithin measures on the spheroid. Within DE_BBOX its scale differs
+// from distanceM by less than 1%, so include the margin only for protection.
+const PROTECTION_RADIUS_M = MERGE_RADIUS_M * 1.01;
 // Grid cell for the merge lookup, in degrees. ~111 m of latitude, so a 3×3
 // neighbourhood always covers the merge radius.
 const GRID_DEG = 0.001;
@@ -725,7 +728,7 @@ async function nearbyStationIds(points: OcpdbLocation["coordinates"][]): Promise
          s.geom::geography, ST_SetSRID(ST_MakePoint(p.longitude, p.latitude), 4326)::geography, $2
        )
        WHERE s.country = 'DE' AND s.station_type = 'ev_charger' AND s.external_id LIKE 'ocpdb-%'`,
-      JSON.stringify(points), MERGE_RADIUS_M,
+      JSON.stringify(points), PROTECTION_RADIUS_M,
     );
     return rows.map((row) => row.external_id);
   } finally {
