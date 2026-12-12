@@ -18,7 +18,7 @@ There are two kinds:
     https://pumperly.example.com/en?from=40.4168%2C-3.7038&to=41.3874%2C2.1686&via=41.6488%2C-0.8891&fuel=E5
     ```
 
-    Opens a route from the first point to the second, through the third, on the 95 gasoline layer.
+    Opens a route from the first point to the second, through the third, on the **Petrol 95** layer.
 
 The code that writes and reads these links is [`src/lib/share-url.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/lib/share-url.ts).
 

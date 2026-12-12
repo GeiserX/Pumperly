@@ -55,15 +55,15 @@ The counts come from the same data as the [Stats panel](#stats-panel). A country
 
 ## Choosing a fuel
 
-The fuel selector in the navbar decides which prices the map shows. Fuels are grouped, and the list shows these names:
+The fuel selector in the navbar decides which prices the map shows. Fuel names and group headings follow your chosen language. In English, the picker shows these groups and fuels.
 
 | Group | Fuels |
 |-------|-------|
-| Diesel | Diesel (A), Diesel Premium, Diesel B10, Diesel B (Agrícola), Diesel Renovable (HVO) |
-| Gasoline | Gasolina 95, Gasolina 95 Premium, Gasolina 95 E10, Gasolina 98, Gasolina 98 E10 |
-| Gas | GLP / Autogas, GNC, GNL |
-| Hydrogen | Hidrógeno |
-| Electric | EV Charging |
+| Diesel | Diesel, Premium diesel, Diesel B10, Agricultural diesel (B), Renewable diesel (HVO) |
+| Petrol | Petrol 95, Premium petrol 95, Petrol 95 E10, Petrol 98, Petrol 98 E10 |
+| Gas | LPG / Autogas, CNG, LNG |
+| Hydrogen | Hydrogen |
+| Electric | EV charging |
 | Other | AdBlue |
 
 Each fuel has a code, such as `B7` for regular diesel or `EV` for charging. The full list with codes is in [Fuel types](../reference/fuel-types.md).
@@ -73,9 +73,6 @@ The first time you open Pumperly, the fuel is the instance default. After that, 
 On a fuel layer, a station appears only when it has a price for that fuel. A station that sells diesel but reported no diesel price does not show on the diesel layer. The EV layer works differently: it shows every charger, priced or not. Only German chargers have prices. See [EV charging](ev-charging.md).
 
 Changing the fuel clears the max-price filter and resets the max detour to 5 minutes.
-
-!!! note "Fuel names are not translated"
-    The group names follow your language. The fuel names in the list, such as "Gasolina 95" or "GNC" for CNG, are the same in every language.
 
 ## Price colours
 
