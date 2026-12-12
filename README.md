@@ -43,6 +43,8 @@ docker compose -f docker/docker-compose.yml up -d
 
 Open `http://localhost:3000`. The map fills country by country over the next few minutes as the scrapers run. This first run has the price map only: routes and address search need Valhalla and Photon, which [Full stack with routing and geocoding](https://geiserx.github.io/Pumperly/getting-started/full-stack/) adds. [Run with Docker Compose](https://geiserx.github.io/Pumperly/getting-started/docker-compose/) explains the settings in `.env`.
 
+PostgreSQL listens on the host’s loopback interface only. Keep it private and change the default database password before using a shared host.
+
 ## Documentation
 
 The full documentation lives at **[geiserx.github.io/Pumperly](https://geiserx.github.io/Pumperly/)**.
