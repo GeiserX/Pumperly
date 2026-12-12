@@ -325,6 +325,7 @@ function tripToRoute(trip: ValhallaTrip): ValhallaRoute {
 export async function getRoute(
   locations: { lat: number; lon: number }[],
   costing: string = "auto",
+  signal?: AbortSignal,
 ): Promise<ValhallaRoute | null> {
   if (!VALHALLA_URL) return null;
 
@@ -337,12 +338,12 @@ export async function getRoute(
   // The whole fetch runs inside withSlot, which acquires a semaphore slot and
   // releases it exactly once in a finally. Do not hoist the fetch out of the
   // callback or insert work between acquire/try — withSlot owns that boundary.
-  return withSlot(undefined, async () => {
+  return withSlot(signal, async () => {
     const res = await fetch(`${VALHALLA_URL}/route`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(10000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
     });
 
     if (!res.ok) return null;
@@ -398,6 +399,7 @@ export async function getRoutes(
   locations: { lat: number; lon: number }[],
   alternates: number = 2,
   costing: string = "auto",
+  signal?: AbortSignal,
 ): Promise<ValhallaRoute[]> {
   if (!VALHALLA_URL) return [];
 
@@ -411,12 +413,12 @@ export async function getRoutes(
   // The whole fetch runs inside withSlot, which acquires a semaphore slot and
   // releases it exactly once in a finally. Do not hoist the fetch out of the
   // callback or insert work between acquire/try — withSlot owns that boundary.
-  return withSlot(undefined, async () => {
+  return withSlot(signal, async () => {
     const res = await fetch(`${VALHALLA_URL}/route`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
     });
 
     if (!res.ok) return [];

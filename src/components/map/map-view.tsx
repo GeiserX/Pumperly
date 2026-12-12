@@ -82,20 +82,26 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
   // for the shared station flight to finish before reading them.
   const pendingStationMove = useRef<"waiting" | "flying" | null>(initialStationMove ? "waiting" : null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const corridorDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bboxAbortRef = useRef<AbortController | null>(null);
   const bboxFuelRef = useRef(selectedFuel);
   const loadingCueRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const corridorAbortRef = useRef<AbortController | null>(null);
-  const corridorKmRef = useRef(corridorKm);
-  corridorKmRef.current = corridorKm;
   const routesRef = useRef(routes);
   routesRef.current = routes;
   const selectedFuelRef = useRef(selectedFuel);
   selectedFuelRef.current = selectedFuel;
 
-  // Per-route corridor stations (with routeFraction)
-  const [corridorPerRoute, setCorridorPerRoute] = useState<StationsGeoJSONCollection[]>([]);
+  // Completed corridors are reusable only for the same route list, fuel and width.
+  const [corridors, setCorridors] = useState<{
+    routes: Route[];
+    fuel: FuelType;
+    km: number;
+    stations: Record<number, StationsGeoJSONCollection>;
+  } | null>(null);
+  const currentCorridors = corridors?.routes === routes && corridors?.fuel === selectedFuel
+    ? corridors : null;
+  const primaryStations = currentCorridors?.stations[primaryRouteIndex];
+  const cached = currentCorridors?.km === corridorKm && primaryStations != null;
+  const previousQuery = useRef({ routes, selectedFuel, primaryRouteIndex, corridorKm });
   // Bbox stations (no route active)
   const [bboxStations, setBboxStations] = useState<StationsGeoJSONCollection>(EMPTY_COLLECTION);
   // What the no-route fetch shows on the map: loading, failed, or nothing here.
@@ -115,7 +121,7 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
   // Previously this merged all routes' stations, but that caused stations found only by
   // alternative routes to appear on the map without being in the sidebar station list.
   const rawDisplayStations = routes
-    ? (corridorPerRoute[primaryRouteIndex] || EMPTY_COLLECTION)
+    ? (primaryStations || EMPTY_COLLECTION)
     : bboxStations;
   // Convert all prices to the user's selected currency
   const { currency } = useCurrency();
@@ -137,7 +143,7 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
   }, [displayStations, currency, detourMap, maxPrice, maxDetour, routes]);
 
   // Convert primary corridor stations for the station list panel
-  const rawPrimaryStations = (routes && corridorPerRoute[primaryRouteIndex]) || EMPTY_COLLECTION;
+  const rawPrimaryStations = (routes && primaryStations) || EMPTY_COLLECTION;
   const convertedPrimaryStations = useConvertedStations(rawPrimaryStations);
 
   // Report stations to parent. With a route active, lift the primary corridor
@@ -150,56 +156,6 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
   useEffect(() => {
     onPrimaryStationsChange?.(routes ? convertedPrimaryStations : displayStations);
   }, [convertedPrimaryStations, displayStations, routes, onPrimaryStationsChange]);
-
-  // Fetch corridor stations for ALL routes in parallel
-  const fetchAllRouteStations = useCallback(
-    async (fuel: FuelType, routeList: Route[]) => {
-      if (corridorAbortRef.current) corridorAbortRef.current.abort();
-      const controller = new AbortController();
-      corridorAbortRef.current = controller;
-      onStationsLoadingChange?.(true);
-
-      try {
-        const km = corridorKmRef.current;
-        const results = await Promise.all(
-          routeList.map((r) =>
-            fetch("/api/route-stations", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ geometry: r.geometry, fuel, corridorKm: km }),
-              signal: controller.signal,
-            }).then((res) => {
-              if (!res.ok) {
-                console.warn(`[map] Route stations fetch failed: ${res.status}`);
-                return null;
-              }
-              return res.json() as Promise<StationsGeoJSONCollection>;
-            }),
-          ),
-        );
-        // Only write state if this is still the active request
-        if (corridorAbortRef.current !== controller) return;
-        const hasErrors = results.some((r) => r === null);
-        const cleaned = results.map((r) => r ?? EMPTY_COLLECTION);
-        const total = cleaned.reduce((sum, r) => sum + r.features.length, 0);
-        const unique = new Set(cleaned.flatMap((r) => r.features.map((f) => f.properties.id))).size;
-        console.log(`[map] Route corridors: ${cleaned.map((r) => r.features.length).join("+")} = ${total} stations (${unique} unique) for ${fuel}`);
-        setCorridorPerRoute(cleaned);
-        onStationsErrorChange?.(hasErrors);
-        onStationsLoadingChange?.(false);
-      } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        // Only update state if this is still the active request;
-        // a superseding fetch will set its own loading/error.
-        if (corridorAbortRef.current === controller) {
-          onStationsErrorChange?.(true);
-          onStationsLoadingChange?.(false);
-        }
-        console.error("[map] Failed to fetch route stations:", err);
-      }
-    },
-    [onStationsLoadingChange, onStationsErrorChange],
-  );
 
   const fetchStations = useCallback(
     async (fuel: FuelType) => {
@@ -303,58 +259,77 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
     onMapReady?.();
   }, [fetchStations, ref, onMapReady]);
 
-  // When routes change, fetch corridor stations; when cleared, fetch bbox
   useEffect(() => {
     // A fuel or route change supersedes any pan still waiting to fetch.
     if (debounceRef.current) { clearTimeout(debounceRef.current); debounceRef.current = null; }
-    if (routes && routes.length > 0) {
-      // Abort any in-flight bbox fetch so its late completion can't mutate stationsError
-      if (bboxAbortRef.current) { bboxAbortRef.current.abort(); bboxAbortRef.current = null; }
+    onStationsErrorChange?.(false);
+    if (routes?.length) {
+      bboxAbortRef.current?.abort();
+      bboxAbortRef.current = null;
       if (loadingCueRef.current) { clearTimeout(loadingCueRef.current); loadingCueRef.current = null; }
-      // Drop a no-route error or "none here" note, so clearing the route later
-      // does not flash it again before the new fetch answers.
       setBboxStatus("idle");
-      // Clear stale corridor data immediately so the previous route's stations
-      // don't linger on the map while the new fetch is in-flight
-      setCorridorPerRoute([]);
-      onStationsErrorChange?.(false);
-      fetchAllRouteStations(selectedFuel, routes);
     } else {
-      // Abort any in-flight corridor fetch so stale results don't leak back
-      if (corridorAbortRef.current) { corridorAbortRef.current.abort(); corridorAbortRef.current = null; }
-      onStationsErrorChange?.(false);
-      setCorridorPerRoute([]);
+      setCorridors(null);
       onStationsLoadingChange?.(false);
       fetchStations(selectedFuel);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- onStationsLoadingChange/onStationsErrorChange are stable setters
-  }, [fetchStations, fetchAllRouteStations, selectedFuel, routes]);
+  }, [fetchStations, selectedFuel, routes, onStationsLoadingChange, onStationsErrorChange]);
 
-  // Debounced re-fetch when corridor width changes (300ms after user stops dragging).
-  // Only triggers on corridorKm changes — route changes are handled by the effect above.
-  // Reads routes/fuel from refs so the timer always fires with current values.
   useEffect(() => {
-    const r = routesRef.current;
-    if (!r || r.length === 0) return;
-    if (corridorDebounceRef.current) clearTimeout(corridorDebounceRef.current);
-    corridorDebounceRef.current = setTimeout(() => {
-      const r2 = routesRef.current;
-      if (r2 && r2.length > 0) {
-        setCorridorPerRoute([]);
-        fetchAllRouteStations(selectedFuelRef.current, r2);
+    const previous = previousQuery.current;
+    previousQuery.current = { routes, selectedFuel, primaryRouteIndex, corridorKm };
+    const route = routes?.[primaryRouteIndex];
+    if (!routes || !route) return;
+    onStationsErrorChange?.(false);
+    if (cached) {
+      onStationsLoadingChange?.(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    const loadCorridor = async () => {
+      onStationsLoadingChange?.(true);
+      setCorridors((prev) => prev?.routes === routes && prev?.fuel === selectedFuel && prev.km === corridorKm ? prev : null);
+      try {
+        const res = await fetch("/api/route-stations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ geometry: route.geometry, fuel: selectedFuel, corridorKm }),
+          signal,
+        });
+        if (!res.ok) throw new Error(`Route stations fetch failed: ${res.status}`);
+        const data: StationsGeoJSONCollection = await res.json();
+        if (signal.aborted) return;
+        setCorridors((prev) => ({
+          routes, fuel: selectedFuel, km: corridorKm,
+          stations: { ...prev?.stations, [primaryRouteIndex]: data },
+        }));
+      } catch (err) {
+        if (signal.aborted) return;
+        onStationsErrorChange?.(true);
+        console.error("[map] Failed to fetch route stations:", err);
+      } finally {
+        if (!signal.aborted) onStationsLoadingChange?.(false);
       }
-    }, 300);
-    return () => { if (corridorDebounceRef.current) clearTimeout(corridorDebounceRef.current); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [corridorKm]);
+    };
+
+    // Only slider changes wait. Mounts and route or fuel selections load immediately.
+    const widthChanged = previous.routes === routes && previous.selectedFuel === selectedFuel &&
+      previous.primaryRouteIndex === primaryRouteIndex && previous.corridorKm !== corridorKm;
+    const timer = widthChanged ? setTimeout(loadCorridor, 300) : null;
+    if (!widthChanged) void loadCorridor();
+    return () => {
+      if (timer) clearTimeout(timer);
+      controller.abort();
+    };
+  }, [routes, primaryRouteIndex, selectedFuel, corridorKm, cached, onStationsLoadingChange, onStationsErrorChange]);
 
   useEffect(() => {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
-      if (corridorDebounceRef.current) clearTimeout(corridorDebounceRef.current);
       if (loadingCueRef.current) clearTimeout(loadingCueRef.current);
       if (bboxAbortRef.current) bboxAbortRef.current.abort();
-      if (corridorAbortRef.current) corridorAbortRef.current.abort();
     };
   }, []);
 

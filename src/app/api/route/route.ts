@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
     const hasWaypoints = waypoints && waypoints.length > 0;
 
     if (hasWaypoints) {
-      const route = await getRoute(locations);
+      const route = await getRoute(locations, "auto", request.signal);
       if (!route) {
         console.error("[route] Valhalla returned no route");
         return NextResponse.json({ error: "Routing service unavailable" }, { status: 502 });
@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ routes: [route] });
     }
 
-    const routes = await getRoutes(locations, 2);
+    const routes = await getRoutes(locations, 2, "auto", request.signal);
     if (routes.length === 0) {
       console.error("[route] Valhalla returned no routes");
       return NextResponse.json({ error: "Routing service unavailable" }, { status: 502 });
