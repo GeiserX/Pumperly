@@ -264,7 +264,7 @@ If you set `image.tag` in your values file, update it or remove the override to 
 > image:
 >   repository: drumsergio/pumperly
 >   pullPolicy: IfNotPresent
->   tag: "1.24.2"
+>   tag: "1.24.3"
 >
 > imagePullSecrets: []
 >
