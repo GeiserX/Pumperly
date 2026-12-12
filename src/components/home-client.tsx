@@ -49,7 +49,7 @@ function GeoNoticeBar({ notice, onClose }: { notice: GeoNotice; onClose: () => v
       {notice === "denied" && inIosApp && (
         <a
           href="app-settings:"
-          className="shrink-0 rounded-full bg-emerald-500 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-600"
+          className="shrink-0 rounded-full bg-emerald-700 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-800"
         >
           {t("geo.openSettings")}
         </a>

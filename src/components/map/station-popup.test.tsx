@@ -48,6 +48,12 @@ function makeStation(overrides: Partial<StationGeoJSON["properties"]> = {}): Sta
 }
 
 describe("StationPopup", () => {
+  it("shows the price timestamp at full opacity on the dark price card", () => {
+    const station = makeStation({ reportedAt: new Date().toISOString() });
+    render(<StationPopup station={station} onClose={() => {}} />);
+    expect(screen.getByText(/popup.updatedNow/)).toHaveClass("dark:text-gray-400");
+  });
+
   it("renders the brand name", () => {
     render(<StationPopup station={makeStation()} onClose={() => {}} />);
     expect(screen.getByText("Repsol")).toBeInTheDocument();

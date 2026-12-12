@@ -41,7 +41,9 @@ describe("MapStatus", () => {
     const onRetry = vi.fn();
     render(<MapStatus status="error" onRetry={onRetry} />);
     expect(screen.getByRole("alert")).toHaveTextContent("map.loadError");
-    fireEvent.click(screen.getByRole("button", { name: "common.retry" }));
+    const retry = screen.getByRole("button", { name: "common.retry" });
+    expect(retry).toHaveClass("text-white", "bg-emerald-700", "hover:bg-emerald-800");
+    fireEvent.click(retry);
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 

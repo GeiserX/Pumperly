@@ -214,7 +214,7 @@ export function StationPopup({ station, distanceKm, onClose }: StationPopupProps
               {fuelName}
               {isEV && properties.powerKw != null && <span> · {properties.powerKw} kW</span>}
               {properties.reportedAt && (
-                <span className="ml-1.5 text-gray-500/80 dark:text-gray-400/70">
+                <span className="ml-1.5 text-gray-600 dark:text-gray-400">
                   · {timeAgo(properties.reportedAt, t)}
                 </span>
               )}

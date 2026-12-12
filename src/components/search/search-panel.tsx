@@ -1132,7 +1132,7 @@ export function SearchPanel({
           {routeError !== "route.noRoute" && origin && destination && (
             <button
               onClick={retryRoute}
-              className="mx-auto mt-2 block min-h-8 rounded-full bg-red-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-400"
+              className="mx-auto mt-2 block min-h-8 rounded-full bg-red-700 px-4 text-xs font-semibold text-white transition-colors hover:bg-red-800"
             >
               {t("common.retry")}
             </button>
