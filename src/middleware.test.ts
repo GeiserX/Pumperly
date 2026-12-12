@@ -199,6 +199,12 @@ describe("middleware root redirect", () => {
     expect(url.pathname).toBe("/es/some/page");
   });
 
+  it.each(["nb-NO", "nn-NO"])("redirects %s to Norwegian", (language) => {
+    middleware(makeRequest("/", { headers: { "accept-language": `${language},en;q=0.8` } }));
+    const { _responses } = NextResponse as unknown as { _responses: unknown[] };
+    expect(_responses).toMatchObject([{ type: "redirect", args: [{ pathname: "/no/" }, 302] }]);
+  });
+
   it("redirects to detected locale from accept-language", () => {
     const req = makeRequest("/", {
       headers: { "accept-language": "fr-FR,fr;q=0.9" },
