@@ -1,5 +1,6 @@
 "use client";
 
+import { intlLocale } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Marker, useMap } from "react-map-gl/maplibre";
@@ -22,8 +23,9 @@ const FLAG: Record<string, string> = {
 
 export function CountryMarkers() {
   const { t, locale } = useI18n();
-  const regions = new Intl.DisplayNames(locale, { type: "region", fallback: "none" });
-  const counts = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 });
+  const tag = intlLocale(locale);
+  const regions = new Intl.DisplayNames(tag, { type: "region", fallback: "none" });
+  const counts = new Intl.NumberFormat(tag, { notation: "compact", maximumFractionDigits: 1 });
   const { current: mapRef } = useMap();
   const [countries, setCountries] = useState<CountryStats[]>([]);
 
@@ -66,7 +68,7 @@ export function CountryMarkers() {
           >
             <div
               className="flex cursor-pointer flex-col items-center gap-0.5 rounded-lg bg-white/90 px-2 py-1 shadow-md backdrop-blur-sm transition-transform hover:scale-110 dark:bg-zinc-800/90"
-              title={`${regions.of(c.code) ?? c.name} · ${t("stats.stations")}: ${c.stations.toLocaleString(locale)}`}
+              title={`${regions.of(c.code) ?? c.name} · ${t("stats.stations")}: ${c.stations.toLocaleString(tag)}`}
             >
               <span className="text-lg leading-none">{FLAG[c.code] ?? "⛽"}</span>
               <span className="text-[10px] font-bold leading-none text-zinc-700 dark:text-zinc-300">
