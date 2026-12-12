@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FuelType, StationGeoJSON, StationsGeoJSONCollection } from "@/types/station";
+import { fuelUnit } from "@/types/fuel";
 import { useI18n } from "@/lib/i18n";
 import { useConvertedStations, useCurrency, CURRENCIES } from "@/lib/currency";
 import { cheapestNearby } from "@/lib/geo";
@@ -112,7 +113,7 @@ function NearbyResults({ userLocation, selectedFuel, onFlyTo, onLoaded }: Nearby
           const p = station.properties;
           const sc = CURRENCIES.find((c) => c.code === p.currency);
           const price = p.originalCurrency || sc == null ? formatPrice(p.price!) : p.price!.toFixed(sc.decimals);
-          const unit = p.fuelType === "EV" ? "/kWh" : "/L";
+          const unit = fuelUnit(p.fuelType);
           return (
             <button
               key={p.id}

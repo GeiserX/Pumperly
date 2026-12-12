@@ -44,6 +44,14 @@ afterEach(() => {
 });
 
 describe("NearbyCheapest", () => {
+  it("shows CNG prices per kilogram", async () => {
+    const gas = station("a", "Station A", north(1), 1.75);
+    gas.properties.fuelType = "CNG";
+    fetchMock.mockResolvedValue(Response.json({ type: "FeatureCollection", features: [gas] }));
+    render(<NearbyCheapest userLocation={ME} selectedFuel="CNG" onFlyTo={() => {}} />);
+    expect(await screen.findByRole("button")).toHaveTextContent("1.750 €/kg");
+  });
+
   it("drops the previous fuel while fetching and reports a failed refresh", async () => {
     const onLoaded = vi.fn();
     const props = { userLocation: ME, onFlyTo: vi.fn(), onLoaded };
