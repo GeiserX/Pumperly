@@ -224,6 +224,11 @@ export function RefuelPlanner({
   // message naming the allowed range; the plan keeps the saved value.
   const commitField = (field: "capacity" | "consumption", raw: string) => {
     const v = parseFloat(raw.replace(",", "."));
+    // Tabbing through the example is not an explicit profile save.
+    if (v === (field === "capacity" ? capacity : consumption)) {
+      if (invalid[field]) setInvalid((prev) => ({ ...prev, [field]: false }));
+      return;
+    }
     const ok = ev
       ? commitProfile(evProfileSchema, { ...evProfile, [field === "capacity" ? "batteryKwh" : "consumptionKwh100"]: v }, setEvProfile)
       : commitProfile(vehicleProfileSchema, { ...fuelProfile, [field === "capacity" ? "tankL" : "consumptionL100"]: v }, setFuelProfile);
@@ -231,6 +236,7 @@ export function RefuelPlanner({
   };
   const commitMaxKw = (raw: string) => {
     const next = { ...evProfile, maxChargeKw: parseFloat(raw.replace(",", ".")) };
+    if (next.maxChargeKw === evProfile.maxChargeKw) return;
     if (!commitProfile(evProfileSchema, next, setEvProfile)) setMaxKwDraft(String(evProfile.maxChargeKw));
   };
   const commitTimeValue = (raw: string) => {
