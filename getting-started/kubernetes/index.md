@@ -60,6 +60,16 @@ ingress:
 - Every value under `config` is a string. The chart's schema rejects numbers and booleans there. With `--set`, use `--set-string`, for example `--set-string config.evEnabled=0`.
 - The database password is generated on first install, 24 random characters, and kept across upgrades. Set `postgis.auth.password` only if you want to choose it.
 
+The bundled `postgis/postgis:17-3.4-alpine` image is amd64-only. On a cluster with both arm64 and amd64 nodes, add this to `my-values.yaml` to schedule the database on an amd64 node.
+
+```
+postgis:
+  nodeSelector:
+    kubernetes.io/arch: amd64
+```
+
+On an arm64-only cluster, use a compatible arm64 PostGIS image or [an external database](<#the-database>). The selector above would leave the database pod pending.
+
 ### 3\. Install
 
 ```
@@ -174,6 +184,8 @@ With `existingSecret`, your Secret must hold `DATABASE_URL`. With the bundled Po
 | `waitForDatabase.enabled` | `true` | The `wait-for-database` init container. |
 | `databaseInit.enabled` | `true` | The `migrate` init container, which applies the image's migrations before the app starts. |
 
+Use ASCII letters, digits, spaces, underscores and hyphens in `postgis.auth.database` and `externalDatabase.database`. The chart restricts these names because the database client can leave reserved characters such as `+` encoded in the URL path.
+
 To use your own database, set `postgis.enabled: false` and fill `externalDatabase`. The database needs the PostGIS extension available. If you keep `waitForDatabase.enabled`, also set `externalDatabase.host`, even when you give a full `url`: the wait step probes that host.
 
 ### Routing and address search
@@ -189,13 +201,7 @@ To use your own database, set `postgis.enabled: false` and fill `externalDatabas
 | `photon.persistence.size` | `300Gi` | The index volume, mounted at `/photon/photon_data`. |
 | `externalServices.valhallaUrl`, `externalServices.photonUrl` | `""` | Use a Valhalla or Photon that runs elsewhere. Ignored when the bundled one is on. |
 
-> [!WARNING]
->
-> **Valhalla's first tile build and its health checks**
->
-> The Valhalla liveness probe starts after 120 seconds and gives up after 10 failures 30 seconds apart. That is about 7 minutes, and these probe settings are fixed in the chart. A first tile build takes hours. If the pod restarts during the build, build the tiles outside the release and point `valhalla.persistence.existingClaim` at the volume that holds them. See [Routing with Valhalla](<https://geiserx.github.io/Pumperly/configuration/routing-valhalla/index.md>).
-
-[Geocoding with Photon](<https://geiserx.github.io/Pumperly/configuration/geocoding-photon/index.md>) covers the Photon image and import.
+Startup probes check [Valhalla](<https://geiserx.github.io/Pumperly/configuration/routing-valhalla/index.md>) and [Photon](<https://geiserx.github.io/Pumperly/configuration/geocoding-photon/index.md#running-photon-with-helm>) every 30 seconds. Valhalla gets about 8 hours to build tiles (`valhalla.startupFailureThreshold: 960`) and Photon gets about 24 hours to import addresses (`photon.startupFailureThreshold: 2880`). Increase the corresponding threshold for slower builds. After the first successful response, liveness checks restart a container after three consecutive failures 30 seconds apart.
 
 ### Health checks
 

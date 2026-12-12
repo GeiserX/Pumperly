@@ -187,13 +187,13 @@ extraEnv:
 >
 > **A global interval also moves REVE**
 >
-> `PUMPERLY_SCRAPE_INTERVAL_HOURS` applies to every key, including `EV_ES_REVE`. REVE's API allows five requests an hour, so its scraper is built to run hourly. Each run reads the pages that belong to the current hour. Run less often and the backfill takes many times longer. Run more often and later runs in the same hour re-read the same pages or hit the rate limit. If you set a global interval and use REVE, add `PUMPERLY_SCRAPE_INTERVAL_EV_ES_REVE=1`.
+> `PUMPERLY_SCRAPE_INTERVAL_HOURS` applies to every key, including `EV_ES_REVE`. REVE's API allows five requests an hour, so its scraper is built to run hourly. The page window advances once per configured interval. Longer intervals slow the backfill. Shorter intervals can hit the hourly rate limit. If you set a global interval and use REVE, add `PUMPERLY_SCRAPE_INTERVAL_EV_ES_REVE=1`.
 
-> [!CAUTION]
+> [!NOTE]
 >
-> **Keep every interval a number between 0 and about 596**
+> **Interval limits**
 >
-> A per-key value that is empty or not a number is not rejected. The same happens to any interval above about 596 hours, the most a Node.js timer can hold. In both cases the timer fires every millisecond. The scraper then runs back to back and fills the log with skip warnings. For a monthly refresh, 596 hours is the practical ceiling.
+> Positive intervals must be at least 1 minute and at most about 596 hours. The scheduler warns and ignores empty, malformed or out-of-range overrides. It then uses the next setting in order of priority.
 
 ### Running a scraper by hand
 

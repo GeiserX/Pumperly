@@ -2273,7 +2273,7 @@
 <p><strong>No CORS headers.</strong> Pumperly does not send <code>Access-Control-Allow-Origin</code>. A browser page on another origin cannot read the responses. Server-side scripts, <code>curl</code> and native apps are not affected.</p>
 <p><strong>Coordinates are <code>[longitude, latitude]</code>.</strong> This is the GeoJSON order. It applies to every coordinate pair in a request body and in a response. Query parameters use named <code>lat</code> and <code>lon</code> instead, or a <code>bbox</code> string.</p>
 <p><strong>Fuel codes.</strong> Every endpoint that takes a <code>fuel</code> accepts exactly one code from <a href="../fuel-types/">Fuel types</a>, such as <code>B7</code>, <code>E10</code> or <code>EV</code>. Any other value is rejected with <code>400</code>.</p>
-<p><strong>Prices are in the station's own currency.</strong> The API never converts. Each station carries a <code>currency</code> code. The web app converts on the client with the rates from <a href="#exchange-rates"><code>/api/exchange-rates</code></a>. See <a href="../currencies/">Currencies and exchange rates</a>.</p>
+<p><strong>Prices are in the station's own currency.</strong> Each station carries a <code>currency</code> code. Nearest and route searches also give a separate <code>priceEur</code> for comparison. The web app converts on the client with the rates from <a href="#exchange-rates"><code>/api/exchange-rates</code></a>. See <a href="../currencies/">Currencies and exchange rates</a>.</p>
 <p><strong>Examples.</strong> The GET examples call the public instance at <code>https://pumperly.com</code>. The POST examples call <code>http://localhost:3000</code>, the port the Docker image listens on. Replace it with the address of your own instance.</p>
 <p><strong>GeoJSON.</strong> The three station endpoints return a GeoJSON <code>FeatureCollection</code>. Each feature is a <code>Point</code>. See <a href="#the-station-feature">The station feature</a>.</p>
 <h3 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">&para;</a></h3>
@@ -2492,13 +2492,13 @@
 <li>For a fuel other than <code>EV</code>, a station is returned only if it has at least one price for that fuel. The price shown is the newest one by its <code>reportedAt</code>.</li>
 <li>For <code>EV</code>, it returns every station whose type is <code>ev_charger</code> or <code>both</code>, priced or not. A charger with an <code>EV</code> price row carries its newest <code>price</code> per kWh, its <code>currency</code>, <code>reportedAt</code> and any <code>evFees</code>. Unpriced chargers have no <code>price</code> and no <code>reportedAt</code>, and their <code>currency</code> is <code>EUR</code> and means nothing.</li>
 </ul>
-<p><strong>Limit:</strong> at most 20,000 features. The query has no <code>ORDER BY</code>, so a box with more stations returns an arbitrary 20,000. Nothing in the response says it was cut. The server logs <code>[stations] result truncated at 20000</code>. Ask for a smaller box if you need them all.</p>
+<p><strong>Limit:</strong> at most 20,000 features. The query has no <code>ORDER BY</code>, so a box with more stations returns an arbitrary 20,000. The <code>FeatureCollection</code> carries a top-level <code>"truncated": true</code> only when more matches exist. An exact fit omits the field. Ask for a smaller box if you need them all.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">"https://pumperly.com/api/stations?bbox=-3.75,40.38,-3.65,40.45&amp;fuel=B7"</span>
 </code></pre></div>
 <p>The response is a <code>FeatureCollection</code> of <a href="#the-station-feature">station features</a>.</p>
 <p><strong>Errors:</strong> <code>400</code> for bad parameters, <code>500</code> when the query fails.</p>
 <h2 id="stations-nearest">GET /api/stations/nearest<a class="headerlink" href="#stations-nearest" title="Permanent link">&para;</a></h2>
-<p>Returns the stations closest to a point, nearest first. The web app does not call this endpoint. It is there for scripts and <a href="../../related/">integrations</a>.</p>
+<p>Returns stations within a radius, nearest first by default. The web app requests <code>sort=price</code> for its cheapest nearby list.</p>
 <p><strong>Query parameters:</strong></p>
 <table>
 <thead>
@@ -2534,14 +2534,16 @@
 <td>no</td>
 <td>An integer from 1 to 50. Defaults to <code>5</code>.</td>
 </tr>
+<tr>
+<td><code>sort</code></td>
+<td>no</td>
+<td><code>distance</code> (default) or <code>price</code>.</td>
+</tr>
 </tbody>
 </table>
 <p>The same selection rules as <a href="#stations"><code>/api/stations</code></a> apply: stations must have a price for the fuel, or be chargers when <code>fuel=EV</code>.</p>
-<p>Each feature carries an extra <code>distanceKm</code>, rounded to three decimals.</p>
-<div class="admonition note">
-<p class="admonition-title">Distances are approximate</p>
-<p>The search and the distance are computed in degrees and multiplied by 111.32 km. A degree of latitude is always about 111.32 km, so north-south distances are right. A degree of longitude shrinks towards the poles. So an east-west <code>distanceKm</code> is larger than the real distance, and the search area reaches less far east and west than <code>radius_km</code>. The error grows with latitude.</p>
-</div>
+<p>Each feature carries <code>distanceKm</code>, the geographic distance from the query point rounded to three decimals. The server applies <code>sort=price</code> across the whole radius before <code>limit</code>. Lower <code>priceEur</code> comes first. Prices without a conversion and unpriced chargers come last. Ties use the unrounded distance, nearest first.</p>
+<p>For both this endpoint and <a href="#route-stations">route stations</a>, <code>priceEur</code> is the native unit price divided by the currency’s <a href="#exchange-rates">exchange rate</a>, without rounding or additional EV fees. The server uses the same fixed estimates and cached rates as the rates endpoint. Station searches use the current table while it refreshes in the background. Only <code>sort=price</code> waits for a first table, unless a refresh failed in the last five minutes. Nearest responses bypass shared caching when a priced result lacks a euro value or when a price sort has no exchange rate table, even if only euro prices made the cut. Euro prices always keep their value. Without a rate, <code>priceEur</code> is <code>null</code>. On older servers that omit this field, compare prices only within a single currency.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">"https://pumperly.com/api/stations/nearest?lat=40.4168&amp;lon=-3.7038&amp;radius_km=5&amp;fuel=E5&amp;limit=3"</span>
 </code></pre></div>
 <p><strong>Errors:</strong> <code>400</code> for bad parameters, <code>500</code> when the query fails.</p>
@@ -2650,6 +2652,11 @@
 <td>Units of each currency per 1 euro, keyed by ISO 4217 code. <code>EUR</code> is <code>1</code>.</td>
 </tr>
 <tr>
+<td><code>source</code></td>
+<td>object</td>
+<td>One entry per rate code. <code>ecb</code> marks the euro base and published rates. <code>approx</code> marks fixed fallback estimates.</td>
+</tr>
+<tr>
 <td><code>date</code></td>
 <td>string</td>
 <td>The ECB reference date, <code>YYYY-MM-DD</code>.</td>
@@ -2667,11 +2674,12 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="p">{</span>
 <a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span><span class="nt">"base"</span><span class="p">:</span><span class="w"> </span><span class="s2">"EUR"</span><span class="p">,</span>
 <a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">  </span><span class="nt">"rates"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"EUR"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">"USD"</span><span class="p">:</span><span class="w"> </span><span class="mf">1.1</span><span class="p">,</span><span class="w"> </span><span class="nt">"GBP"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.85</span><span class="p">,</span><span class="w"> </span><span class="nt">"TWD"</span><span class="p">:</span><span class="w"> </span><span class="mi">36</span><span class="w"> </span><span class="p">},</span>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">  </span><span class="nt">"date"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-01-02"</span>
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="p">}</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">  </span><span class="nt">"source"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"EUR"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ecb"</span><span class="p">,</span><span class="w"> </span><span class="nt">"USD"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ecb"</span><span class="p">,</span><span class="w"> </span><span class="nt">"GBP"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ecb"</span><span class="p">,</span><span class="w"> </span><span class="nt">"TWD"</span><span class="p">:</span><span class="w"> </span><span class="s2">"approx"</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">  </span><span class="nt">"date"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-01-02"</span>
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="p">}</span>
 </code></pre></div>
-<p>The server keeps the rates in memory for 24 hours after a successful fetch. Within that time it does not call the ECB again. If a later fetch fails, it serves the old copy with <code>"stale": true</code> and <code>Cache-Control: public, s-maxage=60</code>, so caches retry soon.</p>
-<p><strong>Errors:</strong> <code>502</code> with <code>Failed to fetch exchange rates</code> when the ECB fetch fails and there is no copy in memory.</p>
+<p>The server keeps the rates in memory for 24 hours after a successful fetch. Within that time it does not call the ECB again. A valid feed needs a reference date and at least one finite positive non-euro rate. If a later fetch fails or the feed is invalid, it serves the old copy with <code>"stale": true</code> and <code>Cache-Control: public, s-maxage=60</code>, so caches retry soon. After any failed refresh, the server waits five minutes before trying the feed again, even if it has no cached rates.</p>
+<p><strong>Errors:</strong> <code>502</code> with <code>Failed to fetch exchange rates</code> when the ECB fetch fails and there is no copy in memory. For five minutes after that failure, the server answers <code>502</code> again without calling the feed.</p>
 <h2 id="route">POST /api/route<a class="headerlink" href="#route" title="Permanent link">&para;</a></h2>
 <p>Computes driving routes between two points through <a href="../../configuration/routing-valhalla/">Valhalla</a>. It asks Valhalla for car routing (the <code>auto</code> costing) in kilometres.</p>
 <p><strong>Rate limit:</strong> 30 requests per minute per IP.</p>
@@ -2816,9 +2824,9 @@
 </tr>
 </tbody>
 </table>
-<p>A station is in the <a href="../glossary/#corridor">corridor</a> when its true distance to the line, measured on the globe, is at most <code>corridorKm</code>. Selection by fuel follows the same rules as <a href="#stations"><code>/api/stations</code></a>.</p>
-<p><strong>Response:</strong> a <code>FeatureCollection</code> of <a href="#the-station-feature">station features</a>, each with an extra <code>routeFraction</code>. That is the station's position along the line, from <code>0</code> at the start to <code>1</code> at the end. Features come sorted by <code>routeFraction</code>.</p>
-<p><strong>Limit:</strong> at most 5,000 features. The cut keeps the first 5,000 along the route, so a long route with a wide corridor can lose its far end. The server logs <code>[route-stations] result hit LIMIT 5000 (may be truncated)</code>.</p>
+<p>A station is in the <a href="../glossary/#corridor">corridor</a> when its true distance to the line, measured on the globe, is at most <code>corridorKm</code>. The distance to the line is used only for filtering and is absent from the feature. Selection by fuel follows the same rules as <a href="#stations"><code>/api/stations</code></a>.</p>
+<p><strong>Response:</strong> a <code>FeatureCollection</code> of <a href="#the-station-feature">station features</a>, each with an extra <code>routeFraction</code>. The server projects the station onto the supplied line in longitude and latitude. It sums haversine segment lengths along the supplied line, using the projected share of the current segment. It divides that distance by the full length to give a fraction from <code>0</code> at the start to <code>1</code> at the end. A zero-length line gives <code>0</code>. Multiply the fraction by the route distance in kilometres to estimate the kilometre marker. Features come sorted by <code>routeFraction</code>. Clients projecting their own points must use the same haversine distances along the line to stay consistent with <code>routeFraction</code>.</p>
+<p><strong>Limit:</strong> at most 5,000 features. The cut keeps the first 5,000 along the route, so a long route with a wide corridor can lose its far end. The <code>FeatureCollection</code> includes top-level <code>"truncated": true</code> only when more matches exist. An exact fit omits the field.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://localhost:3000/api/route-stations<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"geometry":{"type":"LineString","coordinates":[[-3.7038,40.4168],[-3.60,40.38],[-3.50,40.33]]},"fuel":"B7","corridorKm":2}'</span>
@@ -3008,6 +3016,11 @@
 <td>Latest price for <code>fuelType</code>, in <code>currency</code>. Per kWh for <code>EV</code>. Absent on unpriced EV chargers.</td>
 </tr>
 <tr>
+<td><code>priceEur</code></td>
+<td>priced features on nearest and route searches</td>
+<td>Number in euros per unit, or <code>null</code> if conversion is unavailable.</td>
+</tr>
+<tr>
 <td><code>reportedAt</code></td>
 <td>no</td>
 <td>ISO 8601 time Pumperly's scraper last confirmed the price: the later of when the value was stored and when its source's last successful run saw it unchanged. It is not a time the source published. For OCPDB prices it is when the operator feed last refreshed. Absent on unpriced EV chargers.</td>
@@ -3030,7 +3043,7 @@
 <tr>
 <td><code>routeFraction</code></td>
 <td>only <code>/api/route-stations</code></td>
-<td>Position along the route, <code>0</code> to <code>1</code>.</td>
+<td>Fraction of route distance, <code>0</code> to <code>1</code>.</td>
 </tr>
 </tbody>
 </table>

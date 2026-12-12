@@ -7,7 +7,7 @@ This page takes you from an empty Docker host to a Pumperly map in your browser.
 You need:
 
 - A Linux or macOS host with Docker Engine and Docker Compose v2 (the `docker compose` command).
-- An amd64 or arm64 machine. The `drumsergio/pumperly` image ships for both.
+- An amd64 machine for the stack as shipped. The `drumsergio/pumperly` app image supports amd64 and arm64, but the bundled `postgis/postgis:17-3.4` image is amd64-only. On arm64, use amd64 emulation for the database or supply a compatible arm64 PostGIS image.
 - Git, to clone the repository. The compose file and the database migrations live in it.
 
 ### How much machine you need
@@ -32,7 +32,7 @@ The repository ships one compose file, [`docker/docker-compose.yml`](<https://gi
 # One image for the app and for the migrate service, so the migrations a
 # release ships are the ones applied. The auto-tag workflow moves this pin.
 x-app-image: &app-image
-  image: drumsergio/pumperly:1.22.1
+  image: drumsergio/pumperly:1.23.0
 
 services:
   db:
@@ -43,7 +43,7 @@ services:
     # on any filesystem for a little CPU, and changes nothing else.
     command: ["postgres", "-c", "wal_compression=lz4"]
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     environment:
       POSTGRES_USER: pumperly
       POSTGRES_PASSWORD: pumperly
@@ -84,7 +84,7 @@ volumes:
   pumperly-pgdata:
 ```
 
-- `db` is PostGIS: the container is `pumperly-db` and runs the `postgis/postgis:17-3.4` image. The user, password and database are all `pumperly`. It publishes PostgreSQL on port 5433 of the host, so tools on the host can reach it at `localhost:5433`; inside the compose network it stays on port 5432. Data lives in the named volume `pumperly-pgdata`. The healthcheck runs `pg_isready` over TCP every 5 seconds.
+- `db` is PostGIS: the container is `pumperly-db` and runs the `postgis/postgis:17-3.4` image. The user, password and database are all `pumperly`. Compose publishes PostgreSQL only on the host’s loopback interface at `127.0.0.1:5433`. Services on the Compose network still use port 5432. Data lives in the named volume `pumperly-pgdata`. The healthcheck runs `pg_isready` over TCP every 5 seconds.
 - `migrate` runs once per `up` and exits. It applies the SQL migrations under `prisma/migrations` that the database has not recorded yet. See [step 4](<#4-create-the-database-schema>).
 - `app` is Pumperly: the container is `pumperly` and runs the `drumsergio/pumperly` image, pinned to a release. It starts only after `migrate` has finished without an error, reads its settings from `.env` at the repository root, and listens on port 3000.
 
@@ -309,11 +309,29 @@ This section is for an instance other people will reach. Work through it before 
 
 > [!WARNING]
 >
-> **The database port is open with a known password**
+> **Keep PostgreSQL private**
 >
-> The shipped compose file publishes PostgreSQL on port 5433 of every host interface, with the password `pumperly`. On a host other machines can reach, block that port in the firewall, or change the password before the first start. `POSTGRES_PASSWORD` only takes effect when the volume is first created, and `DATABASE_URL` in `.env` must carry the same password.
+> The database port is bound to loopback, but other users on the host can still connect with the default password. On a shared host, change `POSTGRES_PASSWORD` before the first start and update `DATABASE_URL` in `.env` to match. For an existing volume, change the password in PostgreSQL itself and update `DATABASE_URL`.
 
 The app has no login. Anyone who can reach it can read the map and call the [HTTP API](<https://geiserx.github.io/Pumperly/reference/api/index.md>). It has no way to change data from the browser.
+
+### Remote database clients
+
+Remote backups, pgAdmin and Grafana can no longer reach port 5433 by default. If a client on a private LAN needs direct access, change the default password as described above and restrict the port to trusted clients. With Compose 2.24.4 or later, save this as `docker/db-lan.yml`, replacing `<lan-ip>` with the Docker host's private LAN address.
+
+```
+services:
+  db:
+    ports: !override ["<lan-ip>:5433:5432"]
+```
+
+Use both files whenever you recreate the stack.
+
+```
+docker compose -f docker/docker-compose.yml -f docker/db-lan.yml up -d
+```
+
+`!override` replaces the loopback binding. Host tools must also use the LAN address. Appending a plain `5433:5432` mapping can cause a port conflict.
 
 ### Checklist
 

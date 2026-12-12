@@ -2,7 +2,7 @@
 
 This page explains how Pumperly releases are made and how to move an install to a newer one. It also lists what to check once the new version runs.
 
-Most upgrades are a change of image tag and a restart. A release that adds a database migration needs one extra step, which you run yourself.
+Choose **v1.17.0 or later** as the upgrade target for the shipped Compose setup or the Helm chart with `databaseInit.enabled`. The v1.17.0 app image was the first to include `migrate.mjs`. An earlier image cannot run the migration step, so the app will not start.
 
 ## How releases are cut
 
@@ -39,8 +39,8 @@ The workflows live in [`.github/workflows/auto-tag.yml`](<https://github.com/Gei
 
 | Tag | What it is |
 | --- | --- |
-| `1.15.1`, `v1.15.1` | A release. Both names point at the same image, for `linux/amd64` and `linux/arm64`. |
-| `1.15.1-amd64`, `1.15.1-arm64` | The single-architecture images the multi-architecture tag is made of. You do not need them. |
+| `1.18.0`, `v1.18.0` | A release. Both names point at the same image, for `linux/amd64` and `linux/arm64`. |
+| `1.18.0-amd64`, `1.18.0-arm64` | The single-architecture images the multi-architecture tag is made of. You do not need them. |
 | `latest` | Not tied to a release. Do not use it. |
 
 Pin a release tag in your compose file or Helm values. With `latest` you cannot tell which version runs, and the app changes whenever the image is pulled again. That includes changes that need a migration you have not applied.
@@ -53,7 +53,7 @@ Pin a release tag in your compose file or Helm values. With `latest` you cannot 
 
 ## The database schema is not migrated on start
 
-The app starts the web server with `node server.js` and never changes the database schema. The image does carry the migration files of its release, under `prisma/migrations`, and [`migrate.mjs`](<https://github.com/GeiserX/Pumperly/blob/main/docker/migrate.mjs>), the script that applies them. Nothing runs that script unless you do: the shipped compose file runs it as the `migrate` service before the app starts, and any other setup runs it from the image, as shown [below](<#apply-new-migrations>). See [`docker/Dockerfile`](<https://github.com/GeiserX/Pumperly/blob/main/docker/Dockerfile>).
+The app starts the web server with `node server.js` and never changes the database schema. The image does carry the migration files of its release, under `prisma/migrations`, and [`migrate.mjs`](<https://github.com/GeiserX/Pumperly/blob/main/docker/migrate.mjs>), the script that applies them. The shipped Compose file runs it in the `migrate` service and the Helm chart runs it in an init container by default. Other setups can run it from the image as shown [below](<#apply-new-migrations>). See [`docker/Dockerfile`](<https://github.com/GeiserX/Pumperly/blob/main/docker/Dockerfile>).
 
 Schema changes ship as SQL files, one folder per migration, under [`prisma/migrations/`](<https://github.com/GeiserX/Pumperly/tree/main/prisma/migrations>). A release that adds a folder there needs you to apply it. A release that adds none needs nothing.
 
@@ -69,10 +69,10 @@ Compare the two release tags. With a clone of the repository:
 
 ```
 git fetch --tags
-git diff --stat v1.13.7 v1.14.0 -- prisma/migrations
+git diff --stat v1.17.0 v1.18.0 -- prisma/migrations
 ```
 
-Without a clone, open the compare view on GitHub, for example `https://github.com/GeiserX/Pumperly/compare/v1.13.7...v1.14.0`, and look for files under `prisma/migrations/`.
+Without a clone, open the compare view on GitHub, for example `https://github.com/GeiserX/Pumperly/compare/v1.17.0...v1.18.0`, and look for files under `prisma/migrations/`.
 
 No output means there is nothing to apply.
 
@@ -82,7 +82,7 @@ Apply migrations before you start the new image. The new code may rely on them.
 
 With the shipped `docker/docker-compose.yml` there is nothing to do here: its `migrate` service applies new migrations on every `up`, before the app starts, and records them in `_prisma_migrations`. See [Upgrade a Docker Compose install](<#upgrade-a-docker-compose-install>).
 
-On any other setup, run the same script from the new release's image. It needs `DATABASE_URL` and a network path to the database:
+With [Helm](<#helm>), the chart runs the same script when `databaseInit.enabled` is true. If your setup does not run it automatically, run it from the new release's image. It needs `DATABASE_URL` and a network path to the database:
 
 ```
 docker run --rm --network <network of your database> \
@@ -108,7 +108,7 @@ Run `prisma migrate deploy` from a checkout of the new release tag. It applies e
 ```
 git clone https://github.com/GeiserX/Pumperly.git
 cd Pumperly
-git checkout v1.15.1
+git checkout v1.18.0
 npm ci
 DATABASE_URL=postgresql://pumperly:pumperly@localhost:5433/pumperly npx prisma migrate deploy
 ```
@@ -167,6 +167,8 @@ What to know when you upgrade:
 
 ## Upgrade a Docker Compose install
 
+The shipped file now binds database port 5433 to loopback. Before recreating the stack, check for remote backups, pgAdmin or Grafana clients. If they need direct LAN access, follow [Remote database clients](<https://geiserx.github.io/Pumperly/getting-started/docker-compose/index.md#remote-database-clients>) to secure the database and add `ports: !override ["<lan-ip>:5433:5432"]` under `services.db` in a second file (Compose 2.24.4 or later). Substitute the host's private LAN address and include `-f docker/db-lan.yml` after the base file in each command below. Appending a plain port mapping can leave port 5433 allocated twice.
+
 1. Read the [release notes](<https://github.com/GeiserX/Pumperly/releases>) for every release between yours and the new one.
 2. Back up the database. See [Backing up the database](<https://geiserx.github.io/Pumperly/operations/backup-and-restore/index.md>).
 3. Update the checkout. The compose file on `main` pins the newest release:
@@ -175,7 +177,7 @@ What to know when you upgrade:
    git pull
    ```
 
-   To move to a release other than the newest, check out its tag (for example `git checkout v1.15.0`) and set the image pin at the top of `docker/docker-compose.yml` to the same version. Both `migrate` and `app` use that one pin, so the migrations applied are always the ones of the image that runs.
+   To move to a release other than the newest, check out its tag (for example `git checkout v1.18.0`) and set the image pin at the top of `docker/docker-compose.yml` to the same version. Both `migrate` and `app` use that one pin, so the migrations applied are always the ones of the image that runs.
 4. Pull the new image and recreate the stack:
 
    ```
@@ -202,7 +204,7 @@ Set `image.tag` in your values file to the release you want, then upgrade:
 
 ```
 image:
-  tag: "1.15.1"
+  tag: "1.18.0"
 ```
 
 ```

@@ -76,8 +76,15 @@ services:
             zstd -dc "/photon/$$r.jsonl.zst" >> /photon/all.jsonl
             rm "/photon/$$r.jsonl.zst"
           done
+          test -s all.jsonl
           java -Xmx4g -jar /photon/photon.jar import \
-            -import-file /photon/all.jsonl -languages "$$LANGS"
+            -import-file /photon/all.jsonl -languages "$$LANGS" 2>&1 |
+            awk '
+              { print; fflush() }
+              /ERROR|FATAL|Exception|[Ee]rror[ :]/ { failed = 1 }
+              END { exit (NR == 0 || failed) }
+            '
+          test -n "$$(find photon_data -type f -name 'segments_*' -size +0c -print -quit)"
           rm /photon/all.jsonl
           touch /photon/.import_complete
         fi
@@ -101,7 +108,7 @@ What the script does on the first start:
 
 1. Installs `wget` and `zstd` and downloads the Photon 1.0.1 release file.
 2. Downloads each region's dump, unpacks it and appends it to one file, `all.jsonl`.
-3. Imports that one file in a single run, then deletes it.
+3. Imports that one file in a single run. Photon 1.0.1 can log an I/O error and exit successfully. The pipeline checks the exit status and both output streams for errors, then checks for a nonempty Lucene commit file before deleting the dump.
 4. Writes `.import_complete`, so later starts skip straight to serving.
 5. Starts the server on port 2322, listening on every interface of the container.
 
@@ -164,7 +171,52 @@ The chart can run Photon, but it ships no Photon image or start-up command. With
 - probes `/api?q=test` on port 2322;
 - sets `PHOTON_URL` on the app to its own Photon service.
 
-The Compose script above can serve as the command, with `/photon` as the working directory. Its `$$` escapes are for Compose only, so write `$` in a Helm value. To use a Photon server you already run, leave `photon.enabled` off and set `externalServices.photonUrl`. [Run on Kubernetes with Helm](<https://geiserx.github.io/Pumperly/getting-started/kubernetes/index.md>) covers the rest of the chart.
+Helm mounts only the index directory. Keep the completion marker inside that directory so a replacement pod reuses the index. The JAR lives outside the volume, so download it even when the index already exists. This example uses a dedicated Photon volume. **If the marker is missing, the command clears the contents of that volume before importing.** Back up an existing index before switching to this command. To keep a known-good index, run `touch /photon/photon_data/.import_complete` in a pod with the existing volume mounted there before upgrading.
+
+```
+photon:
+  enabled: true
+  image:
+    repository: eclipse-temurin
+    tag: 21-jre
+  command:
+    - /bin/bash
+    - -c
+    - |
+      set -euo pipefail
+      mkdir -p /photon/photon_data
+      cd /photon
+      REGIONS="spain portugal"
+      LANGS="es,pt,en"
+      BASE="https://download1.graphhopper.com/public/europe"
+      apt-get update -qq
+      apt-get install -y -qq --no-install-recommends wget zstd
+      wget -q -O photon.jar \
+        https://github.com/komoot/photon/releases/download/1.0.1/photon-1.0.1.jar
+      marker=/photon/photon_data/.import_complete
+      if [ ! -f "$marker" ]; then
+        find /photon/photon_data -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+        : > all.jsonl
+        for r in $REGIONS; do
+          wget -q -O "$r.jsonl.zst" "$BASE/$r/photon-dump-$r-1.0-latest.jsonl.zst"
+          zstd -dc "$r.jsonl.zst" >> all.jsonl
+          rm "$r.jsonl.zst"
+        done
+        test -s all.jsonl
+        java -Xmx4g -jar photon.jar import -import-file all.jsonl -languages "$LANGS" 2>&1 |
+          awk '
+            { print; fflush() }
+            /ERROR|FATAL|Exception|[Ee]rror[ :]/ { failed = 1 }
+            END { exit (NR == 0 || failed) }
+          '
+        test -n "$(find photon_data -type f -name 'segments_*' -size +0c -print -quit)"
+        rm all.jsonl
+        touch "$marker"
+      fi
+      exec java -jar photon.jar serve -languages "$LANGS" -listen-ip 0.0.0.0
+```
+
+The same import checks as in Compose run before the marker is written. Keep persistence enabled to reuse the index. Without it, each new pod imports the data again. Allow room for the unpacked dumps in the pod's temporary storage. To use a Photon server you already run, leave `photon.enabled` off and set `externalServices.photonUrl`. [Run on Kubernetes with Helm](<https://geiserx.github.io/Pumperly/getting-started/kubernetes/index.md>) covers the rest of the chart.
 
 ## Checking that search works
 

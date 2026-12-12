@@ -5,8 +5,8 @@ This page explains how Pumperly handles money. It covers which currencies prices
 ## The short version
 
 - Every price is stored in the currency its source publishes, with an ISO 4217 code next to it. Pumperly never converts a price into another currency before storing it. A few scrapers only turn a minor unit into the main one, such as pence into pounds.
-- The API returns prices in that stored currency.
-- The browser converts prices into the currency you pick, using the European Central Bank's daily rates.
+- The API returns prices in that stored currency. Nearest and route searches also include `priceEur` for comparison. It is `null` when the server cannot convert a price.
+- The browser converts prices into the currency you pick, using the European Central Bank's daily rates and a few fixed estimates.
 - Before a scraper stores a price, it checks the price against a plausible range for its currency. Prices outside the range are dropped.
 
 ```
@@ -15,8 +15,12 @@ flowchart LR
     B -->|outside range| X[Dropped]
     B -->|inside range| DB[(fuel_prices)]
     DB -->|native currency| API["/api/stations"]
-    ECB[ECB daily XML] --> R["/api/exchange-rates"]
+    DB -->|native currency| N["/api/stations/nearest and /api/route-stations"]
+    ECB[ECB daily XML] --> T[Cached rates and fixed estimates]
+    T --> R["/api/exchange-rates"]
+    T --> N
     API --> C[Browser]
+    N -->|native price and priceEur| C
     R --> C
     C -->|converted| U[Price on screen]
 ```
@@ -136,7 +140,7 @@ shown price = price / rate[source currency] × rate[target currency]
 
 A station in Hungary at 600 HUF, shown in pounds, with illustrative rates of 400 HUF and 0.85 GBP per euro, becomes 600 / 400 × 0.85 = 1.275 GBP.
 
-The station popup then shows the original price too, with a line such as `1 Ft = 0.0021 £ · ECB Jan 2`. The date is the ECB reference date of the rates.
+The station popup then shows the original price too, with a line such as `1 Ft = 0.0021 £ · ECB Jan 2`. The date is the ECB reference date of the rates. If either currency uses a fixed estimate, the line ends with a translated label such as `· approx.` in place of the ECB date.
 
 > [!NOTE]
 >
@@ -146,7 +150,7 @@ The station popup then shows the original price too, with a line such as `1 Ft =
 
 ## The ECB feed
 
-[`/api/exchange-rates`](<https://github.com/GeiserX/Pumperly/blob/main/src/app/api/exchange-rates/route.ts>) downloads the ECB's daily reference rates from:
+The [shared rate table](<https://github.com/GeiserX/Pumperly/blob/main/src/lib/exchange-rates.ts>) uses the ECB's daily reference rates from this feed.
 
 ```
 https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml
@@ -156,10 +160,12 @@ The ECB publishes one set of reference rates per working day. The rates are quot
 
 The server reads the reference date and every `currency`/`rate` pair from the XML. It keeps the result in memory for 24 hours and does not call the ECB again within that time. Each app process has its own copy, and a restart clears it.
 
-When a refresh fails:
+A missing or invalid reference date, or a feed without a positive finite non-euro rate, counts as a failed refresh. The server keeps the last good table and waits five minutes before trying again. During that time, `/api/exchange-rates` behaves as follows.
 
 - If there is a copy in memory, the server keeps serving it with `"stale": true` and a short `Cache-Control: public, s-maxage=60`, so caches retry soon.
 - If there is no copy, the endpoint returns `502` and the browser shows prices unconverted.
+
+Nearest and route searches use the cached rates while a refresh runs in the background. Only a nearest search with `sort=price` and no cached table waits for the feed, unless a refresh failed in the last five minutes. Without a table, only euro prices have a numeric `priceEur`, and the nearest response is sent with `Cache-Control: no-store` so shared caches do not keep the missing values.
 
 Shared caches may keep a good response for an hour (`s-maxage=3600`), and serve it up to a day longer while they refresh it (`stale-while-revalidate=86400`).
 
@@ -181,7 +187,7 @@ Some currencies Pumperly stores prices in are not in the ECB feed. For these, th
 >
 > **Fallback rates are fixed numbers**
 >
-> Apart from `BAM`, these rates do not move with the market. Converted prices in these currencies can drift away from reality, `ARS` most of all. The popup's conversion line still says "ECB" for them. To correct a rate, change it in [`src/app/api/exchange-rates/route.ts`](<https://github.com/GeiserX/Pumperly/blob/main/src/app/api/exchange-rates/route.ts>).
+> Apart from `BAM`, these rates do not move with the market. Converted prices in these currencies can drift away from reality, `ARS` most of all. The API marks every fixed rate as `approx`, including `BAM`. To correct a rate, change it in [`src/lib/exchange-rates.ts`](<https://github.com/GeiserX/Pumperly/blob/main/src/lib/exchange-rates.ts>).
 
 ## Price bands
 

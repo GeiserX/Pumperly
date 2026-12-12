@@ -136,7 +136,8 @@ At the default of 4 pages per run, the first full load takes about 37 hours. At 
 The scraper stores no cursor. It works out the first page of each run from the clock:
 
 ```
-first page = (hours since 1 January 1970 × pages per run) mod total pages
+slot = floor(time since 1 January 1970 / configured scrape interval)
+first page = 1 + ((slot × pages per run) mod total pages)
 ```
 
 A restart, a redeploy or a fresh install therefore carries on from wherever the clock points, with no state to save or lose. After a full pass the window wraps around and starts again, and that is how existing locations get refreshed.

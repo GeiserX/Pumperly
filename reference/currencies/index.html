@@ -2060,8 +2060,8 @@
 <h2 id="the-short-version">The short version<a class="headerlink" href="#the-short-version" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Every price is stored in the currency its source publishes, with an ISO 4217 code next to it. Pumperly never converts a price into another currency before storing it. A few scrapers only turn a minor unit into the main one, such as pence into pounds.</li>
-<li>The API returns prices in that stored currency.</li>
-<li>The browser converts prices into the currency you pick, using the European Central Bank's daily rates.</li>
+<li>The API returns prices in that stored currency. Nearest and route searches also include <code>priceEur</code> for comparison. It is <code>null</code> when the server cannot convert a price.</li>
+<li>The browser converts prices into the currency you pick, using the European Central Bank's daily rates and a few fixed estimates.</li>
 <li>Before a scraper stores a price, it checks the price against a plausible range for its currency. Prices outside the range are dropped.</li>
 </ul>
 <pre class="mermaid"><code>flowchart LR
@@ -2069,8 +2069,12 @@
     B --&gt;|outside range| X[Dropped]
     B --&gt;|inside range| DB[(fuel_prices)]
     DB --&gt;|native currency| API["/api/stations"]
-    ECB[ECB daily XML] --&gt; R["/api/exchange-rates"]
+    DB --&gt;|native currency| N["/api/stations/nearest and /api/route-stations"]
+    ECB[ECB daily XML] --&gt; T[Cached rates and fixed estimates]
+    T --&gt; R["/api/exchange-rates"]
+    T --&gt; N
     API --&gt; C[Browser]
+    N --&gt;|native price and priceEur| C
     R --&gt; C
     C --&gt;|converted| U[Price on screen]</code></pre>
 <h2 id="display-currencies">Display currencies<a class="headerlink" href="#display-currencies" title="Permanent link">&para;</a></h2>
@@ -2511,22 +2515,23 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>shown price = price / rate[source currency] × rate[target currency]
 </code></pre></div>
 <p>A station in Hungary at 600 HUF, shown in pounds, with illustrative rates of 400 HUF and 0.85 GBP per euro, becomes 600 / 400 × 0.85 = 1.275 GBP.</p>
-<p>The station popup then shows the original price too, with a line such as <code>1 Ft = 0.0021 £ · ECB Jan 2</code>. The date is the ECB reference date of the rates.</p>
+<p>The station popup then shows the original price too, with a line such as <code>1 Ft = 0.0021 £ · ECB Jan 2</code>. The date is the ECB reference date of the rates. If either currency uses a fixed estimate, the line ends with a translated label such as <code>· approx.</code> in place of the ECB date.</p>
 <div class="admonition note">
 <p class="admonition-title">When a price is not converted</p>
 <p>If the rate for either currency is missing, the price stays in its own currency, with its own symbol. The same happens until the rates have loaded, and for the whole visit if <code>/api/exchange-rates</code> fails. A list can then mix currencies.</p>
 </div>
 <h2 id="the-ecb-feed">The ECB feed<a class="headerlink" href="#the-ecb-feed" title="Permanent link">&para;</a></h2>
-<p><a href="https://github.com/GeiserX/Pumperly/blob/main/src/app/api/exchange-rates/route.ts"><code>/api/exchange-rates</code></a> downloads the ECB's daily reference rates from:</p>
+<p>The <a href="https://github.com/GeiserX/Pumperly/blob/main/src/lib/exchange-rates.ts">shared rate table</a> uses the ECB's daily reference rates from this feed.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml
 </code></pre></div>
 <p>The ECB publishes one set of reference rates per working day. The rates are quoted against the euro, which is why the euro is Pumperly's base currency. The feed needs no key.</p>
 <p>The server reads the reference date and every <code>currency</code>/<code>rate</code> pair from the XML. It keeps the result in memory for 24 hours and does not call the ECB again within that time. Each app process has its own copy, and a restart clears it.</p>
-<p>When a refresh fails:</p>
+<p>A missing or invalid reference date, or a feed without a positive finite non-euro rate, counts as a failed refresh. The server keeps the last good table and waits five minutes before trying again. During that time, <code>/api/exchange-rates</code> behaves as follows.</p>
 <ul>
 <li>If there is a copy in memory, the server keeps serving it with <code>"stale": true</code> and a short <code>Cache-Control: public, s-maxage=60</code>, so caches retry soon.</li>
 <li>If there is no copy, the endpoint returns <code>502</code> and the browser shows prices unconverted.</li>
 </ul>
+<p>Nearest and route searches use the cached rates while a refresh runs in the background. Only a nearest search with <code>sort=price</code> and no cached table waits for the feed, unless a refresh failed in the last five minutes. Without a table, only euro prices have a numeric <code>priceEur</code>, and the nearest response is sent with <code>Cache-Control: no-store</code> so shared caches do not keep the missing values.</p>
 <p>Shared caches may keep a good response for an hour (<code>s-maxage=3600</code>), and serve it up to a day longer while they refresh it (<code>stale-while-revalidate=86400</code>).</p>
 <h2 id="fallback-rates">Fallback rates<a class="headerlink" href="#fallback-rates" title="Permanent link">&para;</a></h2>
 <p>Some currencies Pumperly stores prices in are not in the ECB feed. For these, the server adds a fixed rate from the code, but only when the feed does not already carry the currency.</p>
@@ -2578,7 +2583,7 @@
 </table>
 <div class="admonition warning">
 <p class="admonition-title">Fallback rates are fixed numbers</p>
-<p>Apart from <code>BAM</code>, these rates do not move with the market. Converted prices in these currencies can drift away from reality, <code>ARS</code> most of all. The popup's conversion line still says "ECB" for them. To correct a rate, change it in <a href="https://github.com/GeiserX/Pumperly/blob/main/src/app/api/exchange-rates/route.ts"><code>src/app/api/exchange-rates/route.ts</code></a>.</p>
+<p>Apart from <code>BAM</code>, these rates do not move with the market. Converted prices in these currencies can drift away from reality, <code>ARS</code> most of all. The API marks every fixed rate as <code>approx</code>, including <code>BAM</code>. To correct a rate, change it in <a href="https://github.com/GeiserX/Pumperly/blob/main/src/lib/exchange-rates.ts"><code>src/lib/exchange-rates.ts</code></a>.</p>
 </div>
 <h2 id="price-bands">Price bands<a class="headerlink" href="#price-bands" title="Permanent link">&para;</a></h2>
 <p>A price band is the range of prices Pumperly accepts for one currency. It catches placeholder values, such as <code>0</code> or <code>9.999</code>, and prices in the wrong unit, such as a price per 1,000 litres or a misplaced decimal point. Bands apply when a scraper stores prices, before anything reaches the database. The API does not filter prices again when it reads them.</p>

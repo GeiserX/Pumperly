@@ -30,7 +30,7 @@ Each section gives the method, the parameters and how they are checked, the resp
 
 **Fuel codes.** Every endpoint that takes a `fuel` accepts exactly one code from [Fuel types](<https://geiserx.github.io/Pumperly/reference/fuel-types/index.md>), such as `B7`, `E10` or `EV`. Any other value is rejected with `400`.
 
-**Prices are in the station's own currency.** The API never converts. Each station carries a `currency` code. The web app converts on the client with the rates from [`/api/exchange-rates`](<#exchange-rates>). See [Currencies and exchange rates](<https://geiserx.github.io/Pumperly/reference/currencies/index.md>).
+**Prices are in the station's own currency.** Each station carries a `currency` code. Nearest and route searches also give a separate `priceEur` for comparison. The web app converts on the client with the rates from [`/api/exchange-rates`](<#exchange-rates>). See [Currencies and exchange rates](<https://geiserx.github.io/Pumperly/reference/currencies/index.md>).
 
 **Examples.** The GET examples call the public instance at `https://pumperly.com`. The POST examples call `http://localhost:3000`, the port the Docker image listens on. Replace it with the address of your own instance.
 
@@ -170,7 +170,7 @@ Returns the stations inside a rectangle that sell one fuel, each with its latest
 - For a fuel other than `EV`, a station is returned only if it has at least one price for that fuel. The price shown is the newest one by its `reportedAt`.
 - For `EV`, it returns every station whose type is `ev_charger` or `both`, priced or not. A charger with an `EV` price row carries its newest `price` per kWh, its `currency`, `reportedAt` and any `evFees`. Unpriced chargers have no `price` and no `reportedAt`, and their `currency` is `EUR` and means nothing.
 
-**Limit:** at most 20,000 features. The query has no `ORDER BY`, so a box with more stations returns an arbitrary 20,000. Nothing in the response says it was cut. The server logs `[stations] result truncated at 20000`. Ask for a smaller box if you need them all.
+**Limit:** at most 20,000 features. The query has no `ORDER BY`, so a box with more stations returns an arbitrary 20,000. The `FeatureCollection` carries a top-level `"truncated": true` only when more matches exist. An exact fit omits the field. Ask for a smaller box if you need them all.
 
 ```
 curl -s "https://pumperly.com/api/stations?bbox=-3.75,40.38,-3.65,40.45&fuel=B7"
@@ -182,7 +182,7 @@ The response is a `FeatureCollection` of [station features](<#the-station-featur
 
 ## GET /api/stations/nearest
 
-Returns the stations closest to a point, nearest first. The web app does not call this endpoint. It is there for scripts and [integrations](<https://geiserx.github.io/Pumperly/related/index.md>).
+Returns stations within a radius, nearest first by default. The web app requests `sort=price` for its cheapest nearby list.
 
 **Query parameters:**
 
@@ -193,16 +193,13 @@ Returns the stations closest to a point, nearest first. The web app does not cal
 | `radius_km` | yes | A number from 0.5 to 100. |
 | `fuel` | yes | A fuel code. |
 | `limit` | no | An integer from 1 to 50. Defaults to `5`. |
+| `sort` | no | `distance` (default) or `price`. |
 
 The same selection rules as [`/api/stations`](<#stations>) apply: stations must have a price for the fuel, or be chargers when `fuel=EV`.
 
-Each feature carries an extra `distanceKm`, rounded to three decimals.
+Each feature carries `distanceKm`, the geographic distance from the query point rounded to three decimals. The server applies `sort=price` across the whole radius before `limit`. Lower `priceEur` comes first. Prices without a conversion and unpriced chargers come last. Ties use the unrounded distance, nearest first.
 
-> [!NOTE]
->
-> **Distances are approximate**
->
-> The search and the distance are computed in degrees and multiplied by 111.32 km. A degree of latitude is always about 111.32 km, so north-south distances are right. A degree of longitude shrinks towards the poles. So an east-west `distanceKm` is larger than the real distance, and the search area reaches less far east and west than `radius_km`. The error grows with latitude.
+For both this endpoint and [route stations](<#route-stations>), `priceEur` is the native unit price divided by the currency’s [exchange rate](<#exchange-rates>), without rounding or additional EV fees. The server uses the same fixed estimates and cached rates as the rates endpoint. Station searches use the current table while it refreshes in the background. Only `sort=price` waits for a first table, unless a refresh failed in the last five minutes. Nearest responses bypass shared caching when a priced result lacks a euro value or when a price sort has no exchange rate table, even if only euro prices made the cut. Euro prices always keep their value. Without a rate, `priceEur` is `null`. On older servers that omit this field, compare prices only within a single currency.
 
 ```
 curl -s "https://pumperly.com/api/stations/nearest?lat=40.4168&lon=-3.7038&radius_km=5&fuel=E5&limit=3"
@@ -270,6 +267,7 @@ Returns the European Central Bank's daily euro reference rates, plus fixed rates
 | --- | --- | --- |
 | `base` | string | Always `EUR`. |
 | `rates` | object | Units of each currency per 1 euro, keyed by ISO 4217 code. `EUR` is `1`. |
+| `source` | object | One entry per rate code. `ecb` marks the euro base and published rates. `approx` marks fixed fallback estimates. |
 | `date` | string | The ECB reference date, `YYYY-MM-DD`. |
 | `stale` | `true` | Present only when the ECB fetch failed and an older copy is served. |
 
@@ -283,13 +281,14 @@ Shape of the response, with illustrative rates:
 {
   "base": "EUR",
   "rates": { "EUR": 1, "USD": 1.1, "GBP": 0.85, "TWD": 36 },
+  "source": { "EUR": "ecb", "USD": "ecb", "GBP": "ecb", "TWD": "approx" },
   "date": "2026-01-02"
 }
 ```
 
-The server keeps the rates in memory for 24 hours after a successful fetch. Within that time it does not call the ECB again. If a later fetch fails, it serves the old copy with `"stale": true` and `Cache-Control: public, s-maxage=60`, so caches retry soon.
+The server keeps the rates in memory for 24 hours after a successful fetch. Within that time it does not call the ECB again. A valid feed needs a reference date and at least one finite positive non-euro rate. If a later fetch fails or the feed is invalid, it serves the old copy with `"stale": true` and `Cache-Control: public, s-maxage=60`, so caches retry soon. After any failed refresh, the server waits five minutes before trying the feed again, even if it has no cached rates.
 
-**Errors:** `502` with `Failed to fetch exchange rates` when the ECB fetch fails and there is no copy in memory.
+**Errors:** `502` with `Failed to fetch exchange rates` when the ECB fetch fails and there is no copy in memory. For five minutes after that failure, the server answers `502` again without calling the feed.
 
 ## POST /api/route
 
@@ -352,11 +351,11 @@ Returns the stations within a set distance of a route line, ordered from the sta
 | `fuel` | yes | A fuel code. |
 | `corridorKm` | no | Corridor half-width in km, 0.5 to 50. Defaults to `5`. |
 
-A station is in the [corridor](<https://geiserx.github.io/Pumperly/reference/glossary/index.md#corridor>) when its true distance to the line, measured on the globe, is at most `corridorKm`. Selection by fuel follows the same rules as [`/api/stations`](<#stations>).
+A station is in the [corridor](<https://geiserx.github.io/Pumperly/reference/glossary/index.md#corridor>) when its true distance to the line, measured on the globe, is at most `corridorKm`. The distance to the line is used only for filtering and is absent from the feature. Selection by fuel follows the same rules as [`/api/stations`](<#stations>).
 
-**Response:** a `FeatureCollection` of [station features](<#the-station-feature>), each with an extra `routeFraction`. That is the station's position along the line, from `0` at the start to `1` at the end. Features come sorted by `routeFraction`.
+**Response:** a `FeatureCollection` of [station features](<#the-station-feature>), each with an extra `routeFraction`. The server projects the station onto the supplied line in longitude and latitude. It sums haversine segment lengths along the supplied line, using the projected share of the current segment. It divides that distance by the full length to give a fraction from `0` at the start to `1` at the end. A zero-length line gives `0`. Multiply the fraction by the route distance in kilometres to estimate the kilometre marker. Features come sorted by `routeFraction`. Clients projecting their own points must use the same haversine distances along the line to stay consistent with `routeFraction`.
 
-**Limit:** at most 5,000 features. The cut keeps the first 5,000 along the route, so a long route with a wide corridor can lose its far end. The server logs `[route-stations] result hit LIMIT 5000 (may be truncated)`.
+**Limit:** at most 5,000 features. The cut keeps the first 5,000 along the route, so a long route with a wide corridor can lose its far end. The `FeatureCollection` includes top-level `"truncated": true` only when more matches exist. An exact fit omits the field.
 
 ```
 curl -s -X POST http://localhost:3000/api/route-stations \
@@ -460,11 +459,12 @@ curl -sN -X POST http://localhost:3000/api/route-detour \
 | `fuelType` | yes | The fuel code you asked for. |
 | `currency` | yes | ISO 4217 code of `price`. `EUR` on unpriced EV chargers, where it carries no meaning. |
 | `price` | no | Latest price for `fuelType`, in `currency`. Per kWh for `EV`. Absent on unpriced EV chargers. |
+| `priceEur` | priced features on nearest and route searches | Number in euros per unit, or `null` if conversion is unavailable. |
 | `reportedAt` | no | ISO 8601 time Pumperly's scraper last confirmed the price: the later of when the value was stored and when its source's last successful run saw it unchanged. It is not a time the source published. For OCPDB prices it is when the operator feed last refreshed. Absent on unpriced EV chargers. |
 | `powerKw` | no | EV chargers only: highest single-connector power in kW. Absent when the source publishes none. |
 | `evFees` | no | EV chargers only: fees on top of `price`, in the price's currency. Shaped like the [`ev_fees`](<https://geiserx.github.io/Pumperly/reference/data-model/index.md#ev_fees>) column. Absent when there are none. |
 | `distanceKm` | only `/api/stations/nearest` | Approximate distance from the query point. |
-| `routeFraction` | only `/api/route-stations` | Position along the route, `0` to `1`. |
+| `routeFraction` | only `/api/route-stations` | Fraction of route distance, `0` to `1`. |
 
 The [data model](<https://geiserx.github.io/Pumperly/reference/data-model/index.md>) describes the tables behind these fields.
 

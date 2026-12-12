@@ -2150,10 +2150,7 @@
 </tr>
 </tbody>
 </table>
-<div class="admonition danger">
-<p class="admonition-title">Never set <code>VALHALLA_MAX_INFLIGHT</code> to 0 or leave it empty</p>
-<p>With <code>0</code>, an empty value or one that is not a number, no call ever gets a slot. Every route request then hangs. Delete the variable to get the default.</p>
-</div>
+<p>An empty or invalid <code>VALHALLA_MAX_INFLIGHT</code> falls back to six slots.</p>
 <h2 id="running-valhalla-with-docker-compose">Running Valhalla with Docker Compose<a class="headerlink" href="#running-valhalla-with-docker-compose" title="Permanent link">&para;</a></h2>
 <p>The project uses the <a href="https://github.com/gis-ops/docker-valhalla">gis-ops Valhalla image</a>. On its first start it downloads OpenStreetMap extracts, builds routing tiles from them and then serves requests. The tiles are kept in a volume, so later starts skip the build.</p>
 <p>A service for Spain only looks like this. Add it to the Compose file that runs the app. <a href="../../getting-started/docker-compose/">Run with Docker Compose</a> covers the rest of that file.</p>
@@ -2353,11 +2350,6 @@
 <td>The tile build crash-loops with <code>double free or corruption</code> at the same point</td>
 <td>Malformed <code>level</code> tags on indoor corridor ways in the OpenStreetMap data</td>
 <td>Drop those ways before building: <code>osmium tags-filter -i merged.osm.pbf w/highway=corridor -o filtered.osm.pbf</code>.</td>
-</tr>
-<tr>
-<td>Route requests hang and never answer</td>
-<td><code>VALHALLA_MAX_INFLIGHT</code> is 0, empty or not a number</td>
-<td>Delete it or set a whole number of 1 or more.</td>
 </tr>
 <tr>
 <td>Detour times arrive slowly</td>

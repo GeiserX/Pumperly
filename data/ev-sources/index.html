@@ -2669,7 +2669,8 @@
 <p>At the default of 4 pages per run, the first full load takes about 37 hours. At 5 it takes about 30.</p>
 <h3 id="reve-page-window">Which pages a run fetches<a class="headerlink" href="#reve-page-window" title="Permanent link">&para;</a></h3>
 <p>The scraper stores no cursor. It works out the first page of each run from the clock:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>first page = (hours since 1 January 1970 × pages per run) mod total pages
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>slot = floor(time since 1 January 1970 / configured scrape interval)
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>first page = 1 + ((slot × pages per run) mod total pages)
 </code></pre></div>
 <p>A restart, a redeploy or a fresh install therefore carries on from wherever the clock points, with no state to save or lose. After a full pass the window wraps around and starts again, and that is how existing locations get refreshed.</p>
 <p>The first run after the app starts does not yet know how many pages exist. It fetches page 1, reads the page count from the response headers, then spends the rest of its budget on the pages the clock points to.</p>

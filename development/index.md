@@ -49,7 +49,7 @@ docker compose -f docker/docker-compose.yml up -d db
 # One image for the app and for the migrate service, so the migrations a
 # release ships are the ones applied. The auto-tag workflow moves this pin.
 x-app-image: &app-image
-  image: drumsergio/pumperly:1.22.1
+  image: drumsergio/pumperly:1.23.0
 
 services:
   db:
@@ -60,7 +60,7 @@ services:
     # on any filesystem for a little CPU, and changes nothing else.
     command: ["postgres", "-c", "wal_compression=lz4"]
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     environment:
       POSTGRES_USER: pumperly
       POSTGRES_PASSWORD: pumperly

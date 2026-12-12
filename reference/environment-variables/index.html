@@ -2224,8 +2224,7 @@
 <ul>
 <li><strong>Two on/off switches, two conventions.</strong> <a href="#pumperly_cluster_stations"><code>PUMPERLY_CLUSTER_STATIONS</code></a> is on only for the word <code>true</code>, in any case. <code>1</code> or <code>yes</code> turn clustering off. <a href="#pumperly_ev_enabled"><code>PUMPERLY_EV_ENABLED</code></a> is off only for exactly <code>0</code>. <code>false</code> or <code>no</code> leave EV scraping on.</li>
 <li><strong>Most tuning numbers fall back to their default</strong> when the value is not a number or is out of range. The table for each variable says so.</li>
-<li><strong>Three numbers do not fall back.</strong> A bad <a href="#valhalla_max_inflight"><code>VALHALLA_MAX_INFLIGHT</code></a> stops routing. A bad <a href="#pumperly_scrape_interval_key"><code>PUMPERLY_SCRAPE_INTERVAL_&lt;KEY&gt;</code></a> makes that scraper run back to back. An empty <a href="#pumperly_ocm_tile_delay_ms"><code>PUMPERLY_OCM_TILE_DELAY_MS</code></a> means no delay at all.</li>
-<li><strong>An empty value is not the same as unset.</strong> <code>NAME=</code> in a <code>.env</code> file, or <code>NAME: ""</code> in Compose, sets the variable to an empty string. For most variables that behaves like unset. The exceptions are the three above and <code>PUMPERLY_CLUSTER_STATIONS</code>, which an empty value turns off. Delete the line instead of leaving it empty.</li>
+<li><strong>Empty values can change behavior.</strong> An empty <a href="#pumperly_ocm_tile_delay_ms"><code>PUMPERLY_OCM_TILE_DELAY_MS</code></a> removes the pause between tile requests. An empty <a href="#pumperly_cluster_stations"><code>PUMPERLY_CLUSTER_STATIONS</code></a> turns clustering off. Delete the line to use the default.</li>
 </ul>
 <h2 id="database">Database<a class="headerlink" href="#database" title="Permanent link">&para;</a></h2>
 <p>Feature page: <a href="../../operations/backup-and-restore/">Backing up the database</a>.</p>
@@ -2251,7 +2250,7 @@
 <div class="highlight"><span class="filename">docker/docker-compose.yml</span><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># One image for the app and for the migrate service, so the migrations a</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="c1"># release ships are the ones applied. The auto-tag workflow moves this pin.</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nt">x-app-image</span><span class="p">:</span><span class="w"> </span><span class="nl">&amp;app-image</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">drumsergio/pumperly:1.22.1</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">drumsergio/pumperly:1.23.0</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="nt">services</span><span class="p">:</span>
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span><span class="nt">db</span><span class="p">:</span>
@@ -2262,7 +2261,7 @@
 <a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">    </span><span class="c1"># on any filesystem for a little CPU, and changes nothing else.</span>
 <a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"postgres"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"-c"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"wal_compression=lz4"</span><span class="p p-Indicator">]</span>
 <a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">    </span><span class="nt">ports</span><span class="p">:</span>
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"5433:5432"</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"127.0.0.1:5433:5432"</span>
 <a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">    </span><span class="nt">environment</span><span class="p">:</span>
 <a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">      </span><span class="nt">POSTGRES_USER</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pumperly</span>
 <a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">      </span><span class="nt">POSTGRES_PASSWORD</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pumperly</span>
@@ -2358,13 +2357,13 @@
 <td><span id="pumperly_scrape_interval_hours"></span><code>PUMPERLY_SCRAPE_INTERVAL_HOURS</code></td>
 <td>unset, meaning each scraper's own default</td>
 <td><code>src/instrumentation-node.ts</code></td>
-<td>Hours between runs, for every scraper at once. Decimals work. <code>0</code> turns off all automatic scraping, including scrapers that have their own override. A negative value or one that is not a number means the defaults. Above about 596 hours the timer breaks and scrapers run back to back.</td>
+<td>Hours between runs, for every scraper at once. Decimals work. <code>0</code> turns off all automatic scraping, including scrapers that have their own override. Positive intervals must be at least 1 minute and at most about 596 hours. Empty, malformed, negative or out-of-range values log a warning and leave each scraper on its default schedule.</td>
 </tr>
 <tr>
 <td><span id="pumperly_scrape_interval_key"></span><code>PUMPERLY_SCRAPE_INTERVAL_&lt;KEY&gt;</code></td>
 <td>the scraper's default, see <a href="../../configuration/countries-and-schedule/#how-often-scrapers-run">How often scrapers run</a></td>
 <td><code>src/instrumentation-node.ts</code></td>
-<td>Hours between runs for one scraper key, for example <code>PUMPERLY_SCRAPE_INTERVAL_FR=0.5</code> or <code>PUMPERLY_SCRAPE_INTERVAL_EV_ES_REVE=1</code>. Beats the global interval. <code>0</code> or a negative value turns that scraper off. The value must be a number between 0 and about 596. An empty value or one that is not a number is not caught: the scraper then runs back to back and fills the log with skip warnings.</td>
+<td>Hours between runs for one scraper key, for example <code>PUMPERLY_SCRAPE_INTERVAL_FR=0.5</code> or <code>PUMPERLY_SCRAPE_INTERVAL_EV_ES_REVE=1</code>. Beats the global interval. <code>0</code> or a negative value turns that scraper off. Positive intervals have the same limits as the global setting. Empty, malformed or out-of-range overrides log a warning and fall back to the global interval or the scraper’s default.</td>
 </tr>
 </tbody>
 </table>
@@ -2422,7 +2421,7 @@
 <td><span id="valhalla_max_inflight"></span><code>VALHALLA_MAX_INFLIGHT</code></td>
 <td><code>6</code></td>
 <td><code>src/lib/valhalla.ts</code></td>
-<td>Most Valhalla requests the app runs at the same time, across all visitors. Further requests wait in a queue. Must be a whole number of 1 or more. <code>0</code>, an empty value or one that is not a number leaves no slot at all, so routing requests queue and never reach Valhalla.</td>
+<td>Most Valhalla requests the app runs at the same time, across all visitors. Further requests wait in a queue. Must be a whole number of 1 or more. Empty or invalid values log a warning and use the default of <code>6</code>.</td>
 </tr>
 <tr>
 <td><span id="pumperly_max_detour_stations"></span><code>PUMPERLY_MAX_DETOUR_STATIONS</code></td>

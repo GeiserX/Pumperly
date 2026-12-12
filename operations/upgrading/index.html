@@ -2191,7 +2191,7 @@
 
 <h1 id="upgrading">Upgrading<a class="headerlink" href="#upgrading" title="Permanent link">&para;</a></h1>
 <p>This page explains how Pumperly releases are made and how to move an install to a newer one. It also lists what to check once the new version runs.</p>
-<p>Most upgrades are a change of image tag and a restart. A release that adds a database migration needs one extra step, which you run yourself.</p>
+<p>Choose <strong>v1.17.0 or later</strong> as the upgrade target for the shipped Compose setup or the Helm chart with <code>databaseInit.enabled</code>. The v1.17.0 app image was the first to include <code>migrate.mjs</code>. An earlier image cannot run the migration step, so the app will not start.</p>
 <h2 id="how-releases-are-cut">How releases are cut<a class="headerlink" href="#how-releases-are-cut" title="Permanent link">&para;</a></h2>
 <p>When a change that touches the app's code lands on <code>main</code>, a workflow tags a new version on its own. Nobody picks the number by hand.</p>
 <pre class="mermaid"><code>flowchart LR
@@ -2241,11 +2241,11 @@
 </thead>
 <tbody>
 <tr>
-<td><code>1.15.1</code>, <code>v1.15.1</code></td>
+<td><code>1.18.0</code>, <code>v1.18.0</code></td>
 <td>A release. Both names point at the same image, for <code>linux/amd64</code> and <code>linux/arm64</code>.</td>
 </tr>
 <tr>
-<td><code>1.15.1-amd64</code>, <code>1.15.1-arm64</code></td>
+<td><code>1.18.0-amd64</code>, <code>1.18.0-arm64</code></td>
 <td>The single-architecture images the multi-architecture tag is made of. You do not need them.</td>
 </tr>
 <tr>
@@ -2260,7 +2260,7 @@
 <p>There are no long-term support branches. Security fixes land in the next release from <code>main</code>. See <a href="https://github.com/GeiserX/Pumperly/blob/main/SECURITY.md">SECURITY.md</a>.</p>
 </div>
 <h2 id="migrations">The database schema is not migrated on start<a class="headerlink" href="#migrations" title="Permanent link">&para;</a></h2>
-<p>The app starts the web server with <code>node server.js</code> and never changes the database schema. The image does carry the migration files of its release, under <code>prisma/migrations</code>, and <a href="https://github.com/GeiserX/Pumperly/blob/main/docker/migrate.mjs"><code>migrate.mjs</code></a>, the script that applies them. Nothing runs that script unless you do: the shipped compose file runs it as the <code>migrate</code> service before the app starts, and any other setup runs it from the image, as shown <a href="#apply-new-migrations">below</a>. See <a href="https://github.com/GeiserX/Pumperly/blob/main/docker/Dockerfile"><code>docker/Dockerfile</code></a>.</p>
+<p>The app starts the web server with <code>node server.js</code> and never changes the database schema. The image does carry the migration files of its release, under <code>prisma/migrations</code>, and <a href="https://github.com/GeiserX/Pumperly/blob/main/docker/migrate.mjs"><code>migrate.mjs</code></a>, the script that applies them. The shipped Compose file runs it in the <code>migrate</code> service and the Helm chart runs it in an init container by default. Other setups can run it from the image as shown <a href="#apply-new-migrations">below</a>. See <a href="https://github.com/GeiserX/Pumperly/blob/main/docker/Dockerfile"><code>docker/Dockerfile</code></a>.</p>
 <p>Schema changes ship as SQL files, one folder per migration, under <a href="https://github.com/GeiserX/Pumperly/tree/main/prisma/migrations"><code>prisma/migrations/</code></a>. A release that adds a folder there needs you to apply it. A release that adds none needs nothing.</p>
 <div class="admonition warning">
 <p class="admonition-title">The migrations are the schema of record, not <code>schema.prisma</code></p>
@@ -2269,14 +2269,14 @@
 <h3 id="find-out-whether-a-release-has-migrations">Find out whether a release has migrations<a class="headerlink" href="#find-out-whether-a-release-has-migrations" title="Permanent link">&para;</a></h3>
 <p>Compare the two release tags. With a clone of the repository:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>git<span class="w"> </span>fetch<span class="w"> </span>--tags
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>git<span class="w"> </span>diff<span class="w"> </span>--stat<span class="w"> </span>v1.13.7<span class="w"> </span>v1.14.0<span class="w"> </span>--<span class="w"> </span>prisma/migrations
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>git<span class="w"> </span>diff<span class="w"> </span>--stat<span class="w"> </span>v1.17.0<span class="w"> </span>v1.18.0<span class="w"> </span>--<span class="w"> </span>prisma/migrations
 </code></pre></div>
-<p>Without a clone, open the compare view on GitHub, for example <code>https://github.com/GeiserX/Pumperly/compare/v1.13.7...v1.14.0</code>, and look for files under <code>prisma/migrations/</code>.</p>
+<p>Without a clone, open the compare view on GitHub, for example <code>https://github.com/GeiserX/Pumperly/compare/v1.17.0...v1.18.0</code>, and look for files under <code>prisma/migrations/</code>.</p>
 <p>No output means there is nothing to apply.</p>
 <h3 id="apply-new-migrations">Apply new migrations<a class="headerlink" href="#apply-new-migrations" title="Permanent link">&para;</a></h3>
 <p>Apply migrations before you start the new image. The new code may rely on them.</p>
 <p>With the shipped <code>docker/docker-compose.yml</code> there is nothing to do here: its <code>migrate</code> service applies new migrations on every <code>up</code>, before the app starts, and records them in <code>_prisma_migrations</code>. See <a href="#upgrade-a-docker-compose-install">Upgrade a Docker Compose install</a>.</p>
-<p>On any other setup, run the same script from the new release's image. It needs <code>DATABASE_URL</code> and a network path to the database:</p>
+<p>With <a href="#helm">Helm</a>, the chart runs the same script when <code>databaseInit.enabled</code> is true. If your setup does not run it automatically, run it from the new release's image. It needs <code>DATABASE_URL</code> and a network path to the database:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--network<span class="w"> </span>&lt;network<span class="w"> </span>of<span class="w"> </span>your<span class="w"> </span>database&gt;<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>-e<span class="w"> </span><span class="nv">DATABASE_URL</span><span class="o">=</span>postgresql://pumperly:&lt;password&gt;@&lt;database<span class="w"> </span>host&gt;:5432/pumperly<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>drumsergio/pumperly:&lt;release&gt;<span class="w"> </span>node<span class="w"> </span>migrate.mjs
@@ -2294,7 +2294,7 @@
 <p>Run <code>prisma migrate deploy</code> from a checkout of the new release tag. It applies every migration the history does not list yet, in order:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/GeiserX/Pumperly.git
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nb">cd</span><span class="w"> </span>Pumperly
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>git<span class="w"> </span>checkout<span class="w"> </span>v1.15.1
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>git<span class="w"> </span>checkout<span class="w"> </span>v1.18.0
 <a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>npm<span class="w"> </span>ci
 <a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="nv">DATABASE_URL</span><span class="o">=</span>postgresql://pumperly:pumperly@localhost:5433/pumperly<span class="w"> </span>npx<span class="w"> </span>prisma<span class="w"> </span>migrate<span class="w"> </span>deploy
 </code></pre></div>
@@ -2341,6 +2341,7 @@
 </ul>
 </div>
 <h2 id="upgrade-a-docker-compose-install">Upgrade a Docker Compose install<a class="headerlink" href="#upgrade-a-docker-compose-install" title="Permanent link">&para;</a></h2>
+<p>The shipped file now binds database port 5433 to loopback. Before recreating the stack, check for remote backups, pgAdmin or Grafana clients. If they need direct LAN access, follow <a href="../../getting-started/docker-compose/#remote-database-clients">Remote database clients</a> to secure the database and add <code>ports: !override ["&lt;lan-ip&gt;:5433:5432"]</code> under <code>services.db</code> in a second file (Compose 2.24.4 or later). Substitute the host's private LAN address and include <code>-f docker/db-lan.yml</code> after the base file in each command below. Appending a plain port mapping can leave port 5433 allocated twice.</p>
 <ol>
 <li>Read the <a href="https://github.com/GeiserX/Pumperly/releases">release notes</a> for every release between yours and the new one.</li>
 <li>Back up the database. See <a href="../backup-and-restore/">Backing up the database</a>.</li>
@@ -2348,7 +2349,7 @@
 <p>Update the checkout. The compose file on <code>main</code> pins the newest release:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>git<span class="w"> </span>pull
 </code></pre></div>
-<p>To move to a release other than the newest, check out its tag (for example <code>git checkout v1.15.0</code>) and set the image pin at the top of <code>docker/docker-compose.yml</code> to the same version. Both <code>migrate</code> and <code>app</code> use that one pin, so the migrations applied are always the ones of the image that runs.</p>
+<p>To move to a release other than the newest, check out its tag (for example <code>git checkout v1.18.0</code>) and set the image pin at the top of <code>docker/docker-compose.yml</code> to the same version. Both <code>migrate</code> and <code>app</code> use that one pin, so the migrations applied are always the ones of the image that runs.</p>
 </li>
 <li>
 <p>Pull the new image and recreate the stack:</p>
@@ -2370,7 +2371,7 @@
 </code></pre></div>
 <p>Set <code>image.tag</code> in your values file to the release you want, then upgrade:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nt">image</span><span class="p">:</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="nt">tag</span><span class="p">:</span><span class="w"> </span><span class="s">"1.15.1"</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="nt">tag</span><span class="p">:</span><span class="w"> </span><span class="s">"1.18.0"</span>
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>helm<span class="w"> </span>upgrade<span class="w"> </span>pumperly<span class="w"> </span>pumperly/pumperly<span class="w"> </span>-f<span class="w"> </span>my-values.yaml
 </code></pre></div>
