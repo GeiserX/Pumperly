@@ -24,7 +24,9 @@ jobs:
       # Git pathspecs shared by the initial check and the push retry.
       RELEASE_INPUTS: >-
         src prisma prisma.config.ts scripts public package.json package-lock.json
-        tsconfig.json next.config.* eslint.config.* docker .github/workflows/auto-tag.yml
+        tsconfig.json next.config.* postcss.config.mjs eslint.config.*
+        vitest.config.* vitest.integration.config.* vitest.setup.tsx
+        docker .dockerignore .github/workflows/auto-tag.yml
     steps:
       - name: Checkout tested commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
