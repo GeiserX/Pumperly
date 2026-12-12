@@ -31,7 +31,7 @@ vi.mock("./station-layer", () => ({ StationLayer: () => null }));
 vi.mock("./route-layer", () => ({ RouteLayer: () => null }));
 vi.mock("./country-markers", () => ({ CountryMarkers: () => null }));
 vi.mock("./price-filter", () => ({ PriceFilter: () => <div data-testid="legend" /> }));
-vi.mock("@/lib/currency", () => ({ useConvertedStations: <T,>(s: T) => s }));
+vi.mock("@/lib/currency", () => ({ useCurrency: () => ({ currency: "EUR" }), useConvertedStations: <T,>(s: T) => s }));
 vi.mock("@/lib/theme", () => ({ useTheme: () => ({ mapStyle: "" }) }));
 
 describe("MapStatus", () => {

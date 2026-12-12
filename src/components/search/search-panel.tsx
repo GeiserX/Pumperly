@@ -15,6 +15,7 @@ import type { FuelType } from "@/types/fuel";
 import { BottomSheet, type SheetSnap } from "./bottom-sheet";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useI18n } from "@/lib/i18n";
+import { priceCurrency, priceRanking } from "@/lib/geo";
 import { useCurrency, CURRENCIES } from "@/lib/currency";
 import { projectOntoRoute } from "@/lib/route-geometry";
 import { formatDistance, formatDuration } from "@/lib/format";
@@ -122,7 +123,7 @@ export function SearchPanel({
   onNearbyLoaded,
 }: SearchPanelProps) {
   const { t } = useI18n();
-  const { formatPrice } = useCurrency();
+  const { formatPrice, currency } = useCurrency();
   const isMobile = useMediaQuery("(max-width: 639px)");
   const [phase, setPhase] = useState<Phase>("dest");
   const [collapsed, setCollapsed] = useState(false);
@@ -669,6 +670,8 @@ export function SearchPanel({
     [primaryStations],
   );
 
+  const ranking = useMemo(() => priceRanking(allCorridorStations, currency), [allCorridorStations, currency]);
+
   // Station list: filtered by price and detour, sorted by user selection.
   // During detour loading, only show stations with known detour values so
   // rows appear progressively as NDJSON results stream in.
@@ -677,16 +680,12 @@ export function SearchPanel({
       allCorridorStations
         .filter((f) => {
           if (detoursLoading && f.properties.detourMin == null) return false;
-          return (maxPrice == null || f.properties.price == null || f.properties.price <= maxPrice)
+          return (maxPrice == null || f.properties.currency !== currency || f.properties.price == null || f.properties.price <= maxPrice)
             && (maxDetour == null || f.properties.detourMin == null || (f.properties.detourMin >= 0 && f.properties.detourMin <= maxDetour));
         })
         .sort((a, b) => {
           if (sortBy === "price") {
-            const pa = a.properties.price, pb = b.properties.price;
-            if (pa == null && pb == null) return 0;
-            if (pa == null) return 1;
-            if (pb == null) return -1;
-            return pa - pb;
+            return ranking.value(a) - ranking.value(b) || 0;
           }
           if (sortBy === "detour") {
             const da = a.properties.detourMin, db = b.properties.detourMin;
@@ -696,7 +695,7 @@ export function SearchPanel({
           }
           return (a.properties.routeFraction ?? 0) - (b.properties.routeFraction ?? 0);
         }),
-    [allCorridorStations, detoursLoading, maxPrice, maxDetour, sortBy],
+    [allCorridorStations, detoursLoading, maxPrice, maxDetour, sortBy, currency, ranking],
   );
 
   // Derived badges + avg price. balancedId reads cheapestId/shortestDetourId,
@@ -704,13 +703,13 @@ export function SearchPanel({
   const { avgPrice, cheapestId, shortestDetourId, balancedId } = useMemo(() => {
     // Average price for savings comparison (EV chargers have no price)
     const withPrice = stationList.filter((s) => s.properties.price != null);
-    const avg = withPrice.length > 0
+    const avg = priceCurrency(withPrice) != null
       ? withPrice.reduce((sum, s) => sum + s.properties.price!, 0) / withPrice.length
       : null;
 
     // Badges: cheapest, shortest detour, balanced (only when 2+ stations)
-    const cheapest = withPrice.length > 0
-      ? withPrice.reduce((best, s) => (s.properties.price! < best.properties.price! ? s : best)).properties.id
+    const cheapest = ranking.comparable && withPrice.length > 0
+      ? withPrice.reduce((best, s) => (ranking.value(s) < ranking.value(best) ? s : best)).properties.id
       : null;
     const withKnownDetour = stationList.filter((s) => s.properties.detourMin != null && s.properties.detourMin >= 0);
     const shortestDetour = withKnownDetour.length > 0
@@ -718,8 +717,8 @@ export function SearchPanel({
       : null;
     // Balanced: normalize price (0-1) and detour (0-1) — requires both values
     const withPriceAndDetour = stationList.filter((s) => s.properties.price != null && s.properties.detourMin != null && s.properties.detourMin >= 0);
-    const balanced = withPriceAndDetour.length >= 3 ? (() => {
-      const prices = withPriceAndDetour.map((s) => s.properties.price!);
+    const balanced = ranking.comparable && withPriceAndDetour.length >= 3 ? (() => {
+      const prices = withPriceAndDetour.map(ranking.value);
       const detours = withPriceAndDetour.map((s) => s.properties.detourMin!);
       const minP = Math.min(...prices), maxP = Math.max(...prices);
       const minD = Math.min(...detours), maxD = Math.max(...detours);
@@ -728,7 +727,7 @@ export function SearchPanel({
       let bestScore = Infinity;
       let bestId = withPriceAndDetour[0].properties.id;
       for (const s of withPriceAndDetour) {
-        const normP = (s.properties.price! - minP) / rangeP;
+        const normP = (ranking.value(s) - minP) / rangeP;
         const normD = (s.properties.detourMin! - minD) / rangeD;
         const score = normP * 0.6 + normD * 0.4;
         if (score < bestScore) { bestScore = score; bestId = s.properties.id; }
@@ -738,7 +737,7 @@ export function SearchPanel({
     })() : null;
 
     return { avgPrice: avg, cheapestId: cheapest, shortestDetourId: shortestDetour, balancedId: balanced };
-  }, [stationList]);
+  }, [stationList, ranking]);
 
   // Offline is the likely cause of a failed fetch; say so instead of a generic error.
   const offline = typeof navigator !== "undefined" && navigator.onLine === false;

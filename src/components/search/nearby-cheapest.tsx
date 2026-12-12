@@ -8,6 +8,8 @@ import { cheapestNearby } from "@/lib/geo";
 import { formatDistance } from "@/lib/format";
 
 const RADIUS_KM = 10;
+// Leave room for the map to fit within its 15-second location window.
+const RATE_WAIT_MS = 3000;
 const FETCH_LIMIT = 50;
 const SHOWN = 3;
 
@@ -43,7 +45,9 @@ export function NearbyCheapest({ userLocation, selectedFuel, onFlyTo, onLoaded }
   const lat = userLocation[1].toFixed(2);
   const lon = userLocation[0].toFixed(2);
 
+  const rateDeadline = useRef(0);
   useEffect(() => {
+    rateDeadline.current = Date.now() + RATE_WAIT_MS;
     const controller = new AbortController();
     const params = new URLSearchParams({ lat, lon, radius_km: String(RADIUS_KM), fuel: selectedFuel, sort: "price", limit: String(FETCH_LIMIT) });
     fetch(`/api/stations/nearest?${params}`, { signal: controller.signal })
@@ -59,8 +63,8 @@ export function NearbyCheapest({ userLocation, selectedFuel, onFlyTo, onLoaded }
 
   const converted = useConvertedStations(loaded ?? EMPTY);
   const rows = useMemo(
-    () => cheapestNearby(converted.features, userLocation, SHOWN, rates?.rates),
-    [converted, userLocation, rates],
+    () => cheapestNearby(converted.features, userLocation, SHOWN, currency, rates?.rates),
+    [converted, userLocation, currency, rates],
   );
 
   // Report the ranked rows once per fetch so the map frames the list.
@@ -72,9 +76,16 @@ export function NearbyCheapest({ userLocation, selectedFuel, onFlyTo, onLoaded }
   const reportedRef = useRef<StationsGeoJSONCollection | null>(null);
   useEffect(() => {
     if (!loaded || reportedRef.current === loaded) return;
-    if (needsRates && !ratesSettled) return;
-    reportedRef.current = loaded;
-    onLoadedRef.current?.(rows.map((s) => s.station));
+    const report = () => {
+      reportedRef.current = loaded;
+      onLoadedRef.current?.(rows.map((s) => s.station));
+    };
+    const remaining = rateDeadline.current - Date.now();
+    if (needsRates && !ratesSettled && remaining > 0) {
+      const timer = setTimeout(report, remaining);
+      return () => clearTimeout(timer);
+    }
+    report();
   }, [loaded, rows, needsRates, ratesSettled]);
 
   if (!loaded) return null;
@@ -87,7 +98,7 @@ export function NearbyCheapest({ userLocation, selectedFuel, onFlyTo, onLoaded }
       {rows.length === 0 ? (
         <p className="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-400">{t("nearby.empty")}</p>
       ) : (
-        rows.map(({ station, distanceKm }, i) => {
+        rows.map(({ station, distanceKm, comparable }, i) => {
           const p = station.properties;
           const sc = CURRENCIES.find((c) => c.code === p.currency);
           const price = p.originalCurrency || sc == null ? formatPrice(p.price!) : p.price!.toFixed(sc.decimals);
@@ -98,13 +109,13 @@ export function NearbyCheapest({ userLocation, selectedFuel, onFlyTo, onLoaded }
               type="button"
               onClick={() => onFlyTo(station.geometry.coordinates, p.id)}
               className={`flex w-full items-center justify-between border-b border-black/[0.04] px-4 py-2 text-left transition-colors last:border-b-0 hover:bg-gray-100/70 dark:border-white/[0.05] dark:hover:bg-white/[0.04] ${
-                i === 0 ? "bg-emerald-50/80 dark:bg-emerald-500/[0.08]" : ""
+                comparable && i === 0 ? "bg-emerald-50/80 dark:bg-emerald-500/[0.08]" : ""
               }`}
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
                   <span className="truncate text-xs font-semibold text-gray-800 dark:text-gray-100">{p.brand ?? p.name}</span>
-                  {i === 0 && (
+                  {comparable && i === 0 && (
                     <span className="shrink-0 rounded-md bg-emerald-500 px-1.5 py-0.5 text-[9px] font-bold uppercase leading-none tracking-wide text-emerald-950">
                       {t("nearby.cheapest")}
                     </span>

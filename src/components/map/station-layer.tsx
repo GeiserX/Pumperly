@@ -8,6 +8,7 @@ import type { ExpressionSpecification, GeoJSONSource, MapGeoJSONFeature, MapMous
 import type { StationsGeoJSONCollection } from "@/types/station";
 import { StationPopup } from "./station-popup";
 import { PRICE_COLORS } from "./price-legend";
+import { useCurrency } from "@/lib/currency";
 import { distanceKm } from "@/lib/geo";
 
 const CLUSTER_LAYERS = ["clusters", "unclustered-point"] as const;
@@ -37,11 +38,23 @@ export function StationLayer({ stations, onPriceRange, cluster = true, selectedS
     return stations.features.find((f) => f.properties.id === selectedStationId) ?? null;
   }, [selectedStationId, stations]);
 
-  // Compute min/max price from visible stations
+  // Keep native prices in popups, but exclude them from the display-currency
+  // colour scale and from the sums that MapLibre computes for clusters.
+  const { currency } = useCurrency();
+  const source = useMemo(() => {
+    if (stations.features.every((f) => f.properties.price == null || f.properties.currency === currency)) return stations;
+    return {
+      ...stations,
+      features: stations.features.map((f) => f.properties.currency === currency
+        ? f : { ...f, properties: { ...f.properties, price: undefined } }),
+    };
+  }, [stations, currency]);
+
+
   // Compute P5/P95 percentile range for meaningful color spread
   const { min, max } = useMemo(() => {
     const prices: number[] = [];
-    for (const f of stations.features) {
+    for (const f of source.features) {
       const p = f.properties.price;
       if (p != null) prices.push(p);
     }
@@ -57,7 +70,7 @@ export function StationLayer({ stations, onPriceRange, cluster = true, selectedS
       return { min: mid - 0.01, max: mid + 0.01 };
     }
     return { min: p5, max: p95 };
-  }, [stations]);
+  }, [source]);
 
   // Report percentile range to parent for the unified price panel
   useEffect(() => {
@@ -198,7 +211,7 @@ export function StationLayer({ stations, onPriceRange, cluster = true, selectedS
           key={sourceKey}
           id="stations"
           type="geojson"
-          data={stations}
+          data={source}
           cluster
           clusterMaxZoom={11}
           clusterRadius={50}
@@ -248,7 +261,7 @@ export function StationLayer({ stations, onPriceRange, cluster = true, selectedS
           />
         </Source>
       ) : (
-        <Source key={sourceKey} id="stations" type="geojson" data={stations}>
+        <Source key={sourceKey} id="stations" type="geojson" data={source}>
           <Layer
             id="unclustered-point"
             source="stations"

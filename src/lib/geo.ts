@@ -16,37 +16,54 @@ export function distanceKm(a: [number, number], b: [number, number]): number {
 export interface NearbyStation {
   station: StationGeoJSON;
   distanceKm: number;
+  comparable: boolean;
 }
 
-/**
- * The `n` cheapest priced stations, cheapest first; equal prices go nearest
- * first. Stations without a price are left out: they can't be "cheapest".
- */
+/** A single currency for averages and differences, ignoring unpriced chargers. */
+export function priceCurrency(features: StationGeoJSON[]) {
+  const code = features.find((f) => f.properties.price != null)?.properties.currency;
+  return features.every((f) => f.properties.price == null || f.properties.currency === code) ? code : undefined;
+}
+
+/** Prefer a complete EUR snapshot. Otherwise rank like amounts only, with
+ * unmatched rows last and no overall cheapest claim. */
+export function priceRanking(features: StationGeoJSON[], displayCurrency: string) {
+  const common = priceCurrency(features);
+  const useEur = features.every((f) => f.properties.price == null || f.properties.priceEur != null);
+  const value = ({ properties: p }: StationGeoJSON) => {
+    if (p.price == null) return Infinity;
+    if (useEur) return p.priceEur!;
+    return p.currency === (common ?? displayCurrency) ? p.price : Infinity;
+  };
+  return { value, comparable: useEur || common != null };
+}
+
 export function cheapestNearby(
   features: StationGeoJSON[],
   from: [number, number],
   n = 3,
+  displayCurrency = "EUR",
   rates?: Record<string, number>,
 ): NearbyStation[] {
+  // Normalize the displayed price with the browser snapshot, even for
+  // stations already in the selected currency. Keep server EUR as fallback.
   const priced = features.flatMap((station) => {
-    const { price, currency, priceEur } = station.properties;
+    const { price, currency } = station.properties;
     if (price == null) return [];
-    // Normalize displayed prices with the same snapshot used for conversion,
-    // including stations already priced in the selected currency.
     const rate = rates && (currency === "EUR" ? 1 : rates[currency]);
-    const eur = rate != null && Number.isFinite(rate) && rate > 0 ? price / rate : priceEur;
-    return [{ station, price, currency, eur }];
+    if (rate == null || !Number.isFinite(rate) || rate <= 0) return [station];
+    return [{ ...station, properties: { ...station.properties, priceEur: price / rate } }];
   });
-  // Without any EUR comparisons, stay within a single display currency.
-  const useEur = priced.some((p) => p.eur != null);
-  return priced
-    .filter((p) => useEur ? p.eur != null : p.currency === priced[0].currency)
-    .map(({ station, price, eur }) => ({
-      station, price: eur ?? price, distanceKm: distanceKm(from, station.geometry.coordinates),
-    }))
-    .sort((a, b) => a.price - b.price || a.distanceKm - b.distanceKm)
-    .slice(0, n)
-    .map(({ station, distanceKm }) => ({ station, distanceKm }));
+  // With a browser snapshot, show only normalized rows if available.
+  // Without it, keep unmatched prices visible behind the ranked rows.
+  const candidates = rates && priced.some((f) => f.properties.priceEur != null)
+    ? priced.filter((f) => f.properties.priceEur != null)
+    : priced;
+  const { value, comparable } = priceRanking(candidates, displayCurrency);
+  return candidates
+    .map((station) => ({ station, distanceKm: distanceKm(from, station.geometry.coordinates), comparable }))
+    .sort((a, b) => value(a.station) - value(b.station) || a.distanceKm - b.distanceKm)
+    .slice(0, n);
 }
 
 /** A screen rectangle in px, as getBoundingClientRect gives it. */
