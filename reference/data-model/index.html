@@ -2203,26 +2203,30 @@
 <a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a>  currency   String   @default("EUR") @db.VarChar(3)
 <a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a>  reportedAt DateTime @default(now()) @map("reported_at") @db.Timestamptz
 <a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a>  source     String   @db.VarChar(50)
-<a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a>  /// EV only: fees on top of the per-kWh price, shaped as EvFees (src/types/station.ts).
-<a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a>  evFees     Json?    @map("ev_fees")
-<a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a>
-<a id="__codelineno-0-44" name="__codelineno-0-44" href="#__codelineno-0-44"></a>  station Station @relation(fields: [stationId], references: [id], onDelete: Cascade)
-<a id="__codelineno-0-45" name="__codelineno-0-45" href="#__codelineno-0-45"></a>
-<a id="__codelineno-0-46" name="__codelineno-0-46" href="#__codelineno-0-46"></a>  @@index([stationId, fuelType])
-<a id="__codelineno-0-47" name="__codelineno-0-47" href="#__codelineno-0-47"></a>  @@map("fuel_prices")
-<a id="__codelineno-0-48" name="__codelineno-0-48" href="#__codelineno-0-48"></a>}
+<a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a>  /// Only undated prices seen on the latest run follow the source marker.
+<a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a>  useSourceTime Boolean @default(true) @map("use_source_time")
+<a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a>  /// Independently refreshed feed within this source, e.g. a UK retailer.
+<a id="__codelineno-0-44" name="__codelineno-0-44" href="#__codelineno-0-44"></a>  partitionKey String? @map("partition_key")
+<a id="__codelineno-0-45" name="__codelineno-0-45" href="#__codelineno-0-45"></a>  /// EV only: fees on top of the per-kWh price, shaped as EvFees (src/types/station.ts).
+<a id="__codelineno-0-46" name="__codelineno-0-46" href="#__codelineno-0-46"></a>  evFees     Json?    @map("ev_fees")
+<a id="__codelineno-0-47" name="__codelineno-0-47" href="#__codelineno-0-47"></a>
+<a id="__codelineno-0-48" name="__codelineno-0-48" href="#__codelineno-0-48"></a>  station Station @relation(fields: [stationId], references: [id], onDelete: Cascade)
 <a id="__codelineno-0-49" name="__codelineno-0-49" href="#__codelineno-0-49"></a>
-<a id="__codelineno-0-50" name="__codelineno-0-50" href="#__codelineno-0-50"></a>/// When each source last confirmed its prices in a country. Readers show
-<a id="__codelineno-0-51" name="__codelineno-0-51" href="#__codelineno-0-51"></a>/// GREATEST(fuel_prices.reported_at, confirmed_at). NULL: the source's rows
-<a id="__codelineno-0-52" name="__codelineno-0-52" href="#__codelineno-0-52"></a>/// carry their own upstream time.
-<a id="__codelineno-0-53" name="__codelineno-0-53" href="#__codelineno-0-53"></a>model PriceSource {
-<a id="__codelineno-0-54" name="__codelineno-0-54" href="#__codelineno-0-54"></a>  country     String    @db.VarChar(2)
-<a id="__codelineno-0-55" name="__codelineno-0-55" href="#__codelineno-0-55"></a>  source      String    @db.VarChar(50)
-<a id="__codelineno-0-56" name="__codelineno-0-56" href="#__codelineno-0-56"></a>  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz
-<a id="__codelineno-0-57" name="__codelineno-0-57" href="#__codelineno-0-57"></a>
-<a id="__codelineno-0-58" name="__codelineno-0-58" href="#__codelineno-0-58"></a>  @@id([country, source])
-<a id="__codelineno-0-59" name="__codelineno-0-59" href="#__codelineno-0-59"></a>  @@map("price_sources")
-<a id="__codelineno-0-60" name="__codelineno-0-60" href="#__codelineno-0-60"></a>}
+<a id="__codelineno-0-50" name="__codelineno-0-50" href="#__codelineno-0-50"></a>  @@index([stationId, fuelType])
+<a id="__codelineno-0-51" name="__codelineno-0-51" href="#__codelineno-0-51"></a>  @@map("fuel_prices")
+<a id="__codelineno-0-52" name="__codelineno-0-52" href="#__codelineno-0-52"></a>}
+<a id="__codelineno-0-53" name="__codelineno-0-53" href="#__codelineno-0-53"></a>
+<a id="__codelineno-0-54" name="__codelineno-0-54" href="#__codelineno-0-54"></a>/// For rows with useSourceTime, readers show
+<a id="__codelineno-0-55" name="__codelineno-0-55" href="#__codelineno-0-55"></a>/// GREATEST(fuel_prices.reported_at, confirmed_at). NULL: the source's rows
+<a id="__codelineno-0-56" name="__codelineno-0-56" href="#__codelineno-0-56"></a>/// carry their own upstream time.
+<a id="__codelineno-0-57" name="__codelineno-0-57" href="#__codelineno-0-57"></a>model PriceSource {
+<a id="__codelineno-0-58" name="__codelineno-0-58" href="#__codelineno-0-58"></a>  country     String    @db.VarChar(2)
+<a id="__codelineno-0-59" name="__codelineno-0-59" href="#__codelineno-0-59"></a>  source      String    @db.VarChar(50)
+<a id="__codelineno-0-60" name="__codelineno-0-60" href="#__codelineno-0-60"></a>  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz
+<a id="__codelineno-0-61" name="__codelineno-0-61" href="#__codelineno-0-61"></a>
+<a id="__codelineno-0-62" name="__codelineno-0-62" href="#__codelineno-0-62"></a>  @@id([country, source])
+<a id="__codelineno-0-63" name="__codelineno-0-63" href="#__codelineno-0-63"></a>  @@map("price_sources")
+<a id="__codelineno-0-64" name="__codelineno-0-64" href="#__codelineno-0-64"></a>}
 </code></pre></div>
 </div>
 <div class="tabbed-block">

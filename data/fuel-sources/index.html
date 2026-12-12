@@ -2894,7 +2894,7 @@
 </tr>
 <tr>
 <td><code>GAS</code></td>
-<td><code>E10</code></td>
+<td><code>CNG</code></td>
 </tr>
 </tbody>
 </table>
@@ -3279,7 +3279,7 @@
 </table>
 <p>Things to know:</p>
 <ul>
-<li><strong>Unlisted names are matched by keyword.</strong> A name containing <code>gasolio</code> or <code>diesel</code> becomes <code>B7</code>, <code>benzina</code> or <code>super</code> becomes <code>E5</code>, <code>gpl</code> becomes <code>LPG</code>, <code>metano</code> or <code>gnc</code> becomes <code>CNG</code>, and <code>gnl</code> becomes <code>LNG</code>.</li>
+<li><strong>Unlisted names are matched by keyword.</strong> The scraper checks <code>hvo</code> first and maps it to <code>HVO</code>. A name containing <code>gasolio</code> or <code>diesel</code> becomes <code>B7</code>, <code>benzina</code> or <code>super</code> becomes <code>E5</code>, <code>gpl</code> becomes <code>LPG</code>, <code>metano</code> or <code>gnc</code> becomes <code>CNG</code>, and <code>gnl</code> becomes <code>LNG</code>.</li>
 <li><strong>Self-service and attended prices share a code.</strong> The price file lists both, and the scraper stores both under the same fuel code. The map shows one of them.</li>
 <li><strong>A price whose station is not in the registry file is skipped.</strong></li>
 </ul>
@@ -3800,7 +3800,7 @@
 <ul>
 <li><strong>Shell is not included.</strong> It publishes HTML instead of JSON.</li>
 <li><strong>Prices arrive in pence per litre.</strong> The scraper divides by 100. Values of 900 pence or more, or 1 penny or less, are placeholders and are skipped.</li>
-<li><strong>A failing feed hides its retailer.</strong> Each feed is fetched on its own, and a failure is logged and skipped. That retailer's stations drop off the map until a later run reads the feed again.</li>
+<li><strong>A failed feed keeps its last prices.</strong> Other retailers can still update prices and remove listings. The scraper uses each feed's update time, capped at the time of the scrape. Dates without a time mean midnight in London. A missing or unreadable timestamp falls back to scrape time.</li>
 <li><strong>Northern Ireland is included.</strong> Stations between 49–61° N and 11° W–2.5° E are kept.</li>
 <li><strong>The feeds carry no town field.</strong> The town stays empty.</li>
 </ul>

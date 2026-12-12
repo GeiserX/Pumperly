@@ -101,9 +101,9 @@ The scrapers read these values once, when the app starts. A value that is not a 
 
 > [!NOTE]
 >
-> **Chargers removed from Open Charge Map stay on the map**
+> **When a charger disappears from Open Charge Map**
 >
-> The shared scraper pipeline only deletes fuel stations that lost their prices. It never deletes EV chargers. A charger that disappears from Open Charge Map keeps its pin in Pumperly. The only runs that delete Open Charge Map rows are the Spanish and German handovers described below.
+> A complete traversal can remove missing Open Charge Map chargers in that country. Each run removes up to 5% of the country’s stored Open Charge Map chargers, oldest update first, with an allowance of one charger in small countries. If any missing chargers remain, the run reports `PARTIAL` and the next complete run checks them again. It keeps recent writes and any charger whose ID is readable even if its details are malformed. Missing IDs or an unfinished traversal block cleanup.
 
 ## Mapa REVE, Spain
 
@@ -319,7 +319,9 @@ The [Open ChargePoint Database](<https://api.mobidata-bw.de/ocpdb/>) is run by M
 
 ### How the data is read
 
-Each run reads four endpoints in parallel: locations, tariffs, the links from tariffs to charge points, and the health of each operator feed. The OCPI endpoints are paged, 1,000 items per request. Each page, and the feed-health request, is retried once.
+Each run reads the operator feed health, then tariffs, tariff associations and locations, in that order. It requests one OCPI page at a time, up to 1,000 items per page. A rate limit (HTTP 429) triggers up to five retries with increasing delays. Other failures get one retry.
+
+If the total changes during paging or a page has fewer or more records than expected, the scraper saves the valid records it received and skips price and station deletions. An empty collection stops the run before it writes anything.
 
 - **Only German locations with a live charge point are kept.** Locations outside a padded bounding box around Germany, and charge points marked removed or planned, are skipped and counted.
 - **Locations within 25 m merge into one pin.** A charger reported by its operator is often in the register too, under another operator name and a few metres away. When the register lists the charger, its location anchors the pin, so the coordinates are the official ones. The station id is built from the anchor's coordinates.
@@ -348,15 +350,17 @@ The fees on top of the per-kWh price are stored in [`ev_fees`](<https://geiserx.
 
 ### Records that do not parse
 
-A record the scraper cannot read is skipped and counted in the run's log line, so one bad location from a feed does not stop Germany from updating. When more than 0.5 % of the tariffs, the tariff associations or the locations fail to parse, the feed's shape has most likely changed: the run fails and writes nothing, and the stations and prices from the last good run stay.
+The scraper logs how many records it could not read. If more than 0.5% of any one collection fails to parse, the run fails and writes nothing.
+
+For isolated failures, the scraper still saves valid records. It uses the coordinates of a malformed location to protect every stored OCPDB charger within 25 m and any missing price at those chargers. For a malformed tariff or association, it follows the links to the affected charge points and applies the same protection at their locations. When it cannot read the coordinates or identifiers needed for this lookup, it skips all deletions for the run.
 
 ### When the feed health is unavailable
 
-Without the feed-health endpoint, no tariff can be vouched for, and a run without prices would delete the current ones. So when that request fails twice, the whole run fails and writes nothing. The stations and prices from the last good run stay until the next run.
+Without the feed-health endpoint, no tariff can be vouched for, and a run without prices would delete the current ones. When retries run out or the list is empty, the run fails and writes nothing. If a tariff source is missing from the list, the scraper saves available data and skips cleanup.
 
 ### Cleanup after each run
 
-Cleanup works as for [BNetzA](<#bnetza-cleanup>). After a run with no errors, if the run listed at least [`PUMPERLY_OCPDB_MIN_STATIONS`](<https://geiserx.github.io/Pumperly/reference/environment-variables/index.md#pumperly_ocpdb_min_stations>) stations, the scraper deletes:
+Cleanup works as for [BNetzA](<#bnetza-cleanup>). After a complete run with no errors, if the run listed at least [`PUMPERLY_OCPDB_MIN_STATIONS`](<https://geiserx.github.io/Pumperly/reference/environment-variables/index.md#pumperly_ocpdb_min_stations>) stations, the scraper deletes:
 
 1. **OCPDB stations the run did not list.** These left the database, or their anchor's coordinates changed, which changes the id. A station written during the run, or within 5 minutes before it, is kept: another run of the same scraper can have listed it.
 2. **Every German Open Charge Map and BNetzA charger.** Once OCPDB has landed, those rows are duplicates.

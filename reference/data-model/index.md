@@ -108,6 +108,10 @@ model FuelPrice {
   currency   String   @default("EUR") @db.VarChar(3)
   reportedAt DateTime @default(now()) @map("reported_at") @db.Timestamptz
   source     String   @db.VarChar(50)
+  /// Only undated prices seen on the latest run follow the source marker.
+  useSourceTime Boolean @default(true) @map("use_source_time")
+  /// Independently refreshed feed within this source, e.g. a UK retailer.
+  partitionKey String? @map("partition_key")
   /// EV only: fees on top of the per-kWh price, shaped as EvFees (src/types/station.ts).
   evFees     Json?    @map("ev_fees")
 
@@ -117,7 +121,7 @@ model FuelPrice {
   @@map("fuel_prices")
 }
 
-/// When each source last confirmed its prices in a country. Readers show
+/// For rows with useSourceTime, readers show
 /// GREATEST(fuel_prices.reported_at, confirmed_at). NULL: the source's rows
 /// carry their own upstream time.
 model PriceSource {

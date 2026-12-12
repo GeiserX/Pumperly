@@ -162,7 +162,7 @@ Returns the stations inside a rectangle that sell one fuel, each with its latest
 
 | Name | Required | Validation |
 | --- | --- | --- |
-| `bbox` | yes | Four comma-separated numbers: `minLon,minLat,maxLon,maxLat`. Longitudes must be within -180 to 180, latitudes within -90 to 90. Anything else fails with the message `bbox must be minLon,minLat,maxLon,maxLat with valid coordinates`. |
+| `bbox` | yes | Four comma-separated numbers in the order `minLon,minLat,maxLon,maxLat`. Longitudes must be within -180 to 180 and latitudes within -90 to 90. Both `minLon <= maxLon` and `minLat <= maxLat` must hold. Boxes that cross the antimeridian are unsupported. Invalid bounds return `400` with the message `bbox must be minLon,minLat,maxLon,maxLat with valid coordinates`. |
 | `fuel` | yes | A fuel code. |
 
 **What it selects:**
@@ -197,7 +197,7 @@ Returns stations within a radius, nearest first by default. The web app requests
 
 The same selection rules as [`/api/stations`](<#stations>) apply: stations must have a price for the fuel, or be chargers when `fuel=EV`.
 
-Each feature carries `distanceKm`, the geographic distance from the query point rounded to three decimals. The server applies `sort=price` across the whole radius before `limit`. Lower `priceEur` comes first. Prices without a conversion and unpriced chargers come last. Ties use the unrounded distance, nearest first.
+Each feature carries `distanceKm`. PostGIS measures the distance from the query point in metres using `ST_Distance` on geography values. The API converts it to kilometres and rounds to three decimal places. The server applies `sort=price` across the whole radius before `limit`. Lower `priceEur` comes first. Prices without a conversion and unpriced chargers come last. Ties use the unrounded distance, nearest first.
 
 For both this endpoint and [route stations](<#route-stations>), `priceEur` is the native unit price divided by the currency’s [exchange rate](<#exchange-rates>), without rounding or additional EV fees. The server uses the same fixed estimates and cached rates as the rates endpoint. Station searches use the current table while it refreshes in the background. Only `sort=price` waits for a first table, unless a refresh failed in the last five minutes. Nearest responses bypass shared caching when a priced result lacks a euro value or when a price sort has no exchange rate table, even if only euro prices made the cut. Euro prices always keep their value. Without a rate, `priceEur` is `null`. On older servers that omit this field, compare prices only within a single currency.
 
@@ -247,13 +247,9 @@ Shape of the response, with illustrative values:
 ]
 ```
 
-> [!NOTE]
->
-> **An empty list is not always \\"nothing found\\"**
->
-> Unless `q` is a coordinate pair, the endpoint returns `200` with `[]` when [`PHOTON_URL`](<https://geiserx.github.io/Pumperly/reference/environment-variables/index.md#photon_url>) is not set, when Photon answers with an error status, or when Photon's body is not JSON. Only a failed connection or a timeout (5 seconds) returns `502` with `Geocoding failed`.
+A place search returns `200` with `[]` when [`PHOTON_URL`](<https://geiserx.github.io/Pumperly/reference/environment-variables/index.md#photon_url>) is unset or the response contains no usable results.
 
-**Errors:** `400` for bad parameters, `502` with `Geocoding failed`.
+**Errors:** Invalid parameters return `400`. A failed connection, a five-second timeout, a non-success HTTP status from Photon or a body that cannot be parsed as JSON returns an uncached `502` with `Geocoding failed`.
 
 ## GET /api/exchange-rates
 
@@ -463,7 +459,7 @@ curl -sN -X POST http://localhost:3000/api/route-detour \
 | `reportedAt` | no | ISO 8601 time Pumperly's scraper last confirmed the price: the later of when the value was stored and when its source's last successful run saw it unchanged. It is not a time the source published. For OCPDB prices it is when the operator feed last refreshed. Absent on unpriced EV chargers. |
 | `powerKw` | no | EV chargers only: highest single-connector power in kW. Absent when the source publishes none. |
 | `evFees` | no | EV chargers only: fees on top of `price`, in the price's currency. Shaped like the [`ev_fees`](<https://geiserx.github.io/Pumperly/reference/data-model/index.md#ev_fees>) column. Absent when there are none. |
-| `distanceKm` | only `/api/stations/nearest` | Approximate distance from the query point. |
+| `distanceKm` | only `/api/stations/nearest` | Geographic distance from the query point in kilometres, rounded to three decimal places. |
 | `routeFraction` | only `/api/route-stations` | Fraction of route distance, `0` to `1`. |
 
 The [data model](<https://geiserx.github.io/Pumperly/reference/data-model/index.md>) describes the tables behind these fields.

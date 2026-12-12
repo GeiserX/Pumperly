@@ -2470,14 +2470,15 @@
 <li>insert the station and fuel pairs that are new.</li>
 </ul>
 </li>
-<li>Set <code>price_sources.confirmed_at</code> for this country and source to now. A source that passes its own <code>reportedAt</code> gets <code>null</code> there, and its rows keep the upstream time.</li>
+<li>Set <code>price_sources.confirmed_at</code> for this country and source to now. If every price carries an upstream timestamp, the marker is <code>null</code>.</li>
 </ol>
-<p>An unchanged price is not written. The app shows the later of <code>reported_at</code> and <code>confirmed_at</code>, so it still reads as confirmed by this run. A source should set <code>reportedAt</code> on every row or on none: in a run that mixes both, the undated rows are dated now, and so rewritten, on every run.</p>
+<p>Only undated prices seen on the latest run use the source marker. For those rows the app shows the later of <code>reported_at</code> and <code>confirmed_at</code>. Prices with upstream dates keep those dates, even when one feed mixes both kinds.</p>
+<p>A scraper can return <code>complete: false</code> to save a partial response. Missing prices keep their previous displayed time. The first miss saves that time and clears <code>use_source_time</code> before the marker advances. Repeated misses leave the row alone. Only independently answered feeds can remove missing prices. UK prices carry a retailer key for this purpose. A complete station list can also identify specific failed detail requests to protect, as Fuelo does.</p>
 <p>Because it is a single transaction, readers see either the old set or the new set, never a mix. The transaction may run for up to 120 seconds. If it fails, it rolls back and the old prices and the old <code>confirmed_at</code> stay.</p>
 <p>The sync is scoped by country as well as by source. That matters where one source name serves several countries. The Netherlands, Belgium and Luxembourg scrapers all use the source <code>anwb</code>, and none of them can delete the others' prices.</p>
 <p>The sync touches only this scraper's own source. This run never touches prices written under any other source name. That is what makes it safe for two sources to cover one country, as in Australia. It is also why a retired source needs its own cleanup, described in <a href="#handing-a-country-over-to-a-new-source">Handing a country over to a new source</a>.</p>
 <h3 id="5-clean-up-orphaned-stations">5. Clean up orphaned stations<a class="headerlink" href="#5-clean-up-orphaned-stations" title="Permanent link">&para;</a></h3>
-<p>A fuel station with no price left from any source is an <strong>orphan</strong>. The last step deletes the country's orphans:</p>
+<p>A fuel station with no price left from any source is an <strong>orphan</strong>. A complete fuel listing can delete the country's orphans. A partial listing can only clean up stations whose prices it removed. An EV refresh skips fuel cleanup.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">DELETE</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">stations</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">WHERE</span><span class="w"> </span><span class="n">country</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">$</span><span class="mi">1</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="k">AND</span><span class="w"> </span><span class="n">station_type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'fuel'</span>
@@ -2487,7 +2488,7 @@
 <p>The cleanup runs only when every station batch in step 3 succeeded. If a batch failed, the stations in it may not have been written this run, and their prices were already synced in step 4. Deleting orphans then could remove stations that are only missing because of the failure. So the run records <code>Skipped orphan cleanup: one or more station batches failed</code> and leaves them alone.</p>
 <div class="admonition note">
 <p class="admonition-title">EV chargers are never cleaned up by the base class</p>
-<p>The cleanup only deletes rows with <code>station_type = 'fuel'</code>. An EV charger that its source stops listing stays in the table. A scraper that needs to remove EV rows does it in its own <code>run()</code> override, as the Mapa REVE, BNetzA and OCPDB scrapers do. The German ones share <code>BaseScraper.sweepEvRows()</code>. See <a href="../ev-sources/">EV charging sources</a>.</p>
+<p>The cleanup only deletes rows with <code>station_type = 'fuel'</code>. An EV charger that its source stops listing stays in the table. A scraper that needs to remove EV rows does it in its own <code>run()</code> override, as the Mapa REVE, Open Charge Map, BNetzA and OCPDB scrapers do. The last three share <code>BaseScraper.sweepEvRows()</code>. See <a href="../ev-sources/">EV charging sources</a>.</p>
 </div>
 <h3 id="the-result">The result<a class="headerlink" href="#the-result" title="Permanent link">&para;</a></h3>
 <p><code>run()</code> returns a <code>ScraperResult</code>:</p>
@@ -2516,8 +2517,12 @@
 <td>Wall time of the whole run.</td>
 </tr>
 <tr>
+<td><code>incomplete</code></td>
+<td>The run received a partial response or deferred Open Charge Map cleanup. The CLI warns and exits successfully if the data was saved without errors.</td>
+</tr>
+<tr>
 <td><code>errors</code></td>
-<td>Every problem the run recorded. An empty list means a clean run.</td>
+<td>Failures that make the CLI exit with status 1.</td>
 </tr>
 </tbody>
 </table>
@@ -2631,7 +2636,7 @@
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>[bensinpriser] Prices: 3400 listed, 212 changed, 4 new, 2 removed
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>[scraper] SE: OK — 1200 stations, 3400 prices in 4.2s
 </code></pre></div>
-<p>The numbers above are examples. A run with problems ends in <code>N error(s)</code> instead of <code>OK</code>. A fatal error, an aborted replace and a skipped cleanup are also logged under the source name. A failed station batch is not logged on its own: it shows only in that count and in the result's <code>errors</code>.</p>
+<p>The numbers above are examples. A saved incomplete run shows <code>PARTIAL</code>. A run with errors ends in <code>N error(s)</code> instead of <code>OK</code>. A fatal error, an aborted replace and a skipped cleanup are also logged under the source name. A failed station batch is not logged on its own: it shows only in that count and in the result's <code>errors</code>.</p>
 <h2 id="running-a-scraper-by-hand">Running a scraper by hand<a class="headerlink" href="#running-a-scraper-by-hand" title="Permanent link">&para;</a></h2>
 <p>The command-line runner in <a href="https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/cli.ts"><code>src/scrapers/cli.ts</code></a> runs scrapers once against the database in <code>DATABASE_URL</code>, then exits:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>npm<span class="w"> </span>run<span class="w"> </span>scraper:run<span class="w"> </span>--<span class="w"> </span>--country<span class="o">=</span>SE
@@ -2679,22 +2684,27 @@
 <tr>
 <td>Sweden, <code>bensinpriser</code></td>
 <td>Prices of the retired sources, then Swedish fuel stations left without a price</td>
-<td>Error-free run and at least 200 stations</td>
+<td>Complete, error-free run and at least 200 stations</td>
+</tr>
+<tr>
+<td>Open Charge Map, <code>EV_XX</code></td>
+<td>Missing Open Charge Map chargers in that country, oldest update first</td>
+<td>Complete, error-free traversal with at least one listed charger in the database. Each run can remove 5% of stored Open Charge Map chargers, rounded down with a minimum of one.</td>
 </tr>
 <tr>
 <td>Mapa REVE, <code>EV_ES_REVE</code></td>
 <td>Spanish OpenChargeMap chargers (<code>ocm-</code> ids)</td>
-<td>Error-free run and the local REVE rows reach a share of the registry, 95% by default (<code>PUMPERLY_REVE_CUTOVER_RATIO</code>)</td>
+<td>Complete, error-free run and the local REVE rows reach a share of the registry, 95% by default (<code>PUMPERLY_REVE_CUTOVER_RATIO</code>)</td>
 </tr>
 <tr>
 <td>BNetzA, <code>EV_DE_BNETZA</code></td>
 <td>German OpenChargeMap and OCPDB chargers, and its own chargers that left the register</td>
-<td>Error-free run and at least <code>PUMPERLY_BNETZA_MIN_STATIONS</code> stations (default 10,000) listed by this run and present in the database</td>
+<td>Complete, error-free run and at least <code>PUMPERLY_BNETZA_MIN_STATIONS</code> stations (default 10,000) listed by this run and present in the database</td>
 </tr>
 <tr>
 <td>OCPDB, <code>EV_DE_OCPDB</code></td>
 <td>German OpenChargeMap and BNetzA chargers, and its own chargers that left the database</td>
-<td>Error-free run and at least <code>PUMPERLY_OCPDB_MIN_STATIONS</code> stations (default 10,000) listed by this run and present in the database</td>
+<td>Complete, error-free run and at least <code>PUMPERLY_OCPDB_MIN_STATIONS</code> stations (default 10,000) listed by this run and present in the database</td>
 </tr>
 </tbody>
 </table>

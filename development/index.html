@@ -3095,7 +3095,7 @@
 <li><code>all</code> runs every scraper. For Spain and Germany it picks one EV source, the same way the app does. Naming <code>EV_ES</code> or <code>EV_DE</code> yourself runs Open Charge Map for that country regardless.</li>
 </ul>
 <p>An unknown code prints the list of valid ones and exits.</p>
-<p>The command reads <code>.env</code>, so it writes to the database <code>DATABASE_URL</code> names. It ignores <code>PUMPERLY_ENABLED_COUNTRIES</code> and every interval setting. It runs the scrapers one after another, then prints a summary per scraper: status, time, stations written, prices written and any errors. It exits with status 1 if any scraper reported an error, so you can use it in a script.</p>
+<p>The command reads <code>.env</code>, so it writes to the database <code>DATABASE_URL</code> names. It ignores <code>PUMPERLY_ENABLED_COUNTRIES</code> and every interval setting. It runs the scrapers one after another, then prints a summary per scraper: status, time, stations written, prices written and any errors. It warns when a scraper saves an incomplete fetch or defers Open Charge Map cleanup. It exits with status 1 if any scraper reports an error.</p>
 <div class="admonition warning">
 <p class="admonition-title">It writes to a real database</p>
 <p>A run replaces that source's prices for the country in the database <code>DATABASE_URL</code> points at. Check that line before you run it.</p>

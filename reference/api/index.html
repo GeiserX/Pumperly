@@ -2478,7 +2478,7 @@
 <tr>
 <td><code>bbox</code></td>
 <td>yes</td>
-<td>Four comma-separated numbers: <code>minLon,minLat,maxLon,maxLat</code>. Longitudes must be within -180 to 180, latitudes within -90 to 90. Anything else fails with the message <code>bbox must be minLon,minLat,maxLon,maxLat with valid coordinates</code>.</td>
+<td>Four comma-separated numbers in the order <code>minLon,minLat,maxLon,maxLat</code>. Longitudes must be within -180 to 180 and latitudes within -90 to 90. Both <code>minLon &lt;= maxLon</code> and <code>minLat &lt;= maxLat</code> must hold. Boxes that cross the antimeridian are unsupported. Invalid bounds return <code>400</code> with the message <code>bbox must be minLon,minLat,maxLon,maxLat with valid coordinates</code>.</td>
 </tr>
 <tr>
 <td><code>fuel</code></td>
@@ -2542,7 +2542,7 @@
 </tbody>
 </table>
 <p>The same selection rules as <a href="#stations"><code>/api/stations</code></a> apply: stations must have a price for the fuel, or be chargers when <code>fuel=EV</code>.</p>
-<p>Each feature carries <code>distanceKm</code>, the geographic distance from the query point rounded to three decimals. The server applies <code>sort=price</code> across the whole radius before <code>limit</code>. Lower <code>priceEur</code> comes first. Prices without a conversion and unpriced chargers come last. Ties use the unrounded distance, nearest first.</p>
+<p>Each feature carries <code>distanceKm</code>. PostGIS measures the distance from the query point in metres using <code>ST_Distance</code> on geography values. The API converts it to kilometres and rounds to three decimal places. The server applies <code>sort=price</code> across the whole radius before <code>limit</code>. Lower <code>priceEur</code> comes first. Prices without a conversion and unpriced chargers come last. Ties use the unrounded distance, nearest first.</p>
 <p>For both this endpoint and <a href="#route-stations">route stations</a>, <code>priceEur</code> is the native unit price divided by the currency’s <a href="#exchange-rates">exchange rate</a>, without rounding or additional EV fees. The server uses the same fixed estimates and cached rates as the rates endpoint. Station searches use the current table while it refreshes in the background. Only <code>sort=price</code> waits for a first table, unless a refresh failed in the last five minutes. Nearest responses bypass shared caching when a priced result lacks a euro value or when a price sort has no exchange rate table, even if only euro prices made the cut. Euro prices always keep their value. Without a rate, <code>priceEur</code> is <code>null</code>. On older servers that omit this field, compare prices only within a single currency.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">"https://pumperly.com/api/stations/nearest?lat=40.4168&amp;lon=-3.7038&amp;radius_km=5&amp;fuel=E5&amp;limit=3"</span>
 </code></pre></div>
@@ -2623,11 +2623,8 @@
 <a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Puerta del Sol"</span><span class="p">,</span><span class="w"> </span><span class="nt">"city"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Madrid"</span><span class="p">,</span><span class="w"> </span><span class="nt">"state"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Comunidad de Madrid"</span><span class="p">,</span><span class="w"> </span><span class="nt">"country"</span><span class="p">:</span><span class="w"> </span><span class="s2">"España"</span><span class="p">,</span><span class="w"> </span><span class="nt">"coordinates"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">-3.7035</span><span class="p">,</span><span class="w"> </span><span class="mf">40.4169</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
 <a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="p">]</span>
 </code></pre></div>
-<div class="admonition note">
-<p class="admonition-title">An empty list is not always \"nothing found\"</p>
-<p>Unless <code>q</code> is a coordinate pair, the endpoint returns <code>200</code> with <code>[]</code> when <a href="../environment-variables/#photon_url"><code>PHOTON_URL</code></a> is not set, when Photon answers with an error status, or when Photon's body is not JSON. Only a failed connection or a timeout (5 seconds) returns <code>502</code> with <code>Geocoding failed</code>.</p>
-</div>
-<p><strong>Errors:</strong> <code>400</code> for bad parameters, <code>502</code> with <code>Geocoding failed</code>.</p>
+<p>A place search returns <code>200</code> with <code>[]</code> when <a href="../environment-variables/#photon_url"><code>PHOTON_URL</code></a> is unset or the response contains no usable results.</p>
+<p><strong>Errors:</strong> Invalid parameters return <code>400</code>. A failed connection, a five-second timeout, a non-success HTTP status from Photon or a body that cannot be parsed as JSON returns an uncached <code>502</code> with <code>Geocoding failed</code>.</p>
 <h2 id="exchange-rates">GET /api/exchange-rates<a class="headerlink" href="#exchange-rates" title="Permanent link">&para;</a></h2>
 <p>Returns the European Central Bank's daily euro reference rates, plus fixed rates for a few currencies the ECB does not publish. The web app fetches it once per page load. <a href="../currencies/">Currencies and exchange rates</a> explains the feed, the fallbacks and how conversion works.</p>
 <p><strong>Parameters:</strong> none.</p>
@@ -3038,7 +3035,7 @@
 <tr>
 <td><code>distanceKm</code></td>
 <td>only <code>/api/stations/nearest</code></td>
-<td>Approximate distance from the query point.</td>
+<td>Geographic distance from the query point in kilometres, rounded to three decimal places.</td>
 </tr>
 <tr>
 <td><code>routeFraction</code></td>
