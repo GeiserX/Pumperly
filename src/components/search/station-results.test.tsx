@@ -96,6 +96,16 @@ describe("StationResults", () => {
     expect(screen.getByText("−0.10 zł/L stations.vsAvg")).toBeInTheDocument();
   });
 
+  it("hides differences that round to zero at the displayed precision", () => {
+    const prices = [6.4, 6.4, 6.41];
+    renderResults({
+      avgPrice: (6.4 + 6.4 + 6.41) / 3,
+      stationList: prices.map((price, i) => makeStation(String(i), { price, currency: "PLN" })),
+    });
+    expect(screen.getAllByText(/stations.vsAvg/)).toHaveLength(1);
+    expect(screen.getByText("+0.01 zł/L stations.vsAvg")).toBeInTheDocument();
+  });
+
   it("does not show an average or differences for mixed currencies", () => {
     renderResults({ avgPrice: 4, stationList: [makeStation("a"), makeStation("b", { price: 6.5, currency: "PLN" })] });
     expect(screen.queryByText(/stations.avg/)).toBeNull();
