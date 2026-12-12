@@ -102,6 +102,8 @@ export interface EvSweepOptions {
   retirePrefixes: string[];
   /** Fewer of this run's stations found in the database than this, and nothing is deleted. */
   minStations: number;
+  /** Minimum fraction of stored own rows listed, rounded down for small countries. */
+  minCoverage?: number;
   /** How long the run took. Rows written within it plus a margin are never swept (see sweepEvRows). */
   runDurationMs: number;
   /** For the log lines, e.g. "the register". */
@@ -710,8 +712,11 @@ export abstract class BaseScraper {
 
       // unnest() of a bound array: Postgres knows its length, so both
       // statements plan as hash joins, never a nested loop over 74k ids.
-      const counts: Array<{ count: bigint }> = await prisma.$queryRawUnsafe(
-        `SELECT count(*) FROM stations
+      const total = opts.minCoverage == null ? "" : `,
+        (SELECT count(*) FROM stations
+         WHERE country = $1 AND station_type = 'ev_charger' AND external_id LIKE $2) AS total`;
+      const counts: Array<{ count: bigint; total?: bigint }> = await prisma.$queryRawUnsafe(
+        `SELECT count(*)${total} FROM stations
          WHERE country = $1 AND station_type = 'ev_charger'
            AND external_id LIKE $2
            AND external_id IN (SELECT unnest($3::text[]))`,
@@ -720,10 +725,12 @@ export abstract class BaseScraper {
         listed,
       );
       const refreshed = Number(counts[0]?.count ?? 0);
-      if (refreshed < opts.minStations) {
+      const coverageFloor = Math.floor(Number(counts[0]?.total ?? 0) * (opts.minCoverage ?? 0));
+      const floor = Math.max(opts.minStations, coverageFloor);
+      if (refreshed < floor) {
         console.warn(
           `[${this.source}] Only ${refreshed} station(s) listed by this run ` +
-            `(floor ${opts.minStations}) — skipping cleanup`,
+            `(floor ${floor}) — skipping cleanup`,
         );
         return;
       }
