@@ -696,6 +696,7 @@ export function HomeClient({ defaultFuel, center, zoom, clusterStations, locale 
           userLocation={userLocation}
           plannedStops={plannedStops}
           onSelectPlannedStop={handleFlyTo}
+          initialStationMove={deepLink.station?.lat != null && deepLink.station.lng != null}
           onMapReady={handleMapReady}
         />
         <SearchPanel
