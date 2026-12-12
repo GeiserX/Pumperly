@@ -89,7 +89,11 @@ export function StationPopup({ station, distanceKm, onClose }: StationPopupProps
     };
     if (!map.isMoving()) fit();
     map.on("moveend", onMoveEnd);
+    // A late conversion can grow the bottom-anchored card without changing its id.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    observer?.observe(popup.getElement());
     return () => {
+      observer?.disconnect();
       cancelAnimationFrame(frame);
       map.off("moveend", onMoveEnd);
     };
