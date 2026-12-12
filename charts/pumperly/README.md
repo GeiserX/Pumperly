@@ -15,6 +15,7 @@ This chart deploys the Pumperly web application plus optional bundled PostGIS, V
 - Keep `replicaCount: 1` unless you intentionally disable or externalize scraping. Pumperly runs scrapers inside the web process.
 - The chart defaults the web Deployment to `Recreate` so upgrades do not overlap two scraper pods.
 - Photon is not plug-and-play. If `photon.enabled=true`, you must provide a working image plus `photon.command`/`photon.args`.
+- The bundled `postgis/postgis` image is amd64-only. On a mixed cluster set `postgis.nodeSelector` to `kubernetes.io/arch: amd64`. On an arm64-only cluster use an arm64 PostGIS image or an external database.
 - For external infrastructure, disable `postgis.enabled` and use `externalDatabase` plus `externalServices.valhallaUrl` / `externalServices.photonUrl`.
 - If you rely on chart-managed secrets, `helm upgrade` will now roll the web pod when the generated Secret changes.
 
