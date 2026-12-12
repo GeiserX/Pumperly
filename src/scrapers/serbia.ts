@@ -11,15 +11,16 @@ import type { FuelType } from "../types/station";
 // Price data: NIS does not publish its pump prices. The Ministry of Internal
 // and Foreign Trade (must.gov.rs) sets a maximum retail price for Evro dizel
 // and BMB 95 every Friday, and the chains sell at that maximum. CenaGoriva.com
-// publishes it as free JSON (no key) at /api/prices, with the lowest chain
-// price for BMB 100 and the average for TNG. We apply these national prices to
-// every NIS/Gazprom station that sells the fuel.
+// publishes it as free JSON (no key) at /api/prices. We apply these two prices
+// to every NIS/Gazprom station that sells the fuel. The same API's BMB 100
+// (cheapest chain) and TNG (national average) are not NIS prices, so they are
+// not used.
 //
 // History: until 1 Dec 2026 prices came from HTML pages on cenagoriva.rs.
 // That domain expired on 1 Dec 2026 and stopped resolving, which froze RS.
 //
 // NOTE: Only NIS Petrol / Gazprom Petrol stations have per-station locations.
-// Premium fuels (G-Drive) have no published price and stay unpriced.
+// BMB 100, TNG and premium fuels have no published NIS price and stay unpriced.
 //
 // Currency: RSD (Serbian Dinar). Prices stored in RSD.
 // ---------------------------------------------------------------------------
@@ -31,13 +32,14 @@ export const PRICES_URL = "https://www.cenagoriva.com/api/prices";
 // CenaGoriva.com /api/prices keys and their harmonized mapping
 const PRICE_KEYS: ReadonlyArray<{ key: string; fuelType: FuelType }> = [
   { key: "bmb95", fuelType: "E5" },
-  { key: "bmb100", fuelType: "E5_98" },
   { key: "evrodizel", fuelType: "B7" },
-  { key: "tng", fuelType: "LPG" },
 ];
 
 // The ministry publishes weekly; older data means the upstream stopped updating.
 export const MAX_PRICE_AGE_DAYS = 10;
+// The site refreshes lastUpdated itself; a ministry price whose announced
+// next change is this far in the past means its ministry scrape has stalled.
+export const MAX_DAYS_PAST_NEXT_UPDATE = 3;
 
 // Map NIS Gazprom fuel names (from Goriva[].NazivRobe) to harmonized types
 // Note: NazivRobe has leading space for " AUTOGAS TNG" — trimmed before lookup
@@ -77,6 +79,7 @@ interface NISStation {
 
 interface CenaGorivaPrices {
   lastUpdated?: string;
+  nextUpdate?: string;
   currency?: string;
   prices?: Record<string, { currentPrice?: unknown } | undefined>;
 }
@@ -186,9 +189,9 @@ export class SerbiaScraper extends BaseScraper {
 
   /**
    * Fetch national fuel prices from CenaGoriva.com's JSON API.
-   * Returns FuelType -> RSD per litre. Any failure, a non-RSD answer or data
-   * older than MAX_PRICE_AGE_DAYS yields an empty map: the station list is
-   * still saved, but the base class refuses to replace prices with nothing.
+   * Returns FuelType -> RSD per litre. Any failure, a non-RSD answer or stale
+   * data yields an empty map. The base class then has no priced station to
+   * write and aborts the run, so the stored stations and prices stay as they are.
    */
   private async fetchNationalPrices(now: Date = new Date()): Promise<Map<FuelType, number>> {
     const result = new Map<FuelType, number>();
@@ -219,6 +222,11 @@ export class SerbiaScraper extends BaseScraper {
     const ageDays = (now.getTime() - updated) / 86_400_000;
     if (!Number.isFinite(ageDays) || ageDays > MAX_PRICE_AGE_DAYS) {
       console.log(`[${this.source}] Warning: prices last updated ${data.lastUpdated ?? "never"}, too old to use`);
+      return result;
+    }
+    const next = data.nextUpdate ? Date.parse(data.nextUpdate) : NaN;
+    if (Number.isFinite(next) && (now.getTime() - next) / 86_400_000 > MAX_DAYS_PAST_NEXT_UPDATE) {
+      console.log(`[${this.source}] Warning: ministry price was due to change on ${data.nextUpdate}, too old to use`);
       return result;
     }
 
