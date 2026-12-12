@@ -22,6 +22,8 @@ flowchart TD
 
 The bump updates the package version, lockfile, Compose image and Helm chart on `main`. A failed or cancelled CI run cannot publish a tag. If another change lands first, Auto Tag can tag a newer commit that passed CI with the same pins or prepare a new bump if the version changed.
 
+If a chart version change lands while **Auto Tag** is pushing the bump, the rebase can fail with a conflict in `charts/pumperly/Chart.yaml`. Re-run the failed **Auto Tag** workflow for the same successful CI run. It rebuilds the bump on `main` using the next patch of the updated chart version.
+
 The version follows [semantic versioning](https://semver.org). Auto Tag reads the commit messages since the previous app tag.
 
 | Commits since the last tag | Next version |
