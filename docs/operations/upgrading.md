@@ -159,6 +159,8 @@ What to know when you upgrade:
 
 ## Upgrade a Docker Compose install
 
+The shipped file now binds database port 5433 to loopback. Before recreating the stack, check for remote backups, pgAdmin or Grafana clients. If they need direct LAN access, follow [Remote database clients](../getting-started/docker-compose.md#remote-database-clients) to secure the database and add `ports: !override ["<lan-ip>:5433:5432"]` under `services.db` in a second file (Compose 2.24.4 or later). Substitute the host's private LAN address and include `-f docker/db-lan.yml` after the base file in each command below. Appending a plain port mapping can leave port 5433 allocated twice.
+
 1. Read the [release notes](https://github.com/GeiserX/Pumperly/releases) for every release between yours and the new one.
 2. Back up the database. See [Backing up the database](backup-and-restore.md).
 3. Update the checkout. The compose file on `main` pins the newest release:
