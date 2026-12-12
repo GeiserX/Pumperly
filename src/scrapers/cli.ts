@@ -192,7 +192,7 @@ function parseArgs(argv: string[]): { countries: string[] } {
 }
 
 function formatResult(r: ScraperResult): string {
-  const status = r.errors.length === 0 ? "OK" : "ERRORS";
+  const status = r.errors.length ? "ERRORS" : r.incomplete ? "PARTIAL" : "OK";
   const lines = [
     `  [${r.source}] ${r.country}: ${status} in ${(r.durationMs / 1000).toFixed(1)}s`,
     `    Stations upserted: ${r.stationsUpserted}`,
@@ -226,6 +226,9 @@ async function main(): Promise<void> {
 
   console.log("\n=== Summary ===");
   for (const r of results) {
+    if (r.incomplete && !r.errors.length) {
+      console.warn(`[${r.source}] Incomplete fetch for ${r.country}. Saved available data and kept missing feeds.`);
+    }
     console.log(formatResult(r));
   }
 
@@ -235,7 +238,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  console.log("\nAll scrapers completed successfully.");
+  if (!results.some((r) => r.incomplete)) console.log("\nAll scrapers completed successfully.");
 }
 
 main().catch((err) => {

@@ -354,7 +354,7 @@ The codes are the scheduler's codes:
 
 An unknown code prints the list of valid ones and exits.
 
-The command reads `.env`, so it writes to the database `DATABASE_URL` names. It ignores `PUMPERLY_ENABLED_COUNTRIES` and every interval setting. It runs the scrapers one after another, then prints a summary per scraper: status, time, stations written, prices written and any errors. It exits with status 1 if any scraper reported an error, so you can use it in a script.
+The command reads `.env`, so it writes to the database `DATABASE_URL` names. It ignores `PUMPERLY_ENABLED_COUNTRIES` and every interval setting. It runs the scrapers one after another, then prints a summary per scraper: status, time, stations written, prices written and any errors. It warns when a scraper saves an incomplete fetch. It exits with status 1 if any scraper reports an error.
 
 !!! warning "It writes to a real database"
     A run replaces that source's prices for the country in the database `DATABASE_URL` points at. Check that line before you run it.

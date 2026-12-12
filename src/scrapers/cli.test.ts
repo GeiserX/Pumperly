@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -62,5 +62,35 @@ describe("scraper registry alignment", () => {
 
   it("instrumentation and CLI expose the identical EV_* key set", () => {
     expect([...factoryEvKeys].sort()).toEqual([...cliEvKeys].sort());
+  });
+});
+
+describe("scraper CLI exit status", () => {
+  it.each([false, true])("warns on saved partial data and exits nonzero only on errors (failure=%s)", async (failed) => {
+    const argv = process.argv;
+    vi.resetModules();
+    const { UKScraper } = await import("./uk");
+    vi.spyOn(UKScraper.prototype, "run").mockResolvedValue({
+      country: "GB", source: "cma", durationMs: 1,
+      stationsUpserted: 1, pricesUpserted: 1, incomplete: true,
+      errors: failed ? ["Cleanup failed"] : [],
+    });
+    const exit = vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      process.argv = [...argv.slice(0, 2), "--country=GB"];
+      await import("./cli");
+      if (failed) {
+        expect(exit).toHaveBeenCalledWith(1);
+      } else {
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("Incomplete fetch"));
+        expect(exit).not.toHaveBeenCalled();
+      }
+    } finally {
+      process.argv = argv;
+      vi.restoreAllMocks();
+      vi.resetModules();
+    }
   });
 });
