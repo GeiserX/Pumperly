@@ -96,6 +96,39 @@ afterEach(() => {
 });
 
 describe("StationPopup map fit", () => {
+  it("refits the same station when a conversion line grows under the search card", () => {
+    let resize = () => {};
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resize = callback; }
+      observe = observe;
+      disconnect = disconnect;
+    });
+    const overlay = document.createElement("div");
+    overlay.dataset.mapOverlay = "";
+    overlay.getBoundingClientRect = () => new DOMRect(0, 0, 393, 285);
+    container.parentElement!.append(overlay);
+    popupBox = { ...onScreen, left: 50, right: 330 };
+    const { rerender, unmount } = render(<StationPopup station={station} onClose={() => {}} />);
+    runFrames();
+    expect(map.panBy).not.toHaveBeenCalled();
+
+    const converted = { ...station, properties: { ...station.properties, originalCurrency: "PLN", originalPrice: 6 } };
+    rerender(<StationPopup station={converted} onClose={() => {}} />);
+    popupBox = { ...popupBox, top: 270, height: 230 };
+    resize();
+    runFrames();
+    expect(map.panBy).toHaveBeenCalledTimes(1);
+    expect(map.panBy.mock.calls[0][0][1]).toBe(-23);
+    expect(observe).toHaveBeenCalledWith(popupElement);
+    resize();
+    unmount();
+    runFrames();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(map.panBy).toHaveBeenCalledTimes(1);
+  });
+
   it("pans once when the card opens on a still map", () => {
     render(<StationPopup station={station} onClose={() => {}} />);
     runFrames();
