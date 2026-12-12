@@ -1,38 +1,32 @@
 name: Auto Tag
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
-    paths:
-      - 'src/**'
-      - 'prisma/**'
-      - 'prisma.config.ts'
-      - 'scripts/**'
-      - 'public/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'tsconfig.json'
-      - 'next.config.*'
-      - 'eslint.config.*'
-      - 'docker/**'
-      - '.github/workflows/auto-tag.yml'
-
-concurrency:
-  group: auto-tag
-  cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   tag:
-    name: Bump version
+    name: Prepare or tag a tested release
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    concurrency:
+      group: auto-tag
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
+      - name: Checkout tested commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
+          # Both the bump and the tag must trigger downstream workflows.
           token: ${{ secrets.PAT }}
 
       - name: Setup Node.js
@@ -40,63 +34,63 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Get latest tag and bump version
+      - name: Determine next release
         id: bump
         run: |
-          LATEST=$(git tag -l "v*" --sort=-version:refname | head -1)
-          if [ -z "$LATEST" ]; then
-            echo "new_tag=v0.0.1" >> $GITHUB_OUTPUT
+          # Ignore superseded runs and retries of an already published commit.
+          INPUTS=(src prisma prisma.config.ts scripts public package.json package-lock.json
+                  tsconfig.json 'next.config.*' 'eslint.config.*' docker .github/workflows/auto-tag.yml)
+          if ! git diff --quiet HEAD origin/main -- "${INPUTS[@]}"; then
+            echo "CI ran on an older main commit."
             exit 0
           fi
-          # Strip v prefix, split into major.minor.patch
-          VERSION="${LATEST#v}"
-          MAJOR=$(echo "$VERSION" | cut -d. -f1)
-          MINOR=$(echo "$VERSION" | cut -d. -f2)
-          PATCH=$(echo "$VERSION" | cut -d. -f3)
-          # Determine bump type from conventional commits in ${LATEST}..HEAD:
-          #   - breaking change (BREAKING CHANGE in body, or "!" before the colon
-          #     e.g. feat!: / fix!:) -> bump MAJOR, reset minor+patch to 0
-          #   - feat: commit                                  -> bump MINOR, reset patch to 0
-          #   - anything else (fix:, chore:, etc.)            -> bump PATCH
-          # The previous "[skip ci]" chore bump commit is at/before LATEST, so
-          # scanning ${LATEST}..HEAD correctly excludes it from feat detection.
+          LATEST=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null || true)
+          if [[ -z "$LATEST" ]]; then
+            echo "new_tag=v0.0.1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # CI also tests CI-only changes. Release only when image inputs changed.
+          if git diff --quiet "$LATEST" HEAD -- "${INPUTS[@]}"; then
+            exit 0
+          fi
+
+          IFS=. read -r MAJOR MINOR PATCH <<< "${LATEST#v}"
           COMMITS=$(git log --format=%B "${LATEST}..HEAD")
-          if echo "$COMMITS" | grep -qE '(^|[[:space:]])BREAKING CHANGE|^[a-zA-Z]+(\([^)]*\))?!:'; then
+          if grep -qE '(^|[[:space:]])BREAKING CHANGE|^[a-zA-Z]+(\([^)]*\))?!:' <<< "$COMMITS"; then
             MAJOR=$((MAJOR + 1))
             MINOR=0
             PATCH=0
-          elif echo "$COMMITS" | grep -qE '^feat'; then
+          elif grep -qE '^feat' <<< "$COMMITS"; then
             MINOR=$((MINOR + 1))
             PATCH=0
           else
             PATCH=$((PATCH + 1))
           fi
-          echo "new_tag=v${MAJOR}.${MINOR}.${PATCH}" >> $GITHUB_OUTPUT
+          echo "new_tag=v${MAJOR}.${MINOR}.${PATCH}" >> "$GITHUB_OUTPUT"
 
-      - name: Sync package.json version and create tag
+      - name: Prepare the bump or publish the tested bump
+        if: steps.bump.outputs.new_tag != ''
+        env:
+          NEW_TAG: ${{ steps.bump.outputs.new_tag }}
         run: |
-          NEW_TAG="${{ steps.bump.outputs.new_tag }}"
           VERSION="${NEW_TAG#v}"
-          # Tag the current HEAD (the actual code) BEFORE the version bump.
-          # This ensures the tag points to a commit without [skip ci],
-          # so the tag push triggers Docker Publish.
-          git tag "$NEW_TAG"
+          SUBJECT="chore: bump version to $NEW_TAG"
+          # A PAT push runs CI again. Only that second successful run may tag.
+          # A newer tested merge may already carry a superseded bump's pins.
           CURRENT=$(node -p "require('./package.json').version")
-          if [ "$CURRENT" != "$VERSION" ]; then
-            npm version "$VERSION" --no-git-tag-version
-            # The shipped compose file pins the app image; move it to this
-            # release so a fresh checkout of main runs the newest image.
-            sed -i -E "s#(image: drumsergio/pumperly:)[0-9][0-9.]*#\1${VERSION}#" docker/docker-compose.yml
-            grep -q "image: drumsergio/pumperly:${VERSION}$" docker/docker-compose.yml \
-              || echo "::warning::docker/docker-compose.yml has no drumsergio/pumperly pin to move to ${VERSION}"
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package.json package-lock.json docker/docker-compose.yml
-            git commit -m "chore: bump version to $NEW_TAG [skip ci]"
-            # main may have moved while this ran (a merge right after the
-            # one that triggered us); replay the bump on top instead of
-            # failing the push and leaving the release untagged.
-            git pull --rebase origin main
-            git push origin main
+          if [[ $(git log -1 --format='%an %s') == "github-actions[bot] $SUBJECT" || "$CURRENT" == "$VERSION" ]]; then
+            test "$CURRENT" = "$VERSION"
+            grep -Fxq "  image: drumsergio/pumperly:$VERSION" docker/docker-compose.yml
+            git push origin "HEAD:refs/tags/$NEW_TAG"
+            exit 0
           fi
-          git push origin "$NEW_TAG"
+
+          # Preserve intervening docs-only pushes. The resulting commit needs its own CI.
+          git switch --detach origin/main
+          npm version "$VERSION" --no-git-tag-version --ignore-scripts
+          sed -i -E "s#(image: drumsergio/pumperly:)[0-9][0-9.]*#\1${VERSION}#" docker/docker-compose.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json docker/docker-compose.yml
+          git commit -m "$SUBJECT"
+          git push origin HEAD:refs/heads/main
