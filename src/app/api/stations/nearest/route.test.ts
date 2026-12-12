@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("next/server", () => ({
   NextResponse: {
@@ -53,6 +53,33 @@ describe("stations/nearest API", () => {
     vi.mocked(prisma.$queryRawUnsafe).mockReset();
   });
 
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(["B7", "EV"])("orders %s prices in euros before limiting by count", async (fuel) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<Cube time='2026-01-02'><Cube currency='CHF' rate='0.93'/></Cube>")));
+    vi.mocked(prisma.$queryRawUnsafe).mockResolvedValue([
+      { ...mockRow, price: 1.8 },
+      { ...mockRow, price: 1.75, currency: "CHF" },
+      { ...mockRow, price: 1, currency: "XXX" },
+    ]);
+    const req = makeRequest({ ...validParams, fuel, sort: "price", limit: "50" });
+    const response = await GET(req as Parameters<typeof GET>[0]);
+    const [sql, ...params] = vi.mocked(prisma.$queryRawUnsafe).mock.calls[0];
+    expect(sql).toMatch(/ORDER BY fp\.price::float \/ .*::jsonb.* ASC NULLS LAST, distance_km ASC\s+LIMIT \$4/);
+    expect(JSON.parse(String(params.at(-1)))).toMatchObject({ EUR: 1, CHF: 0.93 });
+    expect(response).toMatchObject({ data: { features: [
+      { properties: { price: 1.8, priceEur: 1.8 } },
+      { properties: { price: 1.75, currency: "CHF", priceEur: 1.75 / 0.93 } },
+      { properties: { price: 1, priceEur: null } },
+    ] } });
+  });
+
+  it("rejects an unknown sort", async () => {
+    const req = makeRequest({ ...validParams, sort: "unsupported" });
+    expect((await GET(req as Parameters<typeof GET>[0])).status).toBe(400);
+    expect(prisma.$queryRawUnsafe).not.toHaveBeenCalled();
+  });
+
   it("returns nearest stations as GeoJSON", async () => {
     vi.mocked(prisma.$queryRawUnsafe).mockResolvedValue([mockRow]);
 
@@ -68,6 +95,8 @@ describe("stations/nearest API", () => {
     expect(f.properties.country).toBe("ES");
     expect(f.properties.distanceKm).toBe(2.345);
     expect(f.properties.price).toBe(1.459);
+    expect(f.properties.priceEur).toBe(1.459);
+    expect(vi.mocked(prisma.$queryRawUnsafe).mock.calls[0][0]).toContain("ORDER BY distance_km ASC");
     expect(f.properties.fuelType).toBe("B7");
   });
 
@@ -219,6 +248,7 @@ describe("stations/nearest API", () => {
 
     const props = response.data.features[0].properties;
     expect(props.price).toBeUndefined();
+    expect(props).not.toHaveProperty("priceEur");
     expect(props.reportedAt).toBeUndefined();
   });
 });

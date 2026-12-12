@@ -56,3 +56,17 @@ export async function getExchangeRates(): Promise<(RateTable & { stale?: true })
     pending = undefined;
   }
 }
+
+const euroOnly = { EUR: 1 };
+
+/** For distance-ordered results, skip the feed if no price needs conversion. */
+export async function stationRates(rows?: { price: number | null; currency: string }[]): Promise<Record<string, number>> {
+  if (rows && !rows.some((row) => row.price != null && row.currency !== "EUR")) return euroOnly;
+  return (await getExchangeRates())?.rates ?? euroOnly;
+}
+
+export function stationPrice(row: { price: number | null; currency: string }, rates: Record<string, number>) {
+  if (row.price == null) return {};
+  const rate = rates[row.currency];
+  return { price: row.price, priceEur: rate ? row.price / rate : null };
+}

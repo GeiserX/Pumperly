@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { stationPrice, stationRates } from "@/lib/exchange-rates";
 import { prisma } from "@/lib/db";
 import { fuelTypeEnum } from "@/types/fuel";
 import type { EvFees, StationsGeoJSONCollection, StationGeoJSON } from "@/types/station";
@@ -24,6 +25,7 @@ const querySchema = z.object({
       message: "radius_km must be a number between 0.5 and 100",
     }),
   fuel: fuelTypeEnum,
+  sort: z.enum(["distance", "price"]).default("distance"),
   limit: z
     .string()
     .optional()
@@ -62,6 +64,7 @@ export async function GET(request: NextRequest) {
     lon: searchParams.get("lon"),
     radius_km: searchParams.get("radius_km"),
     fuel: searchParams.get("fuel"),
+    sort: searchParams.get("sort") ?? undefined,
     limit: searchParams.get("limit") ?? undefined,
   });
 
@@ -72,7 +75,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const { lat, lon, fuel, radius_km, limit } = parseResult.data;
+  const { lat, lon, fuel, radius_km, limit, sort } = parseResult.data;
 
   try {
     const isEV = fuel === "EV";
@@ -81,6 +84,15 @@ export async function GET(request: NextRequest) {
     // degrees * 111.32 overstated east-west distance by 1/cos(lat). The
     // filter uses the functional GiST stations_geom_geography_idx.
     const radiusM = radius_km * 1000;
+
+    // Sort the entire radius before LIMIT. Bind the rate table as data and
+    // use the same snapshot for the returned priceEur. Missing keys yield NULL.
+    const sortRates = sort === "price" ? await stationRates() : undefined;
+    const ratesParam = isEV ? "$5" : "$6";
+    const orderBy = sortRates
+      ? `fp.price::float / (${ratesParam}::jsonb ->> COALESCE(fp.currency, 'EUR'))::float ASC NULLS LAST, distance_km ASC`
+      : "distance_km ASC";
+    const rateArgs = sortRates ? [JSON.stringify(sortRates)] : [];
 
     // A price's age is GREATEST(reported_at, price_sources.confirmed_at): a
     // scraper run rewrites only the prices that changed, and confirmed_at is
@@ -120,13 +132,14 @@ export async function GET(request: NextRequest) {
               ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography,
               $3
             )
-          ORDER BY distance_km ASC
+          ORDER BY ${orderBy}
           LIMIT $4
           `,
           lon,
           lat,
           radiusM,
           limit,
+          ...rateArgs,
         )
       : await prisma.$queryRawUnsafe(
           `
@@ -159,7 +172,7 @@ export async function GET(request: NextRequest) {
             ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography,
             $3
           )
-          ORDER BY distance_km ASC
+          ORDER BY ${orderBy}
           LIMIT $4
           `,
           lon,
@@ -167,8 +180,10 @@ export async function GET(request: NextRequest) {
           radiusM,
           limit,
           fuel,
+          ...rateArgs,
         );
 
+    const rates = sortRates ?? await stationRates(rows);
     const features: StationGeoJSON[] = rows.map((row) => ({
       type: "Feature",
       geometry: {
@@ -185,7 +200,7 @@ export async function GET(request: NextRequest) {
         city: row.city,
         fuelType: fuel,
         currency: row.currency,
-        ...(row.price != null ? { price: row.price } : {}),
+        ...stationPrice(row, rates),
         ...(row.reported_at ? { reportedAt: new Date(row.reported_at).toISOString() } : {}),
         ...(row.max_power_kw != null ? { powerKw: row.max_power_kw } : {}),
         ...(row.ev_fees ? { evFees: row.ev_fees } : {}),

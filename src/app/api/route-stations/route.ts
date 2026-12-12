@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { stationPrice, stationRates } from "@/lib/exchange-rates";
 import { prisma } from "@/lib/db";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { fuelTypeEnum } from "@/types/fuel";
@@ -190,6 +191,7 @@ export async function POST(request: NextRequest) {
       console.warn(`[route-stations] result hit LIMIT ${MAX_RESULTS} (may be truncated)`);
     }
 
+    const rates = await stationRates(rows);
     const features: StationGeoJSON[] = rows.map((row) => ({
       type: "Feature",
       geometry: {
@@ -206,7 +208,7 @@ export async function POST(request: NextRequest) {
         city: row.city,
         fuelType: fuel,
         currency: row.currency,
-        ...(row.price != null ? { price: row.price } : {}),
+        ...stationPrice(row, rates),
         ...(row.reported_at ? { reportedAt: new Date(row.reported_at).toISOString() } : {}),
         ...(row.max_power_kw != null ? { powerKw: row.max_power_kw } : {}),
         ...(row.ev_fees ? { evFees: row.ev_fees } : {}),

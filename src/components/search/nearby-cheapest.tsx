@@ -45,7 +45,7 @@ export function NearbyCheapest({ userLocation, selectedFuel, onFlyTo, onLoaded }
 
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams({ lat, lon, radius_km: String(RADIUS_KM), fuel: selectedFuel, limit: String(FETCH_LIMIT) });
+    const params = new URLSearchParams({ lat, lon, radius_km: String(RADIUS_KM), fuel: selectedFuel, sort: "price", limit: String(FETCH_LIMIT) });
     fetch(`/api/stations/nearest?${params}`, { signal: controller.signal })
       .then((res) => (res.ok ? (res.json() as Promise<StationsGeoJSONCollection>) : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((data) => setLoaded(data))
@@ -60,8 +60,7 @@ export function NearbyCheapest({ userLocation, selectedFuel, onFlyTo, onLoaded }
   const converted = useConvertedStations(loaded ?? EMPTY);
   const rows = useMemo(() => cheapestNearby(converted.features, userLocation, SHOWN), [converted, userLocation]);
 
-  // Report the rows as listed, ranked on the converted prices, once per fetch:
-  // ranking the raw prices would frame other stations in a mixed-currency area.
+  // Report the ranked rows once per fetch so the map frames the list.
   // A station in another currency waits for the rate request to finish.
   const needsRates = useMemo(
     () => (loaded?.features ?? []).some((f) => f.properties.price != null && f.properties.currency !== currency),

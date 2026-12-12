@@ -74,6 +74,8 @@ export interface StationGeoJSON {
     address: string;
     city: string;
     price?: number | null;
+    /** Nearest and corridor searches only. Null when the exchange rate is unavailable. */
+    priceEur?: number | null;
     reportedAt?: string | null;
     fuelType: string;
     currency: string;
