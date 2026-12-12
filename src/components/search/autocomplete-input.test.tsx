@@ -18,9 +18,11 @@ const RESULT: PhotonResult = {
 // the formatted label back into `value` (as handleDestSelect/handleOriginSelect do).
 function Harness({
   withLocation,
+  onLocationSelect,
   onSelect,
 }: {
   withLocation?: boolean;
+  onLocationSelect?: () => void;
   onSelect?: (r: PhotonResult) => void;
 }) {
   const [value, setValue] = useState("");
@@ -34,7 +36,7 @@ function Harness({
         onSelect?.(r);
       }}
       {...(withLocation
-        ? { locationLabel: "My location", onLocationSelect: () => {} }
+        ? { locationLabel: "My location", onLocationSelect: onLocationSelect ?? (() => {}) }
         : {})}
     />
   );
@@ -51,6 +53,53 @@ describe("AutocompleteInput — dropdown closes on selection", () => {
   // user-event drives real pointer + focus semantics, so it exercises the
   // onMouseDown preventDefault (which keeps focus on the input) — the regression
   // surface fireEvent cannot reach.
+  it("selects My location with ArrowDown and Enter on an empty origin", async () => {
+    const user = userEvent.setup();
+    const onLocationSelect = vi.fn();
+    render(<Harness withLocation onLocationSelect={onLocationSelect} />);
+    await user.click(screen.getByPlaceholderText("dest"));
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(onLocationSelect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("My location")).not.toBeInTheDocument();
+  });
+
+  it("navigates between My location and results and closes both on selection", async () => {
+    const user = userEvent.setup();
+    const onLocationSelect = vi.fn();
+    const onSelect = vi.fn();
+    render(<Harness withLocation onLocationSelect={onLocationSelect} onSelect={onSelect} />);
+    await user.type(screen.getByPlaceholderText("dest"), "Mad");
+    await screen.findByText("Madrid");
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expect(screen.getByRole("option", { selected: true })).toHaveTextContent("Madrid");
+    await user.keyboard("{ArrowUp}");
+    expect(screen.getByRole("option", { selected: true })).toHaveTextContent("My location");
+    await user.keyboard("{Enter}");
+    expect(onLocationSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.queryByText("Madrid")).not.toBeInTheDocument();
+  });
+
+  it("dismisses suggestions after clicking My location", async () => {
+    const user = userEvent.setup();
+    render(<Harness withLocation />);
+    await user.type(screen.getByPlaceholderText("dest"), "Mad");
+    await screen.findByText("Madrid");
+    await user.click(screen.getByText("My location"));
+    expect(screen.queryByText("Madrid")).not.toBeInTheDocument();
+  });
+
+  it("does not accept a highlighted result after the query changes", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(<Harness onSelect={onSelect} />);
+    await user.type(screen.getByPlaceholderText("dest"), "Mad");
+    await screen.findByText("Madrid");
+    await user.keyboard("{ArrowDown}x{Enter}");
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.queryByText("Madrid")).not.toBeInTheDocument();
+  });
+
   it("hides the suggestion list after a result is picked (destination)", async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
@@ -173,7 +222,7 @@ describe("AutocompleteInput — duplicate rows", () => {
     await user.type(screen.getByPlaceholderText("dest"), "City A");
 
     await screen.findByText("City A Airport", {}, { timeout: 2000 });
-    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getAllByRole("option")).toHaveLength(2);
   });
 });
 
@@ -419,7 +468,7 @@ describe("AutocompleteInput — late answers cannot jump ahead", () => {
     await act(async () => { calls[0].resolve(okResponse([place("Town A", null, "Region A")])); });
 
     expect(screen.queryByText("Town A")).not.toBeInTheDocument();
-    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
     expect(screen.queryByText("search.searching")).not.toBeInTheDocument();
   });
 
