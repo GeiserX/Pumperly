@@ -261,6 +261,7 @@ Returns the European Central Bank's daily euro reference rates, plus fixed rates
 |---|---|---|
 | `base` | string | Always `EUR`. |
 | `rates` | object | Units of each currency per 1 euro, keyed by ISO 4217 code. `EUR` is `1`. |
+| `source` | object | One entry per rate code. `ecb` marks the euro base and published rates. `approx` marks fixed fallback estimates. |
 | `date` | string | The ECB reference date, `YYYY-MM-DD`. |
 | `stale` | `true` | Present only when the ECB fetch failed and an older copy is served. |
 
@@ -274,11 +275,12 @@ Shape of the response, with illustrative rates:
 {
   "base": "EUR",
   "rates": { "EUR": 1, "USD": 1.1, "GBP": 0.85, "TWD": 36 },
+  "source": { "EUR": "ecb", "USD": "ecb", "GBP": "ecb", "TWD": "approx" },
   "date": "2026-01-02"
 }
 ```
 
-The server keeps the rates in memory for 24 hours after a successful fetch. Within that time it does not call the ECB again. If a later fetch fails, it serves the old copy with `"stale": true` and `Cache-Control: public, s-maxage=60`, so caches retry soon.
+The server keeps the rates in memory for 24 hours after a successful fetch. Within that time it does not call the ECB again. A valid feed needs a reference date and at least one finite positive non-euro rate. If a later fetch fails or the feed is invalid, it serves the old copy with `"stale": true` and `Cache-Control: public, s-maxage=60`, so caches retry soon.
 
 **Errors:** `502` with `Failed to fetch exchange rates` when the ECB fetch fails and there is no copy in memory.
 

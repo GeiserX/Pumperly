@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useI18n } from "./i18n";
 import type { StationsGeoJSONCollection, StationGeoJSON } from "@/types/station";
 
 // ---------------------------------------------------------------------------
@@ -79,6 +80,7 @@ export interface ExchangeRates {
   base: "EUR";
   rates: Record<string, number>;
   date: string;
+  source?: Record<string, "ecb" | "approx">;
 }
 
 /**
@@ -143,6 +145,7 @@ const CurrencyContext = createContext<CurrencyContextValue>({
 });
 
 export function CurrencyProvider({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   // Only a stored pick is a choice. Without one, prices stay in the pump's
   // currency (the figure on the pump), whatever the device language.
   const [chosen, setChosen] = useState<Currency | null>(() => {
@@ -214,12 +217,16 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
       const fromRate = from === "EUR" ? 1 : rates!.rates[from];
       const toRate = currency === "EUR" ? 1 : rates!.rates[currency];
       const rate = toRate / fromRate;
+      const fromSymbol = CURRENCY_MAP.get(from as Currency)?.symbol ?? from;
+      const quote = `1 ${fromSymbol} = ${rate.toFixed(4)} ${info.symbol}`;
+      if (rates!.source?.[from] === "approx" || rates!.source?.[currency] === "approx") {
+        return `${quote} · ${t("currency.approx")}`;
+      }
       const d = new Date(rates!.date + "T12:00:00Z");
       const dateStr = d.toLocaleDateString("en", { day: "numeric", month: "short" });
-      const fromSymbol = CURRENCY_MAP.get(from as Currency)?.symbol ?? from;
-      return `1 ${fromSymbol} = ${rate.toFixed(4)} ${info.symbol} · ECB ${dateStr}`;
+      return `${quote} · ECB ${dateStr}`;
     },
-    [canConvert, currency, rates, info.symbol],
+    [canConvert, currency, rates, info.symbol, t],
   );
 
   return (
