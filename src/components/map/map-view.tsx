@@ -80,6 +80,7 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const corridorDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bboxAbortRef = useRef<AbortController | null>(null);
+  const bboxFuelRef = useRef(selectedFuel);
   const loadingCueRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const corridorAbortRef = useRef<AbortController | null>(null);
   const corridorKmRef = useRef(corridorKm);
@@ -201,17 +202,19 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
       // Skip bbox fetch if routes are active — corridor fetch handles it
       if (routesRef.current) return;
 
-      const map = mapRef.current;
-      if (!map) return;
-
-      const bounds = map.getBounds();
-      if (!bounds) return;
-
+      // Supersede the previous request even at country zoom, where no new
+      // request will replace it. Only reuse markers for the same fuel.
+      bboxAbortRef.current?.abort();
+      bboxAbortRef.current = null;
       if (loadingCueRef.current) { clearTimeout(loadingCueRef.current); loadingCueRef.current = null; }
+      if (bboxFuelRef.current !== fuel) {
+        bboxFuelRef.current = fuel;
+        setBboxStations(EMPTY_COLLECTION);
+      }
 
-      // Skip fetch at very low zoom — minZoom on the map should prevent this,
-      // but guard anyway to avoid massive queries
-      if (map.getZoom() < 5) {
+      const map = mapRef.current;
+      const bounds = map?.getBounds();
+      if (!map || !bounds || map.getZoom() < 5) {
         setBboxStatus("idle");
         return;
       }
@@ -223,7 +226,6 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
         bounds.getNorth(),
       ].join(",");
 
-      if (bboxAbortRef.current) bboxAbortRef.current.abort();
       const controller = new AbortController();
       bboxAbortRef.current = controller;
       loadingCueRef.current = setTimeout(() => {
