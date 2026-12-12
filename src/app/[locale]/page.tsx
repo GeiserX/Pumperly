@@ -1,6 +1,7 @@
 import { getConfig } from "@/lib/config";
 import { HomeClient } from "@/components/home-client";
 import { SUPPORTED_LOCALES, DEFAULT_LOCALE } from "@/lib/og-translations";
+import { loadDictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
 import { deepLinkFuel } from "@/lib/share-url";
 import { FUEL_COOKIE, bareFuel, parseFuel, resolveInitialFuel } from "@/lib/fuel-preference";
@@ -37,6 +38,7 @@ export default async function Home({ params, searchParams }: Props) {
       zoom={config.zoom}
       clusterStations={config.clusterStations}
       locale={locale}
+      dictionary={await loadDictionary(locale)}
     />
   );
 }

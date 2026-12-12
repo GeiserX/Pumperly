@@ -1,19 +1,21 @@
 import { expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import PrivacyPage, { generateMetadata } from "@/app/[locale]/privacy/page";
-import { I18nProvider, LOCALES, translations } from "@/lib/i18n";
+import { loadDictionary } from "@/lib/dictionaries";
+import { I18nProvider, LOCALES } from "@/lib/i18n";
 import { LegalModal } from "./legal-modal";
 
+const english = await loadDictionary("en");
 const keys = [
   "menu.privacy",
-  ...Object.keys(translations.en).filter((key) => key.startsWith("privacy.")),
+  ...Object.keys(english).filter((key) => key.startsWith("privacy.")),
 ];
 
-it.each(LOCALES)("translates the complete privacy notice in $code", ({ code }) => {
-  const strings = translations[code];
+it.each(LOCALES)("translates the complete privacy notice in $code", async ({ code }) => {
+  const strings = await loadDictionary(code);
   for (const key of keys) {
     expect(strings[key]?.trim(), key).toBeTruthy();
-    if (code !== "en") expect(strings[key].trim(), key).not.toBe(translations.en[key]);
+    if (code !== "en") expect(strings[key].trim(), key).not.toBe(english[key]);
   }
   expect(strings["privacy.location"]).toMatch(/\b1 (km|км)/);
   expect(strings["privacy.geocoding"]).toMatch(/\b11 (km|км)/);
@@ -27,13 +29,13 @@ it.each(LOCALES)("translates the complete privacy notice in $code", ({ code }) =
 
 it.each(LOCALES)("uses the same $code notice in the modal, page and metadata", async ({ code: locale }) => {
   const params = Promise.resolve({ locale });
-  const strings = translations[locale];
+  const strings = await loadDictionary(locale);
   expect(await generateMetadata({ params })).toMatchObject({
     title: `${strings["menu.privacy"]} · Pumperly`,
     description: strings["privacy.intro"],
   });
   const modal = render(
-    <I18nProvider defaultLocale={locale}>
+    <I18nProvider defaultLocale={locale} dictionary={strings}>
       <LegalModal page="privacy" onClose={() => {}} />
     </I18nProvider>,
   );

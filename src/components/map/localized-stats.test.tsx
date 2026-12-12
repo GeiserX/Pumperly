@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { loadDictionary } from "@/lib/dictionaries";
 import { I18nProvider } from "@/lib/i18n";
 import { StatsDropdown } from "../nav/stats-dropdown";
 import { CountryMarkers } from "./country-markers";
@@ -19,9 +20,9 @@ it.each([
   ["es", "hace 5 min"],
   ["de", "vor 5 Min."],
   ["sr", "pre 5 min"],
-] as const)("shows relative update times in %s", (locale, time) => {
+] as const)("shows relative update times in %s", async (locale, time) => {
   render(
-    <I18nProvider defaultLocale={locale}>
+    <I18nProvider defaultLocale={locale} dictionary={await loadDictionary(locale)}>
       <StationPopup onClose={() => {}} station={{
         type: "Feature",
         geometry: { type: "Point", coordinates: [1, 2] },
@@ -46,7 +47,7 @@ it.each([
   const countries = [{ ...totals, code: "ES", name: "Spain", lastUpdate: reportedAt }];
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ totals, countries })));
   render(
-    <I18nProvider defaultLocale={locale}>
+    <I18nProvider defaultLocale={locale} dictionary={await loadDictionary(locale)}>
       <StatsDropdown />
       <CountryMarkers />
     </I18nProvider>,
