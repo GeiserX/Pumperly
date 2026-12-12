@@ -83,6 +83,7 @@ describe("SearchPanel — destination-first flow", () => {
 
   it("shows a single destination box on open (origin section collapsed)", () => {
     renderPanel();
+    expect(screen.getByPlaceholderText("search.whereTo")).toHaveClass("dark:placeholder-gray-300");
     // Primary box uses the "where to?" placeholder (the destination).
     expect(screen.getByPlaceholderText("search.whereTo")).toBeInTheDocument();
     // The origin input exists in the DOM (kept mounted for the slide animation)
@@ -534,7 +535,9 @@ describe("SearchPanel — route sheet summary and retry", () => {
     await waitFor(() => expect(onRoute).toHaveBeenCalledTimes(1));
     expect(screen.getByText("route.offline")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "common.retry" }));
+    const retry = screen.getByRole("button", { name: "common.retry" });
+    expect(retry).toHaveClass("text-white", "bg-red-700", "hover:bg-red-800");
+    await user.click(retry);
     expect(onRoute).toHaveBeenCalledTimes(2);
   });
 

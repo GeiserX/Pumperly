@@ -99,6 +99,7 @@ describe("HomeClient — location off or unavailable", () => {
 
     expect(screen.getByText("geo.deniedHelp")).toBeTruthy();
     const link = screen.getByRole("link", { name: "geo.openSettings" });
+    expect(link).toHaveClass("text-white", "bg-emerald-700", "hover:bg-emerald-800");
     expect(link.getAttribute("href")).toBe("app-settings:");
   });
 
