@@ -339,7 +339,7 @@ The world's first open-source energy route planner that works for ALL vehicle ty
 **Tier 2 — Government data, national/regional averages only (no station-level):**
 - [ ] Czech Republic — CZSO: weekly/monthly average consumer fuel prices, CSV/JSON, CC BY 4.0.
 - [ ] Finland — Statistics Finland PxWeb API: monthly national averages since 1988.
-- [ ] Serbia — cenagoriva.rs has brand-level prices (6 brands, HTML scrape), no station-level data. Government sets max prices per brand.
+- [ ] Serbia — no station-level price data; prices are national (CenaGoriva.com API, ministry weekly maximum). Government sets max prices.
 
 **Tier 3 — No usable open data found:**
 - [ ] Switzerland — no government mandate; Comparis.ch has data but behind DataDome bot protection, no public API. TCS/Avenergy only publish aggregates.

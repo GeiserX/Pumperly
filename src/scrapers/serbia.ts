@@ -2,43 +2,42 @@ import { BaseScraper, type FetchResult, type RawFuelPrice, type RawStation } fro
 import type { FuelType } from "../types/station";
 
 // ---------------------------------------------------------------------------
-// Serbia — NIS Gazprom station map + cenagoriva.rs brand-level prices
+// Serbia — NIS Gazprom station map + national prices from CenaGoriva.com
 // ---------------------------------------------------------------------------
 // Station data: nisgazprom.rs/benzinske-stanice/mapa/ embeds all NIS/Gazprom
 // Petrol stations inline as `var bs = { items: "[...]" }` with lat/lon, address,
 // and fuel availability (Goriva array). ~327 stations as of Mar 2026.
 //
-// Price data: cenagoriva.rs provides brand-level prices (one price per chain
-// per fuel type) for all major Serbian brands. Since Serbian fuel prices are
-// government-regulated and nearly uniform per brand, brand-level prices are
-// accurate enough for comparison.
+// Price data: NIS does not publish its pump prices. The Ministry of Internal
+// and Foreign Trade (must.gov.rs) sets a maximum retail price for Evro dizel
+// and BMB 95 every Friday, and the chains sell at that maximum. CenaGoriva.com
+// publishes it as free JSON (no key) at /api/prices, with the lowest chain
+// price for BMB 100 and the average for TNG. We apply these national prices to
+// every NIS/Gazprom station that sells the fuel.
 //
-// HTML structure on cenagoriva.rs:
-//   <th|td><img src="..." alt="nis pumpa logo" loading="lazy"></th|td>
-//   <td class="price" data-price="186">186.00</td>
-// Brand image cell uses <th> on most pages but <td> on some (e.g. bmb-premijum).
-// Alt text format varies: "brand pumpa logo" OR just "brand logo".
-// Brand name extracted from img alt, stripping "pumpa" and/or "logo" suffix.
-// Price from data-price attribute (more reliable than displayed text).
+// History: until 1 Dec 2026 prices came from HTML pages on cenagoriva.rs.
+// That domain expired on 1 Dec 2026 and stopped resolving, which froze RS.
 //
 // NOTE: Only NIS Petrol / Gazprom Petrol stations have per-station locations.
-// Both brands use "NIS" pricing on cenagoriva.rs.
+// Premium fuels (G-Drive) have no published price and stay unpriced.
 //
-// Currency: RSD (Serbian Dinar) — NOT in ECB rates, conversion needs separate
-// source. Prices stored in RSD.
+// Currency: RSD (Serbian Dinar). Prices stored in RSD.
 // ---------------------------------------------------------------------------
 
 const MAP_URL = "https://www.nisgazprom.rs/benzinske-stanice/mapa/";
 
-// cenagoriva.rs fuel type pages and their harmonized mapping
-const CENA_FUEL_PAGES: ReadonlyArray<{ path: string; fuelType: FuelType; label: string }> = [
-  { path: "/",                     fuelType: "E5",         label: "BMB 95" },
-  { path: "/bmb-100",             fuelType: "E5_98",      label: "BMB 100" },
-  { path: "/bmb-premijum",        fuelType: "E5_PREMIUM", label: "BMB 95 Premium" },
-  { path: "/evro-dizel",          fuelType: "B7",         label: "Evro Dizel" },
-  { path: "/evro-dizel-premijum", fuelType: "B7_PREMIUM", label: "Evro Dizel Premium" },
-  { path: "/tng",                 fuelType: "LPG",        label: "TNG/LPG" },
+export const PRICES_URL = "https://www.cenagoriva.com/api/prices";
+
+// CenaGoriva.com /api/prices keys and their harmonized mapping
+const PRICE_KEYS: ReadonlyArray<{ key: string; fuelType: FuelType }> = [
+  { key: "bmb95", fuelType: "E5" },
+  { key: "bmb100", fuelType: "E5_98" },
+  { key: "evrodizel", fuelType: "B7" },
+  { key: "tng", fuelType: "LPG" },
 ];
+
+// The ministry publishes weekly; older data means the upstream stopped updating.
+export const MAX_PRICE_AGE_DAYS = 10;
 
 // Map NIS Gazprom fuel names (from Goriva[].NazivRobe) to harmonized types
 // Note: NazivRobe has leading space for " AUTOGAS TNG" — trimmed before lookup
@@ -76,9 +75,10 @@ interface NISStation {
   }>;
 }
 
-interface BrandPrice {
-  brand: string;
-  price: number;
+interface CenaGorivaPrices {
+  lastUpdated?: string;
+  currency?: string;
+  prices?: Record<string, { currentPrice?: unknown } | undefined>;
 }
 
 export class SerbiaScraper extends BaseScraper {
@@ -90,11 +90,11 @@ export class SerbiaScraper extends BaseScraper {
     const nisStations = await this.fetchNISStations();
     console.log(`[${this.source}] Fetched ${nisStations.length} NIS/Gazprom stations`);
 
-    // Step 2: Fetch brand-level prices from cenagoriva.rs
-    const brandPrices = await this.fetchBrandPrices();
-    console.log(`[${this.source}] Fetched prices for ${brandPrices.size} fuel types`);
+    // Step 2: Fetch national prices from CenaGoriva.com
+    const nationalPrices = await this.fetchNationalPrices();
+    console.log(`[${this.source}] Fetched prices for ${nationalPrices.size} fuel types`);
 
-    // Step 3: Combine — apply brand prices to stations based on fuel availability
+    // Step 3: Combine — apply national prices to stations based on fuel availability
     const stations: RawStation[] = [];
     const prices: RawFuelPrice[] = [];
 
@@ -124,26 +124,21 @@ export class SerbiaScraper extends BaseScraper {
         if (ft) stationFuelTypes.add(ft);
       }
 
-      // For each fuel type this station has, look up the brand-level price
+      // For each fuel type this station has, apply the national price
       for (const fuelType of Array.from(stationFuelTypes)) {
-        const fuelPrices = brandPrices.get(fuelType);
-        if (!fuelPrices) continue;
-
-        // NIS Petrol and Gazprom Petrol both use "NIS" pricing on cenagoriva.rs
-        const price = this.findBrandPrice(fuelPrices, brand);
-        if (price != null && price > 0) {
-          prices.push({
-            stationExternalId: externalId,
-            fuelType,
-            price,
-            currency: "RSD",
-          });
-        }
+        const price = nationalPrices.get(fuelType);
+        if (price == null) continue;
+        prices.push({
+          stationExternalId: externalId,
+          fuelType,
+          price,
+          currency: "RSD",
+        });
       }
     }
 
     console.log(`[${this.source}] Combined: ${stations.length} stations, ${prices.length} prices`);
-    return { stations, prices, complete: brandPrices.size === CENA_FUEL_PAGES.length };
+    return { stations, prices, complete: nationalPrices.size === PRICE_KEYS.length };
   }
 
   /**
@@ -190,113 +185,52 @@ export class SerbiaScraper extends BaseScraper {
   }
 
   /**
-   * Scrape brand-level fuel prices from cenagoriva.rs.
-   * Returns a map: FuelType -> array of { brand, price }.
+   * Fetch national fuel prices from CenaGoriva.com's JSON API.
+   * Returns FuelType -> RSD per litre. Any failure, a non-RSD answer or data
+   * older than MAX_PRICE_AGE_DAYS yields an empty map: the station list is
+   * still saved, but the base class refuses to replace prices with nothing.
    */
-  private async fetchBrandPrices(): Promise<Map<FuelType, BrandPrice[]>> {
-    const result = new Map<FuelType, BrandPrice[]>();
-
-    for (const { path, fuelType, label } of CENA_FUEL_PAGES) {
-      try {
-        const url = `https://cenagoriva.rs${path}`;
-        const res = await fetch(url, {
-          headers: {
-            Accept: "text/html",
-            "User-Agent": "Mozilla/5.0 (compatible; Pumperly/1.0)",
-            "Accept-Language": "sr-RS,sr;q=0.9",
-          },
-          signal: AbortSignal.timeout(15_000),
-        });
-
-        if (!res.ok) {
-          console.log(`[${this.source}] Warning: cenagoriva.rs${path} returned HTTP ${res.status}`);
-          continue;
-        }
-
-        const html = await res.text();
-        const brandPrices = this.parseCenaGorivaPage(html);
-        if (brandPrices.length > 0) {
-          result.set(fuelType, brandPrices);
-          console.log(
-            `[${this.source}] ${label}: ${brandPrices.length} brands (${brandPrices.map((b) => `${b.brand}=${b.price}`).join(", ")})`,
-          );
-        }
-      } catch (err) {
-        console.log(`[${this.source}] Warning: failed to fetch ${label}: ${err instanceof Error ? err.message : err}`);
+  private async fetchNationalPrices(now: Date = new Date()): Promise<Map<FuelType, number>> {
+    const result = new Map<FuelType, number>();
+    let data: CenaGorivaPrices;
+    try {
+      const res = await fetch(PRICES_URL, {
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "Pumperly/1.0 (https://pumperly.com)",
+        },
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!res.ok) {
+        console.log(`[${this.source}] Warning: ${PRICES_URL} returned HTTP ${res.status}`);
+        return result;
       }
-
-      // Rate limit between page fetches
-      await new Promise((r) => setTimeout(r, 200));
+      data = (await res.json()) as CenaGorivaPrices;
+    } catch (err) {
+      console.log(`[${this.source}] Warning: failed to fetch prices: ${err instanceof Error ? err.message : err}`);
+      return result;
     }
 
+    if (data.currency !== "RSD") {
+      console.log(`[${this.source}] Warning: unexpected currency ${data.currency}, ignoring prices`);
+      return result;
+    }
+    const updated = data.lastUpdated ? Date.parse(data.lastUpdated) : NaN;
+    const ageDays = (now.getTime() - updated) / 86_400_000;
+    if (!Number.isFinite(ageDays) || ageDays > MAX_PRICE_AGE_DAYS) {
+      console.log(`[${this.source}] Warning: prices last updated ${data.lastUpdated ?? "never"}, too old to use`);
+      return result;
+    }
+
+    for (const { key, fuelType } of PRICE_KEYS) {
+      const price = data.prices?.[key]?.currentPrice;
+      if (typeof price === "number" && Number.isFinite(price) && price > 0) {
+        result.set(fuelType, price);
+      }
+    }
+    console.log(
+      `[${this.source}] Prices as of ${data.lastUpdated}: ${Array.from(result, ([ft, p]) => `${ft}=${p}`).join(", ")}`,
+    );
     return result;
-  }
-
-  /**
-   * Parse brand prices from a cenagoriva.rs fuel type page.
-   *
-   * HTML structure (verified Mar 2026):
-   *   <th><img src="assets/nis.jpg" alt="nis pumpa logo" loading="lazy"></th>
-   *   <td class="price" data-price="186">186.00</td>
-   *
-   * Some pages use <td> instead of <th> for the brand image cell, and the alt
-   * text format varies: "brand pumpa logo" OR just "brand logo".
-   *
-   * Brand name: extracted from img alt, stripping "pumpa" and/or "logo" suffix.
-   * Price: from data-price attribute (preferred over displayed text which can
-   * show 0.00 for brands with missing data).
-   */
-  private parseCenaGorivaPage(html: string): BrandPrice[] {
-    const prices: BrandPrice[] = [];
-
-    // Match <th> or <td> with brand logo followed by <td> with data-price.
-    // Some pages wrap brand images in <td> instead of <th> (e.g. bmb-premijum).
-    const pairRegex =
-      /<t[hd]>\s*<img[^>]*?alt="([^"]+?)"[^>]*?>\s*<\/t[hd]>\s*<td[^>]*?data-price="([^"]+?)"[^>]*?>/gi;
-
-    let match;
-    while ((match = pairRegex.exec(html)) !== null) {
-      const altText = match[1].trim();
-      const priceStr = match[2].trim();
-
-      // Extract brand name from alt text variants:
-      //   "nis pumpa logo" -> "nis"
-      //   "euro petrol logo" -> "euro petrol"
-      //   "mol logo" -> "mol"
-      const brand = altText
-        .replace(/\s*(pumpa\s+)?logo\s*$/i, "")
-        .trim()
-        .toLowerCase();
-
-      const price = parseFloat(priceStr);
-
-      if (brand && !isNaN(price) && price > 0) {
-        prices.push({ brand, price });
-      }
-    }
-
-    return prices;
-  }
-
-  /**
-   * Find the best brand price for a station given its brand name.
-   * NIS Petrol and Gazprom Petrol both use "NIS" pricing on cenagoriva.rs.
-   */
-  private findBrandPrice(brandPrices: BrandPrice[], stationBrand: string): number | null {
-    const normalizedBrand = stationBrand.toLowerCase();
-
-    // Direct match
-    for (const bp of brandPrices) {
-      if (bp.brand.toLowerCase() === normalizedBrand) return bp.price;
-    }
-
-    // NIS Petrol / Gazprom Petrol -> "nis" on cenagoriva.rs
-    if (normalizedBrand.includes("nis") || normalizedBrand.includes("gazprom")) {
-      for (const bp of brandPrices) {
-        if (bp.brand.toLowerCase() === "nis") return bp.price;
-      }
-    }
-
-    return null;
   }
 }

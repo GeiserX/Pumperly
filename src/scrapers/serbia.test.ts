@@ -8,12 +8,73 @@ vi.mock("../generated/prisma/client", () => ({
   PrismaClient: vi.fn(),
 }));
 
+type Goriva = { SapSifra: string; OrfejSifra: string; NazivRobe: string };
+
+const BMB95: Goriva = { SapSifra: "001", OrfejSifra: "01", NazivRobe: "EVRO PREMIJUM BMB-95" };
+const DIZEL: Goriva = { SapSifra: "002", OrfejSifra: "02", NazivRobe: "EVRO DIZEL" };
+const TNG: Goriva = { SapSifra: "003", OrfejSifra: "03", NazivRobe: " AUTOGAS TNG" };
+const GDRIVE: Goriva = { SapSifra: "004", OrfejSifra: "04", NazivRobe: "G-DRIVE DIZEL" };
+
+function station(pj: string, brand: string, lat: number, lon: number, goriva: Goriva[]) {
+  return {
+    CompanyCode: "1000",
+    Pj: pj,
+    Naziv: `${brand} ${pj}`,
+    Adresa: "Test 1",
+    Ptt: "11000",
+    Mesto: "Beograd",
+    Telefon: "",
+    Brend: brand,
+    Latitude: lat,
+    Longitude: lon,
+    Goriva: goriva,
+  };
+}
+
+function mapHtml(stations: unknown[]): string {
+  return `<html><script>
+    var bs = ${JSON.stringify({ items: JSON.stringify(stations) })};
+    var map = initMap(bs);
+  </script></html>`;
+}
+
+const NOW = new Date();
+
+function pricesJson(overrides: Record<string, unknown> = {}) {
+  return {
+    lastUpdated: NOW.toISOString(),
+    currency: "RSD",
+    prices: {
+      bmb95: { currentPrice: 195, maxPrice: 207 },
+      bmb100: { currentPrice: 217.9 },
+      evrodizel: { currentPrice: 232, maxPrice: 236 },
+      tng: { currentPrice: 120 },
+    },
+    ...overrides,
+  };
+}
+
+/** Mock fetch: NIS map page + CenaGoriva.com /api/prices answer. */
+function mockUpstream(stations: unknown[], prices: Response | (() => never)) {
+  vi.mocked(fetch).mockImplementation(async (input: string | URL | Request) => {
+    const url = typeof input === "string" ? input : input.toString();
+    if (url.includes("nisgazprom.rs")) {
+      return { ok: true, text: async () => mapHtml(stations) } as Response;
+    }
+    if (url === "https://www.cenagoriva.com/api/prices") {
+      return typeof prices === "function" ? prices() : prices;
+    }
+    throw new TypeError(`fetch failed: unexpected URL ${url}`);
+  });
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status });
+}
+
 describe("SerbiaScraper", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());
-    // Replace setTimeout to resolve immediately (avoids rate-limit delays)
-    const origSetTimeout = globalThis.setTimeout;
-    vi.stubGlobal("setTimeout", (fn: () => void, _ms?: number) => origSetTimeout(fn, 0));
   });
 
   afterEach(() => {
@@ -29,429 +90,116 @@ describe("SerbiaScraper", () => {
     expect(scraper.source).toBe("nis_cenagoriva");
   });
 
-  it("parses NIS map stations and cenagoriva prices into combined output", async () => {
+  it("applies national prices to NIS and Gazprom stations by the fuels they sell", async () => {
     const { SerbiaScraper } = await import("./serbia");
-    const scraper = new SerbiaScraper();
+    mockUpstream(
+      [
+        station("101", "NIS Petrol", 44.816, 20.461, [BMB95, DIZEL, TNG, GDRIVE]),
+        station("202", "Gazprom Petrol", 45.254, 19.842, [BMB95, DIZEL]),
+      ],
+      json(pricesJson()),
+    );
 
-    // NIS map page with embedded station data
-    const nisStationsJson = JSON.stringify([
-      {
-        CompanyCode: "1000",
-        Pj: "101",
-        Naziv: "NIS Petrol Beograd Centar",
-        Adresa: "Knez Mihailova 10",
-        Ptt: "11000",
-        Mesto: "Beograd",
-        Telefon: "011-123-456",
-        Brend: "NIS Petrol",
-        Latitude: 44.816,
-        Longitude: 20.461,
-        Goriva: [
-          { SapSifra: "001", OrfejSifra: "01", NazivRobe: "EVRO PREMIJUM BMB-95" },
-          { SapSifra: "002", OrfejSifra: "02", NazivRobe: "EVRO DIZEL" },
-          { SapSifra: "003", OrfejSifra: "03", NazivRobe: "AUTOGAS TNG" },
-        ],
-      },
-      {
-        CompanyCode: "1000",
-        Pj: "202",
-        Naziv: "Gazprom Petrol Novi Sad",
-        Adresa: "Bulevar Oslobodjenja 5",
-        Ptt: "21000",
-        Mesto: "Novi Sad",
-        Telefon: "021-456-789",
-        Brend: "Gazprom Petrol",
-        Latitude: 45.254,
-        Longitude: 19.842,
-        Goriva: [
-          { SapSifra: "001", OrfejSifra: "01", NazivRobe: "EVRO PREMIJUM BMB-95" },
-          { SapSifra: "002", OrfejSifra: "02", NazivRobe: "EVRO DIZEL" },
-        ],
-      },
-    ]);
+    const { stations, prices, complete } = await new SerbiaScraper().fetch();
 
-    const bsObject = JSON.stringify({ items: nisStationsJson });
+    expect(complete).toBe(true);
+    expect(stations.map((s) => s.externalId)).toEqual(["nis-101", "nis-202"]);
+    expect(stations[0].brand).toBe("NIS Petrol");
+    expect(stations[0].latitude).toBeCloseTo(44.816, 3);
+    expect(stations[1].brand).toBe("Gazprom Petrol");
 
-    const nisMapHtml = `
-      <html><script>
-        var bs = ${bsObject};
-        var map = initMap(bs);
-      </script></html>
-    `;
-
-    // cenagoriva.rs pages for each fuel type
-    const cenaE5Html = `
-      <table>
-        <tr>
-          <th><img src="assets/nis.jpg" alt="nis pumpa logo" loading="lazy"></th>
-          <td class="price" data-price="186">186.00</td>
-        </tr>
-        <tr>
-          <th><img src="assets/mol.jpg" alt="mol logo" loading="lazy"></th>
-          <td class="price" data-price="188">188.00</td>
-        </tr>
-      </table>
-    `;
-
-    const cenaB7Html = `
-      <table>
-        <tr>
-          <th><img src="assets/nis.jpg" alt="nis pumpa logo" loading="lazy"></th>
-          <td class="price" data-price="199">199.00</td>
-        </tr>
-      </table>
-    `;
-
-    const cenaLpgHtml = `
-      <table>
-        <tr>
-          <th><img src="assets/nis.jpg" alt="nis pumpa logo" loading="lazy"></th>
-          <td class="price" data-price="89">89.00</td>
-        </tr>
-      </table>
-    `;
-
-    // Other fuel pages return no data
-    const emptyHtml = `<table></table>`;
-
-    vi.mocked(fetch).mockImplementation(async (input: string | URL | Request) => {
-      const url = typeof input === "string" ? input : input.toString();
-
-      // NIS map page
-      if (url.includes("nisgazprom.rs")) {
-        return { ok: true, text: async () => nisMapHtml } as Response;
-      }
-
-      // cenagoriva.rs pages
-      if (url.includes("cenagoriva.rs")) {
-        if (url.endsWith("/") || url.endsWith("cenagoriva.rs")) {
-          return { ok: true, text: async () => cenaE5Html } as Response;
-        }
-        if (url.includes("evro-dizel") && !url.includes("premijum")) {
-          return { ok: true, text: async () => cenaB7Html } as Response;
-        }
-        if (url.includes("tng")) {
-          return { ok: true, text: async () => cenaLpgHtml } as Response;
-        }
-        return { ok: true, text: async () => emptyHtml } as Response;
-      }
-
-      return { ok: false, status: 404 } as Response;
-    });
-
-    const { stations, prices } = await scraper.fetch();
-
-    expect(stations).toHaveLength(2);
-
-    // Belgrade station
-    const belgrade = stations.find((s) => s.externalId === "nis-101");
-    expect(belgrade).toBeDefined();
-    expect(belgrade!.name).toBe("NIS Petrol Beograd Centar");
-    expect(belgrade!.brand).toBe("NIS Petrol");
-    expect(belgrade!.city).toBe("Beograd");
-    expect(belgrade!.latitude).toBeCloseTo(44.816, 3);
-    expect(belgrade!.longitude).toBeCloseTo(20.461, 3);
-    expect(belgrade!.stationType).toBe("fuel");
-
-    // Novi Sad station
-    const noviSad = stations.find((s) => s.externalId === "nis-202");
-    expect(noviSad).toBeDefined();
-    expect(noviSad!.brand).toBe("Gazprom Petrol");
-
-    // Belgrade has E5 + B7 + LPG = 3 prices
-    // Novi Sad has E5 + B7 = 2 prices (no LPG in Goriva)
-    expect(prices).toHaveLength(5);
-
-    const belgradePrices = prices.filter((p) => p.stationExternalId === "nis-101");
-    expect(belgradePrices).toHaveLength(3);
-
-    const e5Price = belgradePrices.find((p) => p.fuelType === "E5");
-    expect(e5Price).toBeDefined();
-    expect(e5Price!.price).toBe(186);
-    expect(e5Price!.currency).toBe("RSD");
-
-    const lpgPrice = belgradePrices.find((p) => p.fuelType === "LPG");
-    expect(lpgPrice).toBeDefined();
-    expect(lpgPrice!.price).toBe(89);
+    const of = (id: string) =>
+      Object.fromEntries(prices.filter((p) => p.stationExternalId === id).map((p) => [p.fuelType, p.price]));
+    // G-Drive (B7_PREMIUM) has no published price, so it stays unpriced.
+    expect(of("nis-101")).toEqual({ E5: 195, B7: 232, LPG: 120 });
+    expect(of("nis-202")).toEqual({ E5: 195, B7: 232 });
+    expect(prices.every((p) => p.currency === "RSD")).toBe(true);
   });
 
-  it("filters stations outside Serbia bounding box", async () => {
+  it("filters stations outside the Serbia bounding box and with zero coordinates", async () => {
     const { SerbiaScraper } = await import("./serbia");
-    const scraper = new SerbiaScraper();
+    mockUpstream(
+      [station("999", "NIS Petrol", 35.0, 20.0, [BMB95]), station("888", "NIS Petrol", 0, 0, [BMB95])],
+      json(pricesJson()),
+    );
 
-    const outOfBoundsStation = JSON.stringify([
-      {
-        CompanyCode: "1000",
-        Pj: "999",
-        Naziv: "Far Away Station",
-        Adresa: "Unknown",
-        Ptt: "00000",
-        Mesto: "Unknown",
-        Telefon: "",
-        Brend: "NIS Petrol",
-        Latitude: 35.0, // Way south of Serbia
-        Longitude: 20.0,
-        Goriva: [
-          { SapSifra: "001", OrfejSifra: "01", NazivRobe: "EVRO PREMIJUM BMB-95" },
-        ],
-      },
-    ]);
-
-    vi.mocked(fetch).mockImplementation(async (input: string | URL | Request) => {
-      const url = typeof input === "string" ? input : input.toString();
-
-      if (url.includes("nisgazprom.rs")) {
-        return {
-          ok: true,
-          text: async () =>
-            `<script>var bs = ${JSON.stringify({ items: outOfBoundsStation })};</script>`,
-        } as Response;
-      }
-
-      if (url.includes("cenagoriva.rs")) {
-        return { ok: true, text: async () => "<table></table>" } as Response;
-      }
-
-      return { ok: false, status: 404 } as Response;
-    });
-
-    const { stations } = await scraper.fetch();
+    const { stations, prices } = await new SerbiaScraper().fetch();
     expect(stations).toHaveLength(0);
+    expect(prices).toHaveLength(0);
   });
 
   it("throws when NIS map page returns non-OK", async () => {
     const { SerbiaScraper } = await import("./serbia");
-    const scraper = new SerbiaScraper();
-
-    vi.mocked(fetch).mockImplementation(async (input: string | URL | Request) => {
-      const url = typeof input === "string" ? input : input.toString();
-
-      if (url.includes("nisgazprom.rs")) {
-        return { ok: false, status: 500, statusText: "Internal Server Error" } as Response;
-      }
-
-      return { ok: true, text: async () => "" } as Response;
-    });
-
-    await expect(scraper.fetch()).rejects.toThrow("HTTP 500");
+    vi.mocked(fetch).mockResolvedValue({ ok: false, status: 500, statusText: "Internal Server Error" } as Response);
+    await expect(new SerbiaScraper().fetch()).rejects.toThrow("HTTP 500");
   });
 
   it("throws when station data is not found in NIS map page", async () => {
     const { SerbiaScraper } = await import("./serbia");
-    const scraper = new SerbiaScraper();
-
-    vi.mocked(fetch).mockImplementation(async (input: string | URL | Request) => {
-      const url = typeof input === "string" ? input : input.toString();
-
-      if (url.includes("nisgazprom.rs")) {
-        return { ok: true, text: async () => "<html><script>var x = 1;</script></html>" } as Response;
-      }
-
-      return { ok: true, text: async () => "" } as Response;
-    });
-
-    await expect(scraper.fetch()).rejects.toThrow("Could not find station data");
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      text: async () => "<html><script>var x = 1;</script></html>",
+    } as Response);
+    await expect(new SerbiaScraper().fetch()).rejects.toThrow("Could not find station data");
   });
 
-  it("skips stations with zero coordinates", async () => {
+  // Regression: cenagoriva.rs expired on 1 Dec 2026 and every price request
+  // failed with "fetch failed", freezing RS prices. A dead price host must
+  // keep the stations, yield no prices and mark the run incomplete.
+  it("keeps stations but yields no prices when the price host is unreachable", async () => {
     const { SerbiaScraper } = await import("./serbia");
-    const scraper = new SerbiaScraper();
-
-    const zeroCoordStation = JSON.stringify([
-      {
-        CompanyCode: "1000",
-        Pj: "888",
-        Naziv: "No Location",
-        Adresa: "",
-        Ptt: "",
-        Mesto: "",
-        Telefon: "",
-        Brend: "NIS Petrol",
-        Latitude: 0,
-        Longitude: 0,
-        Goriva: [
-          { SapSifra: "001", OrfejSifra: "01", NazivRobe: "EVRO PREMIJUM BMB-95" },
-        ],
-      },
-    ]);
-
-    vi.mocked(fetch).mockImplementation(async (input: string | URL | Request) => {
-      const url = typeof input === "string" ? input : input.toString();
-
-      if (url.includes("nisgazprom.rs")) {
-        return {
-          ok: true,
-          text: async () =>
-            `<script>var bs = ${JSON.stringify({ items: zeroCoordStation })};</script>`,
-        } as Response;
-      }
-
-      if (url.includes("cenagoriva.rs")) {
-        return { ok: true, text: async () => "<table></table>" } as Response;
-      }
-
-      return { ok: false, status: 404 } as Response;
+    mockUpstream([station("400", "NIS Petrol", 44.8, 20.5, [BMB95])], () => {
+      throw new TypeError("fetch failed");
     });
 
-    const { stations } = await scraper.fetch();
-    // Zero coords are filtered by fetchNISStations (Latitude !== 0)
-    expect(stations).toHaveLength(0);
-  });
-
-  it("handles missing brand prices gracefully (no prices for station fuel types)", async () => {
-    const { SerbiaScraper } = await import("./serbia");
-    const scraper = new SerbiaScraper();
-
-    const stationData = JSON.stringify([
-      {
-        CompanyCode: "1000",
-        Pj: "300",
-        Naziv: "NIS Station",
-        Adresa: "Test 1",
-        Ptt: "11000",
-        Mesto: "Beograd",
-        Telefon: "",
-        Brend: "NIS Petrol",
-        Latitude: 44.8,
-        Longitude: 20.5,
-        Goriva: [
-          { SapSifra: "001", OrfejSifra: "01", NazivRobe: "EVRO PREMIJUM BMB-95" },
-        ],
-      },
-    ]);
-
-    vi.mocked(fetch).mockImplementation(async (input: string | URL | Request) => {
-      const url = typeof input === "string" ? input : input.toString();
-
-      if (url.includes("nisgazprom.rs")) {
-        return {
-          ok: true,
-          text: async () =>
-            `<script>var bs = ${JSON.stringify({ items: stationData })};</script>`,
-        } as Response;
-      }
-
-      // All cenagoriva pages return empty — no price data
-      if (url.includes("cenagoriva.rs")) {
-        return { ok: true, text: async () => "<table></table>" } as Response;
-      }
-
-      return { ok: false, status: 404 } as Response;
-    });
-
-    const { stations, prices } = await scraper.fetch();
-
-    // Station is still added (has valid coords in Serbia)
+    const { stations, prices, complete } = await new SerbiaScraper().fetch();
     expect(stations).toHaveLength(1);
-    // But no prices could be matched
     expect(prices).toHaveLength(0);
-  });
-
-  it("handles cenagoriva.rs page errors gracefully", async () => {
-    const { SerbiaScraper } = await import("./serbia");
-    const scraper = new SerbiaScraper();
-
-    const stationData = JSON.stringify([
-      {
-        CompanyCode: "1000",
-        Pj: "400",
-        Naziv: "NIS Station",
-        Adresa: "Test 2",
-        Ptt: "11000",
-        Mesto: "Beograd",
-        Telefon: "",
-        Brend: "NIS Petrol",
-        Latitude: 44.8,
-        Longitude: 20.5,
-        Goriva: [
-          { SapSifra: "001", OrfejSifra: "01", NazivRobe: "EVRO PREMIJUM BMB-95" },
-        ],
-      },
-    ]);
-
-    vi.mocked(fetch).mockImplementation(async (input: string | URL | Request) => {
-      const url = typeof input === "string" ? input : input.toString();
-
-      if (url.includes("nisgazprom.rs")) {
-        return {
-          ok: true,
-          text: async () =>
-            `<script>var bs = ${JSON.stringify({ items: stationData })};</script>`,
-        } as Response;
-      }
-
-      // All cenagoriva pages return HTTP 500
-      if (url.includes("cenagoriva.rs")) {
-        return { ok: false, status: 500, statusText: "Server Error" } as Response;
-      }
-
-      return { ok: false, status: 404 } as Response;
-    });
-
-    // Should not throw — just yields no prices
-    const { stations, prices, complete } = await scraper.fetch();
     expect(complete).toBe(false);
-    expect(stations).toHaveLength(1);
-    expect(prices).toHaveLength(0);
   });
 
-  it("matches Gazprom Petrol brand to NIS pricing on cenagoriva", async () => {
+  it("yields no prices on an HTTP error from the price API", async () => {
     const { SerbiaScraper } = await import("./serbia");
-    const scraper = new SerbiaScraper();
+    mockUpstream([station("401", "NIS Petrol", 44.8, 20.5, [BMB95])], json({}, 503));
 
-    const stationData = JSON.stringify([
-      {
-        CompanyCode: "1000",
-        Pj: "500",
-        Naziv: "Gazprom Station",
-        Adresa: "Test 3",
-        Ptt: "21000",
-        Mesto: "Novi Sad",
-        Telefon: "",
-        Brend: "Gazprom Petrol",
-        Latitude: 45.25,
-        Longitude: 19.84,
-        Goriva: [
-          { SapSifra: "002", OrfejSifra: "02", NazivRobe: "EVRO DIZEL" },
-        ],
-      },
-    ]);
+    const { prices, complete } = await new SerbiaScraper().fetch();
+    expect(prices).toHaveLength(0);
+    expect(complete).toBe(false);
+  });
 
-    const cenaB7Html = `
-      <table>
-        <tr>
-          <th><img src="assets/nis.jpg" alt="nis pumpa logo" loading="lazy"></th>
-          <td class="price" data-price="199">199.00</td>
-        </tr>
-      </table>
-    `;
+  it("refuses prices older than MAX_PRICE_AGE_DAYS so a stalled upstream is visible", async () => {
+    const { SerbiaScraper, MAX_PRICE_AGE_DAYS } = await import("./serbia");
+    const old = new Date(NOW.getTime() - (MAX_PRICE_AGE_DAYS + 1) * 86_400_000);
+    mockUpstream([station("402", "NIS Petrol", 44.8, 20.5, [BMB95])], json(pricesJson({ lastUpdated: old.toISOString() })));
 
-    vi.mocked(fetch).mockImplementation(async (input: string | URL | Request) => {
-      const url = typeof input === "string" ? input : input.toString();
+    const { prices, complete } = await new SerbiaScraper().fetch();
+    expect(prices).toHaveLength(0);
+    expect(complete).toBe(false);
+  });
 
-      if (url.includes("nisgazprom.rs")) {
-        return {
-          ok: true,
-          text: async () =>
-            `<script>var bs = ${JSON.stringify({ items: stationData })};</script>`,
-        } as Response;
-      }
+  it("refuses prices with a missing timestamp or a currency other than RSD", async () => {
+    const { SerbiaScraper } = await import("./serbia");
+    for (const bad of [{ lastUpdated: undefined }, { currency: "EUR" }]) {
+      vi.mocked(fetch).mockReset();
+      mockUpstream([station("403", "NIS Petrol", 44.8, 20.5, [BMB95])], json(pricesJson(bad)));
+      const { prices } = await new SerbiaScraper().fetch();
+      expect(prices).toHaveLength(0);
+    }
+  });
 
-      if (url.includes("cenagoriva.rs")) {
-        if (url.includes("evro-dizel") && !url.includes("premijum")) {
-          return { ok: true, text: async () => cenaB7Html } as Response;
-        }
-        return { ok: true, text: async () => "<table></table>" } as Response;
-      }
+  it("skips non-numeric or non-positive prices and marks the run incomplete", async () => {
+    const { SerbiaScraper } = await import("./serbia");
+    mockUpstream(
+      [station("404", "NIS Petrol", 44.8, 20.5, [BMB95, DIZEL])],
+      json(
+        pricesJson({
+          prices: { bmb95: { currentPrice: "195" }, evrodizel: { currentPrice: 232 }, tng: { currentPrice: 0 } },
+        }),
+      ),
+    );
 
-      return { ok: false, status: 404 } as Response;
-    });
-
-    const { prices } = await scraper.fetch();
-
-    // Gazprom Petrol should match to "nis" pricing
-    expect(prices).toHaveLength(1);
-    expect(prices[0].price).toBe(199);
-    expect(prices[0].fuelType).toBe("B7");
+    const { prices, complete } = await new SerbiaScraper().fetch();
+    expect(prices.map((p) => [p.fuelType, p.price])).toEqual([["B7", 232]]);
+    expect(complete).toBe(false);
   });
 });

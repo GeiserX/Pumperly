@@ -24,7 +24,7 @@ One table per kind of source. The pages under Data sources explain each source i
 | Denmark | FuelPrices.dk | Commercial API | Every 6h |
 | Norway | DrivstoffAppen | Government-mandated | Down: the public API was retired in 2026; drivstoffprisene.no needs a client id |
 | Sweden | [bensinpriser.nu](https://bensinpriser.nu) | Community | Every 12h |
-| Serbia | NIS / cenagoriva | Brand-level | Every 12h |
+| Serbia | NIS / CenaGoriva.com | National | Every 12h |
 | Finland | polttoaine.net | Community | Every 12h |
 | Iceland | [Gasvaktin](https://github.com/gasvaktin/gasvaktin) | Community (MIT) | Every 6h |
 | Cyprus | [Consumer Protection Service observatory](https://eforms.eservices.cyprus.gov.cy/MCIT/MCIT/PetroleumPrices) | Government (CC BY-SA 4.0) | Every 6h |
