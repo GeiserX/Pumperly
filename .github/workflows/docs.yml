@@ -70,6 +70,12 @@ jobs:
           cache: pip
           cache-dependency-path: docs/requirements-docs.txt
 
+      - name: Check the database port in the Compose quick start
+        run: |
+          touch .env
+          docker compose -f docker/docker-compose.yml config --format json |
+            jq -e '.services.db.ports | length == 1 and .[0].host_ip == "127.0.0.1"'
+
       - name: Install dependencies
         run: pip install -r docs/requirements-docs.txt
 
