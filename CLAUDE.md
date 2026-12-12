@@ -122,7 +122,7 @@ Mix of Fuelo.net scrapers (`src/scrapers/fuelo.ts`), dedicated scrapers (ANWB, P
 | Slovakia | Fuelo.net | EUR | ~1,500+ | ⚠️ Paused since 2026-06-26 (Fuelo block, see note) |
 | Sweden | bensinpriser.nu | SEK | ~500 | ✅ Running (replaced DrivstoffAppen, whose API died in May 2026) |
 | Norway | DrivstoffAppen | NOK | ~2,000+ | ❌ Down: API v1 returns 404, v3 needs auth; drivstoffprisene.no needs a client id |
-| Serbia | NIS / cenagoriva | RSD | ~2,000+ | ✅ Running |
+| Serbia | NIS / CenaGoriva.com | RSD | ~2,000+ | ✅ Running |
 | Finland | polttoaine.net | EUR | ~2,000+ | ✅ Running |
 | Iceland | Gasvaktin (MIT, GitHub JSON) | ISK | ~245 | ✅ Running |
 | Cyprus | Consumer Protection Service observatory (CC BY-SA 4.0, HTML form, coords in links, some DMS) | EUR | ~275 online | ✅ Running |
@@ -352,7 +352,7 @@ interface Scraper {
 
 ### Country-Specific Notes
 
-**Spain (MITECO)** — Base: `https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/`. `EstacionesTerrestres/` returns all stations + prices in a single request. No auth. Cloud IPs sometimes blocked. Default scrape interval: 12h.
+**Spain (MITECO)** — Base: `https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/` (the old `sedeaplicaciones.minetur.gob.es` host answers 503 since Dec 2026). `EstacionesTerrestres/` returns all stations + prices in a single request. No auth. Cloud IPs sometimes blocked. Default scrape interval: 12h.
 
 **France (Opendatasoft)** — Uses bulk `/exports/json` endpoint (single request, ~9,800 records). Much faster than paginated `/records` (3s vs 30s). Updates every 10 min. Default scrape interval: 1h.
 

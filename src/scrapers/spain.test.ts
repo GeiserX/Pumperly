@@ -127,6 +127,21 @@ describe("SpainScraper", () => {
     expect(lpgPrice!.price).toBeCloseTo(0.699, 3);
   });
 
+  // Regression: the API moved to serviciosmin.gob.es in Dec 2026 and the old
+  // sedeaplicaciones.minetur.gob.es host answers 503, which froze ES prices.
+  it("requests the serviciosmin.gob.es host, not the retired minetur host", async () => {
+    const { SpainScraper, MITECO_URL } = await import("./spain");
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response(JSON.stringify({ Fecha: "", ResultadoConsulta: "OK", Nota: "", ListaEESSPrecio: [] })),
+    );
+
+    await new SpainScraper().fetch().catch(() => undefined);
+
+    const requested = String(vi.mocked(fetch).mock.calls[0][0]);
+    expect(requested).toBe(MITECO_URL);
+    expect(new URL(requested).hostname).toBe("energia.serviciosmin.gob.es");
+  });
+
   it("skips stations with invalid coordinates", async () => {
     const { SpainScraper } = await import("./spain");
     const scraper = new SpainScraper();
