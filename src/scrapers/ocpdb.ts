@@ -662,9 +662,10 @@ async function fetchPage(path: string, offset: number): Promise<z.infer<typeof P
  * fail to parse are counted and skipped; fetch() fails the run only when too
  * many do (MAX_INVALID_SHARE), so one odd location cannot cost the country.
  */
-async function fetchAll<T>(path: string, schema: z.ZodType<T>): Promise<{ items: T[]; invalid: number; total: number }> {
+async function fetchAll<T>(path: string, schema: z.ZodType<T>): Promise<{ items: T[]; invalid: number; total: number; complete: boolean }> {
   const items: T[] = [];
   let invalid = 0;
+  let complete = true;
   // Parse each page as it lands and let the raw JSON go: holding all ~100
   // location pages until the end peaked at ~800 MB RSS.
   const keep = (page: unknown[]) => {
@@ -682,11 +683,13 @@ async function fetchAll<T>(path: string, schema: z.ZodType<T>): Promise<{ items:
     const page = offset === 0 ? first : await fetchPage(path, offset);
     const expected = Math.min(PAGE_SIZE, first.total_count - offset);
     if (page.total_count !== first.total_count || page.items.length !== expected) {
-      throw new Error("Incomplete " + path + " at offset " + offset);
+      complete = false;
+      console.warn("Incomplete " + path + " at offset " + offset);
     }
     keep(page.items);
   }
-  return { items, invalid, total: items.length + invalid };
+  if (!items.length && !invalid) throw new Error("Empty " + path);
+  return { items, invalid, complete, total: items.length + invalid };
 }
 
 /**
@@ -712,7 +715,7 @@ export class OcpdbScraper extends BaseScraper {
     const tariffs = await fetchAll("tariffs", TariffSchema);
     const associations = await fetchAll("tariff-associations", AssociationSchema);
     const locations = await fetchAll("locations?country=DEU", LocationSchema);
-    // A few bad records allow upserts only. Many suggest a schema
+    // Tolerate isolated bad records. Many suggest a schema
     // change, in which case leave the current snapshot alone.
     const collections = { tariffs, associations, locations };
     for (const [name, c] of Object.entries(collections)) {
@@ -740,7 +743,8 @@ export class OcpdbScraper extends BaseScraper {
 
     // A missing health record differs from a feed explicitly marked stale.
     const knownSources = new Set(sources.map((s) => s.uid));
-    const complete = invalid === 0 && stale.every((uid) => knownSources.has(uid));
+    const complete = Object.values(collections).every((c) => c.complete) &&
+      stale.every((uid) => knownSources.has(uid));
     return { stations, prices, complete };
   }
 

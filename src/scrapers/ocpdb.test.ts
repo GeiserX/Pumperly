@@ -574,6 +574,7 @@ describe("OcpdbScraper.fetch", () => {
       tariffs?: unknown[];
       locationsTotal?: number;
       shortOffset?: number;
+      drift?: boolean;
       emptyAssociations?: boolean;
       failOnce?: string;
       failAlways?: string;
@@ -622,7 +623,7 @@ describe("OcpdbScraper.fetch", () => {
         // Repeated locations merge into the same pin.
         while (items.length < Math.min(1000, total - offset)) items.push(items[0]);
         if (opts.shortOffset === offset) items.pop();
-        return page(items, total);
+        return page(items, opts.drift && offset ? total + 1 : total);
       }),
     );
     return urls;
@@ -630,13 +631,23 @@ describe("OcpdbScraper.fetch", () => {
 
   it.each([
     { sources: [] }, { tariffs: [] }, { emptyAssociations: true },
+  ])("rejects an empty collection: %o", async (options) => {
+    stubApi(options);
+    const { OcpdbScraper } = await import("./ocpdb");
+    await expect(new OcpdbScraper().fetch()).rejects.toThrow(/empty/i);
+  });
+
+  it.each([
+    { locationsTotal: 2001, drift: true },
     { locationsTotal: 2001, shortOffset: 0 },
     { locationsTotal: 2001, shortOffset: 1000 },
     { locationsTotal: 2001, shortOffset: 2000 },
-  ])("rejects an incomplete snapshot before writing prices: %o", async (options) => {
+  ])("saves a changing snapshot without permitting removal: %o", async (options) => {
     stubApi(options);
     const { OcpdbScraper } = await import("./ocpdb");
-    await expect(new OcpdbScraper().fetch()).rejects.toThrow(/empty|incomplete/i);
+    const { stations, complete } = await new OcpdbScraper().fetch();
+    expect(complete).toBe(false);
+    expect(stations.length).toBeGreaterThan(0);
   });
 
   it("reads every page of locations in steps of 1000", async () => {
@@ -656,7 +667,7 @@ describe("OcpdbScraper.fetch", () => {
     const { OcpdbScraper } = await import("./ocpdb");
 
     const { stations, complete } = await new OcpdbScraper().fetch();
-    expect(complete).toBe(false);
+    expect(complete).toBe(true);
     expect(stations).toHaveLength(301);
   });
 
