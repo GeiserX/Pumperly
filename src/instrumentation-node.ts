@@ -28,7 +28,7 @@ const DEFAULT_INTERVALS: Record<string, number> = {
   DK: 6,    // Denmark fuelprices.dk — API, scrape every 6h
   SE: 12,   // Sweden bensinpriser.nu — community-sourced, scrape every 12h
   NO: 6,    // Norway DrivstoffAppen — government-mandated, scrape every 6h
-  RS: 12,   // Serbia NIS + cenagoriva — brand-level, scrape every 12h
+  RS: 12,   // Serbia NIS + CenaGoriva.com — national prices, scrape every 12h
   FI: 12,   // Finland polttoaine.net — community-sourced, scrape every 12h
   EE: 12,   // Estonia Fuelo.net — community-sourced, scrape every 12h
   LV: 12,   // Latvia Fuelo.net — community-sourced, scrape every 12h

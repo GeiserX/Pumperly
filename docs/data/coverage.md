@@ -53,7 +53,7 @@ The **key** column is the name the scheduler and the logs use for the scraper. T
 | Poland | `PL` | [Fuelo.net](fuel-sources.md#fuelo) | PLN | 12 h | E5 | Paused |
 | Portugal | `PT` | [DGEG](fuel-sources.md#portugal) | EUR | 12 h | B7 | Running |
 | Romania | `RO` | [Peco Online](fuel-sources.md#romania) | RON | 12 h | B7 | Running |
-| Serbia | `RS` | [NIS and cenagoriva.rs](fuel-sources.md#serbia) | RSD | 12 h | E5 | Running |
+| Serbia | `RS` | [NIS and CenaGoriva.com](fuel-sources.md#serbia) | RSD | 12 h | E5 | Running |
 | Slovakia | `SK` | [Fuelo.net](fuel-sources.md#fuelo) | EUR | 12 h | E5 | Paused |
 | Slovenia | `SI` | [goriva.si](fuel-sources.md#slovenia) | EUR | 6 h | B7 | Running |
 | Spain | `ES` | [MITECO](fuel-sources.md#spain) | EUR | 12 h | B7 | Running |
