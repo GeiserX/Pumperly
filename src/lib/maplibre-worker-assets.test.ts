@@ -41,6 +41,12 @@ function relativeImports(fileContents: string): string[] {
 }
 
 describe("maplibre worker assets", () => {
+  it("documents the versioned worker without probing obsolete assets", () => {
+    const guide = readFileSync(join(ROOT, "docs", "operations", "upgrading.md"), "utf8");
+    expect(guide).not.toMatch(/\/maplibre\/maplibre-gl-(worker|shared)\.mjs/);
+    expect(guide).toContain(`/maplibre/<version>/${WORKER_ENTRY}`);
+  });
+
   it("ships the worker entry maplibre-gl exposes", () => {
     expect(existsSync(join(DIST, WORKER_ENTRY))).toBe(true);
     expect(filesCopiedByScript()).toContain(WORKER_ENTRY);
