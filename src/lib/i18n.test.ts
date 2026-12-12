@@ -1,10 +1,15 @@
 import { describe, it, expect } from "vitest";
 import { LOCALES, type Locale } from "./i18n";
-import { loadDictionary, type Dictionary } from "./dictionaries";
+import { loadDictionaryWithLocale, type Dictionary } from "./dictionaries";
 import { FUEL_TYPE_CODES, type FuelType } from "@/types/fuel";
 
 const translations = Object.fromEntries(await Promise.all(
-  LOCALES.map(async ({ code }) => [code, await loadDictionary(code)] as const),
+  LOCALES.map(async ({ code }) => {
+    const { dictionary, contentLocale } = await loadDictionaryWithLocale(code);
+    // A successful fallback must not hide a broken translation module.
+    expect(contentLocale).toBe(code);
+    return [code, dictionary] as const;
+  }),
 )) as Record<Locale, Dictionary>;
 
 it.each(LOCALES)("has every translation and no empty strings in $code", ({ code }) => {

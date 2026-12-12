@@ -1,9 +1,11 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import * as dictionaries from "./dictionaries";
 import { I18nProvider, useI18n } from "./i18n";
 
+vi.mock("./dictionaries/fr", () => { throw new Error("Chunk unavailable"); });
+
 afterEach(() => {
+  vi.doUnmock("./dictionaries/es");
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   localStorage.removeItem("pumperly-locale");
@@ -11,17 +13,18 @@ afterEach(() => {
 
 it("renders Spanish strings when the preferred dictionary fails to load", async () => {
   localStorage.setItem("pumperly-locale", "fr");
-  const load = vi.spyOn(dictionaries, "loadDictionary").mockRejectedValueOnce(new Error("Chunk unavailable"));
   const { result } = renderHook(useI18n, { wrapper: I18nProvider });
 
   await waitFor(() => expect(result.current?.t("search.origin")).toBe("Origen"));
-  expect(load.mock.calls).toEqual([["fr"], ["es"]]);
+  expect(document.documentElement.lang).toBe("es");
+  expect(result.current.locale).toBe("fr");
+  expect(document.cookie).toContain("pumperly-locale=fr");
   expect(localStorage.getItem("pumperly-locale")).toBe("fr");
 });
 
 it("renders keys if the Spanish dictionary is also unavailable", async () => {
   localStorage.setItem("pumperly-locale", "fr");
-  vi.spyOn(dictionaries, "loadDictionary").mockRejectedValue(new Error("Offline"));
+  vi.doMock("./dictionaries/es", () => { throw new Error("Offline"); });
   const { result } = renderHook(useI18n, { wrapper: I18nProvider });
 
   await waitFor(() => expect(result.current?.t("search.origin")).toBe("search.origin"));

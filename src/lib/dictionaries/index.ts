@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Locale } from "../i18n";
 
 export type Dictionary = Record<string, string>;
@@ -23,6 +24,22 @@ const loaders = {
   ca: () => import("./ca"),
 } satisfies Record<Locale, () => Promise<{ default: Dictionary }>>;
 
+export interface LoadedDictionary {
+  dictionary: Dictionary;
+  contentLocale: Locale;
+}
+
+// Share the result across layout, metadata and page within a server render.
+export const loadDictionaryWithLocale = cache(async (locale: Locale): Promise<LoadedDictionary> => {
+  try {
+    return { dictionary: (await loaders[locale]()).default, contentLocale: locale };
+  } catch {
+    if (locale !== "es") return loadDictionaryWithLocale("es");
+    // Let t() display keys when even the fallback chunk is unavailable.
+    return { dictionary: {}, contentLocale: "es" };
+  }
+});
+
 export async function loadDictionary(locale: Locale): Promise<Dictionary> {
-  return (await loaders[locale]()).default;
+  return (await loadDictionaryWithLocale(locale)).dictionary;
 }
