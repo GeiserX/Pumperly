@@ -67,16 +67,6 @@ function CategoryIcon({ category }: { category: string }) {
   );
 }
 
-// Compact forms of internal fuel codes for the closed mobile picker.
-// The native options and accessible selected value keep the full translation.
-const shortFuelCodes: Partial<Record<FuelType, string>> = {
-  B7_PREMIUM: "B7+",
-  B_AGRICULTURAL: "B",
-  E5_PREMIUM: "E5+",
-  E5_98: "E5 98",
-  E98_E10: "98 E10",
-};
-
 function FuelSelect({ selectedFuel, onFuelChange, className }: { selectedFuel: FuelType; onFuelChange: (fuel: FuelType) => void; className?: string }) {
   const { t } = useI18n();
   return (
@@ -190,10 +180,10 @@ export function Navbar({ selectedFuel, onFuelChange, geoState, onGeolocate }: Na
           </div>
 
           {/* Fuel selector — always visible */}
-          <span className="text-emerald-400/80">
+          <span className="text-emerald-400/80 max-[390px]:hidden">
             {currentFuel && <CategoryIcon category={currentFuel.category} />}
           </span>
-          <div className="relative min-w-0 max-sm:w-24">
+          <div className="relative min-w-0 max-sm:w-28">
             <FuelSelect
               selectedFuel={selectedFuel}
               onFuelChange={onFuelChange}
@@ -201,9 +191,9 @@ export function Navbar({ selectedFuel, onFuelChange, geoState, onGeolocate }: Na
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-2 flex items-center whitespace-nowrap text-[13px] font-medium text-gray-200 sm:hidden forced-colors:hidden"
+              className="pointer-events-none absolute inset-y-0 right-5 left-2 content-center truncate text-[13px] font-medium text-gray-200 sm:hidden forced-colors:hidden"
             >
-              {shortFuelCodes[selectedFuel] ?? selectedFuel}
+              {t(`fuel.short.${selectedFuel}`)}
             </span>
           </div>
 

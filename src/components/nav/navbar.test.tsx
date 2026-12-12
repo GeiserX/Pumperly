@@ -1,7 +1,7 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 
-const language = vi.hoisted(() => ({ locale: null as "fr" | "de" | null }));
+const language = vi.hoisted(() => ({ locale: null as "es" | "fr" | "de" | null }));
 afterEach(() => {
   language.locale = null;
   vi.unstubAllGlobals();
@@ -90,19 +90,27 @@ describe("Navbar", () => {
   });
 
   it.each([
-    ["fr", "Gazole renouvelable (HVO)"],
-    ["de", "Erneuerbarer Diesel (HVO)"],
-  ] as const)("uses a short mobile label and full %s fuel options", (locale, label) => {
+    ["es", "LPG", "GLP", "GLP / Autogás"],
+    ["es", "CNG", "GNC", "GNC"],
+    ["es", "LNG", "GNL", "GNL"],
+    ["es", "EV", "Eléctrico", "Carga eléctrica"],
+    ["es", "ADBLUE", "AdBlue", "AdBlue"],
+    ["es", "B_AGRICULTURAL", "Diésel B", "Diésel B (agrícola)"],
+    ["es", "B7", "Diésel A", "Diésel A"],
+    ["es", "E5", "Gasolina 95", "Gasolina 95"],
+    ["fr", "HVO", "HVO", "Gazole renouvelable (HVO)"],
+    ["de", "HVO", "HVO", "Erneuerbarer Diesel (HVO)"],
+  ] as const)("localizes the closed %s picker for %s and keeps the full option", (locale, fuel, shortLabel, label) => {
     vi.stubGlobal("innerWidth", 390);
     language.locale = locale;
     const change = vi.fn();
-    render(<Navbar selectedFuel="HVO" onFuelChange={change} geoState="idle" onGeolocate={() => {}} />);
+    render(<Navbar selectedFuel={fuel} onFuelChange={change} geoState="idle" onGeolocate={() => {}} />);
     const option = screen.getByRole("option", { name: label, selected: true });
     const select = option.closest("select")!;
     expect(select).toHaveClass("max-sm:text-transparent");
-    const code = screen.getByText("HVO");
-    expect(code).toHaveClass("sm:hidden", "pointer-events-none");
-    expect(code).toHaveAttribute("aria-hidden", "true");
+    const overlay = screen.getByText(shortLabel, { selector: "span" });
+    expect(overlay).toHaveClass("sm:hidden", "pointer-events-none");
+    expect(overlay).toHaveAttribute("aria-hidden", "true");
     fireEvent.change(select, { target: { value: "B7" } });
     expect(change).toHaveBeenCalledWith("B7");
   });
