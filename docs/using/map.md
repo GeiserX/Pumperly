@@ -49,7 +49,7 @@ A single fetch returns at most 20,000 stations. Zoom in if an area looks thinner
 
 ### Country markers
 
-Below zoom 5 each country with stations gets one marker at its centre. The marker shows the country's flag and its station count, shortened to "12K" or "1.9K". Hover it to see the country name and the exact count. Click it to fly to that country.
+Below zoom 5 each country with stations gets one marker at its centre. The marker shows the country's flag and its station count, abbreviated according to your language settings. Hover it to see the country name and the exact count. Click it to fly to that country.
 
 The counts come from the same data as the [Stats panel](#stats-panel). A country with no stations gets no marker. Country markers are hidden while a route is open.
 
@@ -199,10 +199,7 @@ The language is part of the address: `/en` for English, `/de` for German. Pumper
 
 An address without a language, such as the bare site root, redirects to one picked by steps 2 to 4.
 
-Choosing a language saves it and reloads the page at the new address.
-
-!!! note
-    Switching language reloads the map without the rest of the address. An open route or station popup closes. Copy its link first if you want to come back to it. The Stats panel and the menu entries are in English only.
+Choosing a language saves it and reloads the page. Only the language prefix changes, so the map can reopen a route or station popup saved in the address. The Stats panel also uses your chosen language.
 
 ## Dark mode
 
