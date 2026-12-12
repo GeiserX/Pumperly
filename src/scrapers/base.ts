@@ -22,7 +22,7 @@ export interface ScraperResult {
   pricesUpserted: number;
   durationMs: number;
   errors: string[];
-  /** A partial upstream listing was saved. Missing partitions remain untouched. */
+  /** A partial listing was saved or cleanup was deferred. */
   incomplete?: boolean;
 }
 
@@ -109,8 +109,8 @@ export interface EvSweepOptions {
   retirePrefixes: string[];
   /** Fewer of this run's stations found in the database than this, and nothing is deleted. */
   minStations: number;
-  /** Skip cleanup above this missing share, allowing one removal in small countries. */
-  maxMissingShare?: number;
+  /** Limit removals to this share per run, allowing one removal in small countries. */
+  maxRemovalShare?: number;
   /** How long the run took. Rows written within it plus a margin are never swept (see sweepEvRows). */
   runDurationMs: number;
   /** For the log lines, e.g. "the register". */
@@ -746,8 +746,10 @@ export abstract class BaseScraper {
    * measured back from the database clock. A run of the same source that
    * overlaps this one (a CLI run beside the scheduler) may have just written
    * a charger this run's older list does not hold.
+   *
+   * Returns false if the floor blocked cleanup or a capped sweep left rows behind.
    */
-  protected async sweepEvRows(opts: EvSweepOptions): Promise<void> {
+  protected async sweepEvRows(opts: EvSweepOptions): Promise<boolean> {
     const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
     const prisma = new PrismaClient({ adapter });
     try {
@@ -757,7 +759,7 @@ export abstract class BaseScraper {
 
       // unnest() of a bound array: Postgres knows its length, so both
       // statements plan as hash joins, never a nested loop over 74k ids.
-      const total = opts.maxMissingShare == null ? "" : `,
+      const total = opts.maxRemovalShare == null ? "" : `,
         (SELECT count(*) FROM stations
          WHERE country = $1 AND station_type = 'ev_charger' AND external_id LIKE $2) AS total`;
       const counts: Array<{ count: bigint; total?: bigint }> = await prisma.$queryRawUnsafe(
@@ -771,37 +773,48 @@ export abstract class BaseScraper {
       );
       const refreshed = Number(counts[0]?.count ?? 0);
       const stored = Number(counts[0]?.total ?? 0);
-      const coverageFloor = stored - Math.max(1, Math.floor(stored * (opts.maxMissingShare ?? 1)));
-      const floor = Math.max(opts.minStations, coverageFloor);
-      if (refreshed < floor) {
+      if (refreshed < opts.minStations) {
         console.warn(
           `[${this.source}] Only ${refreshed} station(s) listed by this run ` +
-            `(floor ${floor}) — skipping cleanup`,
+            `(floor ${opts.minStations}) — skipping cleanup`,
         );
-        return;
+        return false;
       }
 
-      const stale: Array<{ count: bigint }> = await prisma.$queryRawUnsafe(
-        `WITH deleted AS (
-           DELETE FROM stations
-           WHERE country = $1
+      const limit = opts.maxRemovalShare == null ? null : Math.max(1, Math.floor(stored * opts.maxRemovalShare));
+      const missing = `country = $1
              AND station_type = 'ev_charger'
              AND external_id LIKE $2
              AND NOT EXISTS (SELECT 1 FROM unnest($3::text[]) AS r(x) WHERE r.x = stations.external_id)
-             AND updated_at < NOW() - make_interval(secs => $4::float8)
+             AND updated_at < NOW() - make_interval(secs => $4::float8)`;
+      // Lock the chosen rows so a concurrent refresh cannot change them
+      // between selection and deletion. Uncapped sources need no sort.
+      const target = limit == null ? missing : `id IN (
+           SELECT id FROM stations WHERE ${missing}
+           ORDER BY updated_at, id LIMIT $5 FOR UPDATE
+         )`;
+      const stale: Array<{ count: bigint }> = await prisma.$queryRawUnsafe(
+        `WITH deleted AS (
+           DELETE FROM stations WHERE ${target}
            RETURNING id
          ) SELECT count(*) FROM deleted`,
         this.country,
         own,
         listed,
         recentSeconds,
+        ...(limit == null ? [] : [limit]),
       );
       const staleCount = Number(stale[0]?.count ?? 0);
       if (staleCount > 0) {
         console.log(`[${this.source}] Removed ${staleCount} station(s) no longer in ${opts.label}`);
       }
 
-      if (opts.retirePrefixes.length === 0) return;
+      if (limit != null && stored - refreshed > staleCount) {
+        console.warn(`[${this.source}] ${this.country}: deferred cleanup of ${stored - refreshed - staleCount} missing station(s)`);
+        return false;
+      }
+
+      if (opts.retirePrefixes.length === 0) return true;
       const retired: Array<{ count: bigint }> = await prisma.$queryRawUnsafe(
         `WITH deleted AS (
            DELETE FROM stations
@@ -821,6 +834,7 @@ export abstract class BaseScraper {
             `(${refreshed} ${opts.label} stations listed this run)`,
         );
       }
+      return true;
     } finally {
       await prisma.$disconnect().catch(() => {});
     }

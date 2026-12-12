@@ -636,25 +636,29 @@ d("BaseScraper write-on-change (integration)", () => {
     expect(still.rows[0].n).toBe(11);
   });
 
-  it("retires an absent OCM charger only after a complete refresh with enough coverage", async () => {
+  it("retires missing OCM chargers oldest first across complete runs and protects recent writes", async () => {
     const scraper = new OCMScraper("YY");
-    const stations = Array.from({ length: 20 }, (_, i) => station(`ocm-${i}`, i, { stationType: "ev_charger" }));
-    const remaining = stations.slice(1);
+    const stations = Array.from({ length: 40 }, (_, i) => station(`ocm-${i}`, i, { stationType: "ev_charger" }));
+    const remaining = stations.slice(4);
     vi.spyOn(scraper, "fetch")
       .mockResolvedValueOnce({ stations, prices: [], complete: true })
       .mockResolvedValueOnce({ stations: remaining, prices: [], complete: false })
-      .mockResolvedValueOnce({ stations: remaining.slice(0, 18), prices: [], complete: true })
-      .mockResolvedValueOnce({ stations: remaining, prices: [], complete: true });
+      .mockResolvedValue({ stations: remaining, prices: [], complete: true });
     const ids = async () => (await client.query(
       "SELECT external_id FROM stations WHERE country = 'YY' ORDER BY external_id",
     )).rows.map((s) => s.external_id);
     expect((await scraper.run()).errors).toEqual([]);
-    await client.query("UPDATE stations SET updated_at = now() - interval '1 hour' WHERE country = 'YY'");
+    await client.query(`UPDATE stations SET updated_at = now() -
+      CASE external_id WHEN 'ocm-0' THEN interval '1 hour' ELSE interval '2 hours' END
+      WHERE country = 'YY' AND external_id <> 'ocm-3'`);
     expect((await scraper.run()).incomplete).toBe(true);
-    expect(await ids()).toHaveLength(20);
-    expect((await scraper.run()).errors).toEqual([]);
-    expect(await ids()).toHaveLength(20);
-    expect((await scraper.run()).errors).toEqual([]);
+    expect(await ids()).toHaveLength(40);
+    expect(await scraper.run()).toMatchObject({ errors: [], incomplete: true });
+    expect(await ids()).toEqual([stations[0], ...stations.slice(3)].map((s) => s.externalId).sort());
+    expect(await scraper.run()).toMatchObject({ errors: [], incomplete: true });
+    expect(await ids()).toEqual(stations.slice(3).map((s) => s.externalId).sort());
+    await client.query("UPDATE stations SET updated_at = now() - interval '1 hour' WHERE country = 'YY'");
+    expect(await scraper.run()).toMatchObject({ errors: [], incomplete: false });
     expect(await ids()).toEqual(remaining.map((s) => s.externalId).sort());
   });
 
