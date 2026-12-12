@@ -261,6 +261,7 @@ describe("DenmarkScraper", () => {
               deleted: 0,
               prices: [
                 { fuelTypeId: 1, currency: "KR", price: 11.49, deleted: 0, lastUpdated: 1700000000 },
+                { fuelTypeId: 9, currency: "KR", price: 10.5, deleted: 0, lastUpdated: 1700000000 },
                 { fuelTypeId: 2, currency: "KR", price: 13.09, deleted: 0, lastUpdated: 1700000000 },
               ],
               brand: { id: 10, name: "OK" },
@@ -281,6 +282,7 @@ describe("DenmarkScraper", () => {
     expect(stations).toHaveLength(1);
     expect(stations[0].externalId).toBe("dk-da-5001");
     expect(stations[0].brand).toBe("OK");
+    expect(prices.some((p) => p.fuelType === "E10")).toBe(false);
 
     expect(prices).toHaveLength(2);
     expect(prices.find(p => p.fuelType === "B7")!.currency).toBe("DKK");

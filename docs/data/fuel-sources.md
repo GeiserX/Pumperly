@@ -123,7 +123,7 @@ E-Control, the Austrian energy regulator, runs the Spritpreisrechner. Its API an
 |---|---|
 | `DIE` | `B7` |
 | `SUP` | `E5` |
-| `GAS` | `E10` |
+| `GAS` | `CNG` |
 
 Things to know:
 

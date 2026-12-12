@@ -37,6 +37,7 @@ function parseFuelType(raw: string): FuelType | null {
   if (direct) return direct;
   // Partial match for variants
   const lower = trimmed.toLowerCase();
+  if (lower.includes("hvo")) return "HVO";
   if (lower.includes("gasolio") || lower.includes("diesel")) return "B7";
   if (lower.includes("benzina") || lower.includes("super")) return "E5";
   if (lower.includes("gpl")) return "LPG";

@@ -7,7 +7,7 @@ import type { FuelType } from "../types/station";
 // API: api.e-control.at/sprit/1.0/search/gas-stations/by-address
 // Returns the 10 nearest stations with prices for each coordinate + fuel type.
 // We use a ~15km grid covering Austria to ensure full coverage.
-// Fuel types: DIE (diesel), SUP (super 95), GAS (super E10)
+// Fuel types: DIE (diesel), SUP (super 95), GAS (compressed natural gas)
 //
 // Only the 5 cheapest of the 10 carry a price; the rest come back with
 // `prices: []`. Closed stations are asked for too (`includeClosed=true`), and
@@ -31,7 +31,7 @@ const BASE_URL =
 const FUEL_TYPE_MAP: ReadonlyMap<string, FuelType> = new Map([
   ["DIE", "B7"],
   ["SUP", "E5"],
-  ["GAS", "E10"],
+  ["GAS", "CNG"],
 ]);
 
 // Austria bounding box
