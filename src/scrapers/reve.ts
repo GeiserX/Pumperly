@@ -369,7 +369,7 @@ export class REVEScraper extends BaseScraper {
    */
   async run(): Promise<ScraperResult> {
     const result = await super.run();
-    if (result.errors.length === 0 && this.lastTotalCount > 0) {
+    if (!result.incomplete && result.errors.length === 0 && this.lastTotalCount > 0) {
       try {
         await this.retireSupersededOcmRows(this.lastTotalCount);
       } catch (err) {
