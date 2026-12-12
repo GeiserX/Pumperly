@@ -14,15 +14,21 @@ You need:
 
 The PostGIS project publishes its images for amd64 only, so on arm64 the database runs under amd64 emulation. It works, but it is slower, mostly during the first data import.
 
-1. Make sure Docker can run amd64 containers. Docker Desktop on Apple silicon can do this out of the box. On an arm64 Linux host, install the QEMU emulator once:
+1. Make sure Docker can run amd64 containers. Docker Desktop on Apple silicon can do this out of the box. On an arm64 Linux host, install the QEMU emulator:
 
     ```bash
     docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install amd64
     ```
 
+    The registration does not survive a reboot. Run the command again after each reboot, before the database starts, or install your distribution's `qemu-user-static` package, which registers the emulator at boot.
+
 2. In `docker/docker-compose.yml`, add `platform: linux/amd64` to the `db` service, under its `image:` line.
 
-You can use an arm64 PostGIS image instead. Pick one with PostgreSQL 17 and PostGIS 3.4 or later. On an existing volume, keep the same base system as the image that created it: `postgis/postgis:17-3.4` is Debian. Debian and Alpine sort text differently, so an Alpine image on a Debian volume leaves text indexes in the wrong order. If the new image has a later PostGIS, run `ALTER EXTENSION postgis UPDATE;` in the `pumperly` database once after the switch.
+You can use an arm64 PostGIS image instead. Remove the `platform` line if you added it. The image needs:
+
+- PostgreSQL 17 and PostGIS 3.4 or later. With a later PostGIS, run `ALTER EXTENSION postgis UPDATE;` in the `pumperly` database once after the switch.
+- PostgreSQL built with lz4, because the compose file starts the database with `wal_compression=lz4`. If it lacks lz4, remove that setting from the compose file, after a clean shutdown of the old database only: WAL written with lz4 needs an lz4 build to replay.
+- On an existing volume, the base system of the image that created it: `postgis/postgis:17-3.4` is Debian. Debian and Alpine sort text differently, so an Alpine image on a Debian volume leaves text indexes in the wrong order. A newer Debian release can change the sort order too: if PostgreSQL then logs a collation version mismatch, run `REINDEX DATABASE pumperly;` and then `ALTER DATABASE pumperly REFRESH COLLATION VERSION;`.
 
 ### How much machine you need
 
