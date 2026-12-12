@@ -28,7 +28,7 @@ You can use an arm64 PostGIS image instead. Remove the `platform` line if you ad
 
 - PostgreSQL 17 and PostGIS 3.4 or later. With a later PostGIS, run `ALTER EXTENSION postgis UPDATE;` in the `pumperly` database once after the switch.
 - PostgreSQL built with lz4, because the compose file starts the database with `wal_compression=lz4`. If it lacks lz4, remove that setting from the compose file, after a clean shutdown of the old database only: WAL written with lz4 needs an lz4 build to replay.
-- On an existing volume, the base system of the image that created it: `postgis/postgis:17-3.4` is Debian. Debian and Alpine sort text differently, so an Alpine image on a Debian volume leaves text indexes in the wrong order. A newer Debian release can change the sort order too: if PostgreSQL then logs a collation version mismatch, run `REINDEX DATABASE pumperly;` and then `ALTER DATABASE pumperly REFRESH COLLATION VERSION;`.
+- On an existing volume, the base system of the image that created it: `postgis/postgis:17-3.4` is Debian. Debian and Alpine sort text differently, so an Alpine image on a Debian volume leaves text indexes in the wrong order. A newer Debian release can change the sort order too. After the switch, run `SELECT datcollversion, pg_database_collation_actual_version(oid) FROM pg_database WHERE datname = 'pumperly';`. If the two versions differ, run `REINDEX DATABASE pumperly;` and then `ALTER DATABASE pumperly REFRESH COLLATION VERSION;`.
 
 ### How much machine you need
 
