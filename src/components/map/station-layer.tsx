@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { Source, Layer, useMap } from "react-map-gl/maplibre";
 import type { MapLayerMouseEvent } from "react-map-gl/maplibre";
 import type { Point } from "geojson";
@@ -38,18 +38,111 @@ export function StationLayer({ stations, onPriceRange, cluster = true, selectedS
     return stations.features.find((f) => f.properties.id === selectedStationId) ?? null;
   }, [selectedStationId, stations]);
 
-  // Keep native prices in popups, but exclude them from the display-currency
-  // colour scale and from the sums that MapLibre computes for clusters.
-  const { currency } = useCurrency();
-  const source = useMemo(() => {
-    if (stations.features.every((f) => f.properties.price == null || f.properties.currency === currency)) return stations;
-    return {
-      ...stations,
-      features: stations.features.map((f) => f.properties.currency === currency
-        ? f : { ...f, properties: { ...f.properties, price: undefined } }),
-    };
-  }, [stations, currency]);
+  const handleClick = useCallback(
+    (e: MapLayerMouseEvent) => {
+      if (!e.features || e.features.length === 0 || !mapRef) return;
+      const feature = e.features[0];
 
+      if (feature.properties?.cluster) {
+        const source = mapRef.getSource("stations") as GeoJSONSource | undefined;
+        if (!source) return;
+        const clusterId = feature.properties.cluster_id as number;
+        source.getClusterExpansionZoom(clusterId).then((zoom) => {
+          const geometry = feature.geometry as Point;
+          mapRef.easeTo({
+            center: [geometry.coordinates[0], geometry.coordinates[1]],
+            zoom: zoom + 1,
+          });
+        });
+        return;
+      }
+
+      const props = feature.properties as Record<string, unknown>;
+      const clickedId = String(props.id ?? "");
+      setSelectedStationId(selectedStationId === clickedId ? null : clickedId);
+    },
+    [mapRef, setSelectedStationId, selectedStationId],
+  );
+
+  useEffect(() => {
+    if (!mapRef) return;
+    const map = mapRef.getMap();
+
+    const handler = (e: MapMouseEvent & { features?: MapGeoJSONFeature[] }) => {
+      handleClick(e as MapLayerMouseEvent);
+    };
+
+    for (const layerId of interactiveLayers) {
+      map.on("click", layerId, handler);
+    }
+
+    const setCursor = () => { map.getCanvas().style.cursor = "pointer"; };
+    const resetCursor = () => { map.getCanvas().style.cursor = ""; };
+    for (const layerId of interactiveLayers) {
+      map.on("mouseenter", layerId, setCursor);
+      map.on("mouseleave", layerId, resetCursor);
+    }
+
+    return () => {
+      for (const layerId of interactiveLayers) {
+        map.off("click", layerId, handler);
+        map.off("mouseenter", layerId, setCursor);
+        map.off("mouseleave", layerId, resetCursor);
+      }
+    };
+  }, [mapRef, handleClick, interactiveLayers]);
+
+  const handleClosePopup = useCallback(() => {
+    setSelectedStationId(null);
+  }, [setSelectedStationId]);
+
+  return (
+    <>
+      <StationSource stations={stations} cluster={cluster} onPriceRange={onPriceRange} />
+      {popup && (
+        <StationPopup
+          station={popup}
+          distanceKm={userLocation ? distanceKm(userLocation, popup.geometry.coordinates) : null}
+          onClose={handleClosePopup}
+        />
+      )}
+    </>
+  );
+}
+
+type SourceProps = Pick<StationLayerProps, "stations" | "cluster" | "onPriceRange">;
+
+// Detours can change the filtered list, but are never painted. Keep the full
+// records for the popup and skip both the percentile sort and source update
+// when a stream update leaves the same points on the map.
+function samePoints(a: SourceProps, b: SourceProps) {
+  if (a.cluster !== b.cluster || a.onPriceRange !== b.onPriceRange) return false;
+  const before = a.stations.features;
+  const after = b.stations.features;
+  if (before === after) return true;
+  return before.length === after.length && before.every((point, i) => {
+    const next = after[i];
+    return point === next || (
+      point.properties.id === next.properties.id &&
+      point.properties.price === next.properties.price &&
+      point.properties.currency === next.properties.currency &&
+      point.geometry.coordinates[0] === next.geometry.coordinates[0] &&
+      point.geometry.coordinates[1] === next.geometry.coordinates[1]
+    );
+  });
+}
+
+const StationSource = memo(function StationSource({ stations, cluster, onPriceRange }: SourceProps) {
+  const { currency } = useCurrency();
+  const source = useMemo(() => ({
+    type: "FeatureCollection" as const,
+    features: stations.features.map(({ type, geometry, properties: { id, price, currency: priceCurrency } }) => ({
+      type,
+      geometry,
+      // Cluster sums and the colour scale use only the display currency.
+      properties: priceCurrency === currency && price !== undefined ? { id, price } : { id },
+    })),
+  }), [stations, currency]);
 
   // Compute P5/P95 percentile range for meaningful color spread
   const { min, max } = useMemo(() => {
@@ -116,64 +209,6 @@ export function StationLayer({ stations, onPriceRange, cluster = true, selectedS
       "#9ca3af",
     ] as ExpressionSpecification;
   }, [colorStops]);
-
-  const handleClick = useCallback(
-    (e: MapLayerMouseEvent) => {
-      if (!e.features || e.features.length === 0 || !mapRef) return;
-      const feature = e.features[0];
-
-      if (feature.properties?.cluster) {
-        const source = mapRef.getSource("stations") as GeoJSONSource | undefined;
-        if (!source) return;
-        const clusterId = feature.properties.cluster_id as number;
-        source.getClusterExpansionZoom(clusterId).then((zoom) => {
-          const geometry = feature.geometry as Point;
-          mapRef.easeTo({
-            center: [geometry.coordinates[0], geometry.coordinates[1]],
-            zoom: zoom + 1,
-          });
-        });
-        return;
-      }
-
-      const props = feature.properties as Record<string, unknown>;
-      const clickedId = String(props.id ?? "");
-      setSelectedStationId(selectedStationId === clickedId ? null : clickedId);
-    },
-    [mapRef, setSelectedStationId, selectedStationId],
-  );
-
-  useEffect(() => {
-    if (!mapRef) return;
-    const map = mapRef.getMap();
-
-    const handler = (e: MapMouseEvent & { features?: MapGeoJSONFeature[] }) => {
-      handleClick(e as MapLayerMouseEvent);
-    };
-
-    for (const layerId of interactiveLayers) {
-      map.on("click", layerId, handler);
-    }
-
-    const setCursor = () => { map.getCanvas().style.cursor = "pointer"; };
-    const resetCursor = () => { map.getCanvas().style.cursor = ""; };
-    for (const layerId of interactiveLayers) {
-      map.on("mouseenter", layerId, setCursor);
-      map.on("mouseleave", layerId, resetCursor);
-    }
-
-    return () => {
-      for (const layerId of interactiveLayers) {
-        map.off("click", layerId, handler);
-        map.off("mouseenter", layerId, setCursor);
-        map.off("mouseleave", layerId, resetCursor);
-      }
-    };
-  }, [mapRef, handleClick, interactiveLayers]);
-
-  const handleClosePopup = useCallback(() => {
-    setSelectedStationId(null);
-  }, [setSelectedStationId]);
 
   // Memoize the point paint object so a stable reference is passed to <Layer>.
   // Only `circle-color` varies between renders (the radius interpolation and
@@ -270,14 +305,6 @@ export function StationLayer({ stations, onPriceRange, cluster = true, selectedS
           />
         </Source>
       )}
-
-      {popup && (
-        <StationPopup
-          station={popup}
-          distanceKm={userLocation ? distanceKm(userLocation, popup.geometry.coordinates) : null}
-          onClose={handleClosePopup}
-        />
-      )}
     </>
   );
-}
+}, samePoints);
