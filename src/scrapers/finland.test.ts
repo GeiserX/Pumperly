@@ -207,7 +207,8 @@ describe("FinlandScraper", () => {
     } as Response);
 
     // Should not throw — just yields empty results
-    const { stations, prices } = await scraper.fetch();
+    const { stations, prices, complete } = await scraper.fetch();
+    expect(complete).toBe(false);
     expect(stations).toHaveLength(0);
     expect(prices).toHaveLength(0);
   });

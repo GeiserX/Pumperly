@@ -1,4 +1,4 @@
-import { BaseScraper, type RawFuelPrice, type RawStation } from "./base";
+import { BaseScraper, type FetchResult, type RawFuelPrice, type RawStation } from "./base";
 import type { FuelType } from "../types/station";
 
 // ---------------------------------------------------------------------------
@@ -100,10 +100,10 @@ export class FinlandScraper extends BaseScraper {
   readonly country = "FI";
   readonly source = "polttoaine";
 
-  async fetch(): Promise<{ stations: RawStation[]; prices: RawFuelPrice[] }> {
+  async fetch(): Promise<FetchResult> {
     // Step 1: Scrape city pages for stations and prices
     const stationMap = new Map<string, PolttoaineStation>();
-    await this.scrapeAllCityPages(stationMap);
+    const allCities = await this.scrapeAllCityPages(stationMap);
 
     console.log(`[${this.source}] Found ${stationMap.size} unique stations across all city pages`);
 
@@ -151,7 +151,7 @@ export class FinlandScraper extends BaseScraper {
     }
 
     console.log(`[${this.source}] Final: ${stations.length} stations, ${prices.length} prices`);
-    return { stations, prices };
+    return { stations, prices, complete: allCities && coordMap.size === stationMap.size };
   }
 
   /**
@@ -159,7 +159,7 @@ export class FinlandScraper extends BaseScraper {
    */
   private async scrapeAllCityPages(
     stationMap: Map<string, PolttoaineStation>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     let pagesScraped = 0;
 
     for (const page of CITY_PAGES) {
@@ -206,12 +206,13 @@ export class FinlandScraper extends BaseScraper {
           );
         }
       } catch {
-        // Skip failed pages silently
+        // A missing page leaves pagesScraped below the expected count.
       }
 
       // Rate limit: 100ms between requests
       await new Promise((r) => setTimeout(r, 100));
     }
+    return pagesScraped === CITY_PAGES.length;
   }
 
   /**

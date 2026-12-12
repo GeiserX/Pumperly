@@ -389,7 +389,8 @@ describe("SerbiaScraper", () => {
     });
 
     // Should not throw — just yields no prices
-    const { stations, prices } = await scraper.fetch();
+    const { stations, prices, complete } = await scraper.fetch();
+    expect(complete).toBe(false);
     expect(stations).toHaveLength(1);
     expect(prices).toHaveLength(0);
   });

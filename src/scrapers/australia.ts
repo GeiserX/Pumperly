@@ -131,7 +131,7 @@ export class AustraliaScraper extends BaseScraper {
           });
         }
 
-        if (prices.length === before || !/<\/rss>\s*$/i.test(xml)) complete = false;
+        if ((/<item\b/i.test(xml) && prices.length === before) || !/<\/rss>\s*$/i.test(xml)) complete = false;
 
         // Small delay between fuel type requests
         await new Promise((r) => setTimeout(r, 500));

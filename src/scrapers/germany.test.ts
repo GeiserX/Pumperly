@@ -238,6 +238,14 @@ describe("GermanyScraper", () => {
     expect(prices).toHaveLength(0);
   });
 
+  it("retries the same grid cell after a transient rate limit", async () => {
+    const { GermanyScraper } = await import("./germany");
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockImplementation(async () => Response.json({ stations: [] }));
+    expect((await new GermanyScraper().fetch()).complete).toBe(true);
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe(vi.mocked(fetch).mock.calls[1][0]);
+  });
+
   it("handles 503 rate limiting gracefully", async () => {
     const { GermanyScraper } = await import("./germany");
     const scraper = new GermanyScraper();

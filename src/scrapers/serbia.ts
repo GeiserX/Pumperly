@@ -1,4 +1,4 @@
-import { BaseScraper, type RawFuelPrice, type RawStation } from "./base";
+import { BaseScraper, type FetchResult, type RawFuelPrice, type RawStation } from "./base";
 import type { FuelType } from "../types/station";
 
 // ---------------------------------------------------------------------------
@@ -85,7 +85,7 @@ export class SerbiaScraper extends BaseScraper {
   readonly country = "RS";
   readonly source = "nis_cenagoriva";
 
-  async fetch(): Promise<{ stations: RawStation[]; prices: RawFuelPrice[] }> {
+  async fetch(): Promise<FetchResult> {
     // Step 1: Fetch station locations from NIS Gazprom map
     const nisStations = await this.fetchNISStations();
     console.log(`[${this.source}] Fetched ${nisStations.length} NIS/Gazprom stations`);
@@ -143,7 +143,7 @@ export class SerbiaScraper extends BaseScraper {
     }
 
     console.log(`[${this.source}] Combined: ${stations.length} stations, ${prices.length} prices`);
-    return { stations, prices };
+    return { stations, prices, complete: brandPrices.size === CENA_FUEL_PAGES.length };
   }
 
   /**
