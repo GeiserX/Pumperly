@@ -26,7 +26,11 @@ vi.mock("react-map-gl/maplibre", () => ({
   }),
   Marker: ({ children }: { children?: ReactNode }) => <>{children}</>,
 }));
-vi.mock("maplibre-gl", () => ({ setWorkerUrl: () => {} }));
+const worker = vi.hoisted(() => ({ url: "" }));
+vi.mock("maplibre-gl", () => ({
+  getVersion: () => "1.2.3",
+  setWorkerUrl: (url: string) => { worker.url = url; },
+}));
 vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
 vi.mock("./station-layer", () => ({
   StationLayer: ({ stations }: { stations: StationsGeoJSONCollection }) => (
@@ -38,6 +42,10 @@ vi.mock("./country-markers", () => ({ CountryMarkers: () => null }));
 vi.mock("./price-filter", () => ({ PriceFilter: () => <div data-testid="legend" /> }));
 vi.mock("@/lib/currency", () => ({ useCurrency: () => ({ currency: "EUR" }), useConvertedStations: <T,>(s: T) => s }));
 vi.mock("@/lib/theme", () => ({ useTheme: () => ({ mapStyle: "" }) }));
+
+it("uses the versioned worker on the first map load", () => {
+  expect(worker.url).toBe("/maplibre/1.2.3/maplibre-gl-worker.mjs");
+});
 
 describe("MapStatus", () => {
   // A failed station fetch with no route used to leave a bare street map that
