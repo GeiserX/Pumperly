@@ -26,18 +26,27 @@ export function cheapestNearby(
   features: StationGeoJSON[],
   from: [number, number],
   n = 3,
+  rates?: Record<string, number>,
 ): NearbyStation[] {
-  const priced = features.filter((f) => f.properties.price != null);
-  // Older servers lack priceEur. Compare only prices in the first priced
-  // station’s display currency if no server conversions are available.
-  const useEur = priced.some((f) => f.properties.priceEur != null);
-  const currency = priced[0]?.properties.currency;
-  const price = (f: StationGeoJSON) => useEur ? f.properties.priceEur! : f.properties.price!;
+  const priced = features.flatMap((station) => {
+    const { price, currency, priceEur } = station.properties;
+    if (price == null) return [];
+    // Normalize displayed prices with the same snapshot used for conversion,
+    // including stations already priced in the selected currency.
+    const rate = rates && (currency === "EUR" ? 1 : rates[currency]);
+    const eur = rate != null && Number.isFinite(rate) && rate > 0 ? price / rate : priceEur;
+    return [{ station, price, currency, eur }];
+  });
+  // Without any EUR comparisons, stay within a single display currency.
+  const useEur = priced.some((p) => p.eur != null);
   return priced
-    .filter((f) => useEur ? f.properties.priceEur != null : f.properties.currency === currency)
-    .map((station) => ({ station, distanceKm: distanceKm(from, station.geometry.coordinates) }))
-    .sort((a, b) => price(a.station) - price(b.station) || a.distanceKm - b.distanceKm)
-    .slice(0, n);
+    .filter((p) => useEur ? p.eur != null : p.currency === priced[0].currency)
+    .map(({ station, price, eur }) => ({
+      station, price: eur ?? price, distanceKm: distanceKm(from, station.geometry.coordinates),
+    }))
+    .sort((a, b) => a.price - b.price || a.distanceKm - b.distanceKm)
+    .slice(0, n)
+    .map(({ station, distanceKm }) => ({ station, distanceKm }));
 }
 
 /** A screen rectangle in px, as getBoundingClientRect gives it. */

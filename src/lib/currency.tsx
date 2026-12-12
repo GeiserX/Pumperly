@@ -87,7 +87,7 @@ export interface ExchangeRates {
  * Runtime guard for the /api/exchange-rates payload. The upstream is the ECB
  * feed proxied through our API; if `date` is missing the downstream
  * `new Date(rates.date + ...)` produces an Invalid Date, so we require a
- * string `date`, a string `base`, and a `rates` object before trusting it.
+ * string `date`, the EUR base, and a `rates` object before trusting it.
  */
 export function isValidExchangeRates(data: unknown): data is ExchangeRates {
   if (typeof data !== "object" || data === null) return false;
@@ -96,7 +96,7 @@ export function isValidExchangeRates(data: unknown): data is ExchangeRates {
     typeof d.rates === "object" &&
     d.rates !== null &&
     typeof d.date === "string" &&
-    typeof d.base === "string"
+    d.base === "EUR"
   );
 }
 
@@ -185,20 +185,19 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
       if (!rates) return false;
       const fromRate = from === "EUR" ? 1 : rates.rates[from];
       const toRate = currency === "EUR" ? 1 : rates.rates[currency];
-      return fromRate != null && toRate != null;
+      return Number.isFinite(fromRate) && fromRate > 0 && Number.isFinite(toRate) && toRate > 0;
     },
     [currency, rates],
   );
 
   const convert = useCallback(
     (price: number, from: string): number => {
-      if (from === currency || !rates) return price;
+      if (!rates || !canConvert(from)) return price;
       const fromRate = from === "EUR" ? 1 : rates.rates[from];
       const toRate = currency === "EUR" ? 1 : rates.rates[currency];
-      if (!fromRate || !toRate) return price; // rate unavailable — return as-is
       return (price / fromRate) * toRate;
     },
-    [currency, rates],
+    [currency, rates, canConvert],
   );
 
   const formatPrice = useCallback(

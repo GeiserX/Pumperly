@@ -29,7 +29,7 @@ interface NearbyCheapestProps {
  */
 export function NearbyCheapest({ userLocation, selectedFuel, onFlyTo, onLoaded }: NearbyCheapestProps) {
   const { t } = useI18n();
-  const { formatPrice, currency, ratesSettled } = useCurrency();
+  const { formatPrice, currency, rates, ratesSettled } = useCurrency();
   const [loaded, setLoaded] = useState<StationsGeoJSONCollection | null>(null);
   // Latest callback for the fetch callback and the report below, without
   // making it a dependency of either.
@@ -58,7 +58,10 @@ export function NearbyCheapest({ userLocation, selectedFuel, onFlyTo, onLoaded }
   }, [lat, lon, selectedFuel]);
 
   const converted = useConvertedStations(loaded ?? EMPTY);
-  const rows = useMemo(() => cheapestNearby(converted.features, userLocation, SHOWN), [converted, userLocation]);
+  const rows = useMemo(
+    () => cheapestNearby(converted.features, userLocation, SHOWN, rates?.rates),
+    [converted, userLocation, rates],
+  );
 
   // Report the ranked rows once per fetch so the map frames the list.
   // A station in another currency waits for the rate request to finish.
