@@ -63,7 +63,9 @@ jobs:
     name: build (strict)
     if: >-
       github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.event == 'push' &&
+      ((github.event.workflow_run.event == 'push' ||
+        (github.event.workflow_run.event == 'workflow_dispatch' &&
+         startsWith(github.event.workflow_run.display_title, 'Docker Publish refs/tags/v'))) &&
        github.event.workflow_run.head_repository.full_name == github.repository &&
        github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
@@ -121,7 +123,7 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          PUBLISHED_SHA: ${{ github.event.workflow_run.head_sha }}
+          PUBLISHED_SHA: ${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha || '' }}
         run: |
           version=$(awk '/^  image: drumsergio\/pumperly:/ {split($2, a, ":"); print a[2]}' docker/docker-compose.yml)
           bash .github/scripts/check-published-image.sh "$version"

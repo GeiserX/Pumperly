@@ -207,10 +207,10 @@ image:
   tag: "1.18.0"
 ```
 
-Then upgrade with your values file.
+Before upgrading, move any settings you want to keep from earlier `--set` flags into `my-values.yaml` or pass them again. `--reset-values` discards stored overrides and applies your file over the new chart defaults. This clears an old image pin even if the file is now empty.
 
 ```bash
-helm upgrade pumperly pumperly/pumperly -f my-values.yaml
+helm upgrade pumperly pumperly/pumperly --reset-values -f my-values.yaml
 ```
 
 What the chart does during an upgrade:
@@ -226,7 +226,7 @@ For the chart's other values, see [Run on Kubernetes with Helm](../getting-start
 
 ### Helm chart releases { #helm-chart-releases }
 
-The chart is versioned on its own, in [`charts/pumperly/Chart.yaml`](https://github.com/GeiserX/Pumperly/blob/main/charts/pumperly/Chart.yaml). Each automatic app release increments the chart patch version and sets both `appVersion` and the default `image.tag` to the new app version. After Docker Publish succeeds, chart-releaser publishes the chart from the tagged commit.
+The chart is versioned on its own, in [`charts/pumperly/Chart.yaml`](https://github.com/GeiserX/Pumperly/blob/main/charts/pumperly/Chart.yaml). Each automatic app release increments the chart patch version and sets both `appVersion` and the default `image.tag` to the new app version. After Docker Publish succeeds, the workflow checks the current chart on `main`, including any chart changes merged during the build. It publishes only when the image for that chart's `appVersion` is available.
 
 A chart-only change can ship separately. Give it a new chart version when merging it to `main`. The publisher skips versions that already exist.
 
