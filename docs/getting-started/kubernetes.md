@@ -53,7 +53,7 @@ ingress:
           pathType: Prefix
 ```
 
-- The chart pins the app image to its `appVersion`. To override it, set `image.tag` to a [release version](https://github.com/GeiserX/Pumperly/releases) without the `v`.
+- The release workflow keeps the default `image.tag` in sync with the chart’s `appVersion`. To override it, set `image.tag` to a [release version](https://github.com/GeiserX/Pumperly/releases) without the `v`.
 - Every value under `config` is a string. The chart's schema rejects numbers and booleans there. With `--set`, use `--set-string`, for example `--set-string config.evEnabled=0`.
 - The database password is generated on first install, 24 random characters, and kept across upgrades. Set `postgis.auth.password` only if you want to choose it.
 
@@ -127,7 +127,7 @@ The full [`values.yaml`](https://github.com/GeiserX/Pumperly/blob/main/charts/pu
 | Value | Default | Sets |
 |---|---|---|
 | `image.repository` | `drumsergio/pumperly` | The app image. |
-| `image.tag` | Chart `appVersion` | The app and migration image version. |
+| `image.tag` | Matches `appVersion` | The app and migration image version. |
 | `replicaCount` | `1` | Keep it at 1. The scrapers run inside the app, so a second replica scrapes every source twice. |
 | `deploymentStrategy.type` | `Recreate` | Stops the old pod before the new one starts, so two scheduler copies never overlap. |
 | `config.defaultCountry` | `"ES"` | `PUMPERLY_DEFAULT_COUNTRY` |
