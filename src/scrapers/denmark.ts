@@ -90,7 +90,7 @@ const DRIVSTOFF_FUEL_MAP: ReadonlyMap<number, FuelType> = new Map([
   [4, "B7"],         // Frigårdsdiesel
   [7, "HVO"],        // HVO 100
   [8, "E5"],         // 92 Oktan (Denmark-specific)
-  [9, "E10"],        // E-85
+  // Skip 9 (E-85), which has no supported fuel type.
   [47, "E5_PREMIUM"],// 100 Oktan (Denmark-specific)
 ]);
 

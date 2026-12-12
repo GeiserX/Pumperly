@@ -41,6 +41,7 @@ describe("AustriaScraper", () => {
         prices: [
           { fuelType: "DIE", amount: 1.459, label: "Diesel" },
           { fuelType: "SUP", amount: 1.599, label: "Super" },
+          { fuelType: "GAS", amount: 1.299, label: "CNG" },
         ],
         open: true,
       },
@@ -64,6 +65,8 @@ describe("AustriaScraper", () => {
     const dieselPrice = prices.find(
       (p) => p.stationExternalId === "101" && p.fuelType === "B7",
     );
+    expect(prices).toContainEqual(expect.objectContaining({ fuelType: "CNG", price: 1.299 }));
+    expect(prices.some((p) => p.fuelType === "E10")).toBe(false);
     expect(dieselPrice).toBeDefined();
     expect(dieselPrice!.price).toBeCloseTo(1.459, 3);
     expect(dieselPrice!.currency).toBe("EUR");
