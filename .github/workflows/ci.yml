@@ -7,13 +7,18 @@ on:
     paths:
       - 'src/**'
       - 'prisma/**'
+      - 'prisma.config.ts'
+      - 'scripts/**'
+      - 'public/**'
       - 'package.json'
       - 'package-lock.json'
       - 'tsconfig.json'
       - 'next.config.*'
+      - 'eslint.config.*'
       - 'vitest.config.*'
       - 'vitest.integration.config.*'
       - 'docker/**'
+      - '.github/workflows/auto-tag.yml'
       - '.github/workflows/ci.yml'
   # Every PR runs this workflow, so "CI Summary" can be a required check. The
   # changes job decides whether the heavy jobs run; on a docs-only PR they are
@@ -53,13 +58,18 @@ jobs:
             code:
               - 'src/**'
               - 'prisma/**'
+              - 'prisma.config.ts'
+              - 'scripts/**'
+              - 'public/**'
               - 'package.json'
               - 'package-lock.json'
               - 'tsconfig.json'
               - 'next.config.*'
+              - 'eslint.config.*'
               - 'vitest.config.*'
               - 'vitest.integration.config.*'
               - 'docker/**'
+              - '.github/workflows/auto-tag.yml'
               - '.github/workflows/ci.yml'
 
   lint:
