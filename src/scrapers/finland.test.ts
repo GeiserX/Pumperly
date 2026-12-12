@@ -96,7 +96,8 @@ describe("FinlandScraper", () => {
       return { ok: true, text: async () => "<html></html>" } as Response;
     });
 
-    const { stations, prices } = await scraper.fetch();
+    const { stations, prices, complete } = await scraper.fetch();
+    expect(complete).toBe(true);
 
     expect(stations).toHaveLength(2);
 
@@ -143,6 +144,26 @@ describe("FinlandScraper", () => {
     expect(partial.stations).toHaveLength(1);
   });
 
+  it.each([
+    '<tr><td><a href="?cmd=map&id=2">Map',
+    '<tr><td><a href="?cmd=map&id=2">Map</a>Station B</td></tr></table>',
+    "",
+  ])("keeps parsed rows but defers cleanup for an incomplete city table ending in %j", async (tail) => {
+    const { FinlandScraper } = await import("./finland");
+    const row = '<tr><td><a href="?cmd=map&id=1">Map</a>Station A</td>' +
+      '<td>01.01.</td><td>1.50</td><td>-</td><td>-</td></tr>';
+    vi.mocked(fetch).mockResolvedValueOnce(new Response("<table>" + row + tail))
+      .mockImplementation(async (input) => new Response(String(input).includes("cmd=map")
+        ? "new google.maps.LatLng(60, 25)"
+        : "<table><tr><td>Station C</td><td>01.01.</td><td class=Hinnat>1.60</td><td>-</td><td>-</td></tr></table>"));
+
+    const result = await new FinlandScraper().fetch();
+    expect(result.stations.map((s) => s.externalId)).toEqual(["fi-1"]);
+    expect(result.prices).toHaveLength(1);
+    expect(result.complete).toBe(false);
+    expect(result.failedStationIds).toBeUndefined();
+  });
+
   it("skips stations without map link (no coordinates possible)", async () => {
     const { FinlandScraper } = await import("./finland");
     const scraper = new FinlandScraper();
@@ -165,7 +186,8 @@ describe("FinlandScraper", () => {
       text: async () => htmlNoLink,
     } as Response);
 
-    const { stations } = await scraper.fetch();
+    const { stations, complete } = await scraper.fetch();
+    expect(complete).toBe(true);
     expect(stations).toHaveLength(0);
   });
 
