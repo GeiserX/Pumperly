@@ -115,17 +115,19 @@ export class GreeceScraper extends BaseScraper {
         const url = `${BASE_URL}?dev=${DEV}&lat=${lat}&long=${lon}&f=${fuelQuery.f}&b=0&d=30&p=0&dSig=${encodeURIComponent(DSIG)}&iLoc=unknown&apkSig=${encodeURIComponent(APKSIG)}`;
 
         try {
-          const res = await fetch(url, {
+          const request = () => fetch(url, {
             headers: { Accept: "application/xml", "User-Agent": "Dalvik/2.1.0 (Linux; U; Android 13)" },
             signal: AbortSignal.timeout(15_000),
           });
 
+          let res = await request();
+          if (res.status === 429) {
+            await res.body?.cancel().catch(() => {});
+            await new Promise((r) => setTimeout(r, 5_000));
+            res = await request();
+          }
           if (!res.ok) {
             complete = false;
-            if (res.status === 429) {
-              await new Promise((r) => setTimeout(r, 5_000));
-              continue;
-            }
             continue;
           }
 
