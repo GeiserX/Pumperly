@@ -1,3 +1,4 @@
+import type { NextRequest } from "next/server";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("next/server", () => ({
@@ -144,6 +145,28 @@ describe("route API", () => {
 
     expect(response.status).toBe(502);
     expect(response.data.error).toBe("Routing service unavailable");
+  });
+
+  it.each([true, false])("silences an AbortError only when the client cancelled (cancelled=%s)", async (cancelled) => {
+    const { getRoutes } = await import("@/lib/valhalla");
+    const { POST } = await import("./route");
+    const controller = new AbortController();
+    const request = makeRequest({ origin: [1, 2], destination: [3, 4] });
+    request.signal = controller.signal;
+    vi.mocked(getRoutes).mockImplementationOnce(async () => {
+      if (cancelled) controller.abort();
+      throw new DOMException("Aborted", "AbortError");
+    });
+
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await POST(request as NextRequest);
+      expect(log).toHaveBeenCalledTimes(cancelled ? 0 : 1);
+      expect(response.status).toBe(cancelled ? 499 : 502);
+      if (cancelled) expect(response.body).toBeNull();
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("returns 502 when valhalla throws", async () => {
