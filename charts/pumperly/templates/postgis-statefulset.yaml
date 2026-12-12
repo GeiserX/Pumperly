@@ -84,7 +84,7 @@ spec:
                 - -U
                 - {{ .Values.postgis.auth.username }}
                 - -d
-                - {{ .Values.postgis.auth.database }}
+                - {{ .Values.postgis.auth.database | quote }}
             initialDelaySeconds: 30
             periodSeconds: 10
             timeoutSeconds: 5
@@ -96,7 +96,7 @@ spec:
                 - -U
                 - {{ .Values.postgis.auth.username }}
                 - -d
-                - {{ .Values.postgis.auth.database }}
+                - {{ .Values.postgis.auth.database | quote }}
             initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 5

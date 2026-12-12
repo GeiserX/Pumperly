@@ -37,3 +37,13 @@ jobs:
             --set postgis.enabled=false --set-string externalDatabase.host=db \
             --set-string 'externalDatabase.user=u s,externalDatabase.password=a b+c,externalDatabase.database=d b' |
             grep -F 'DATABASE_URL: "postgresql://u%20s:a%20b%2Bc@db:5432/d%20b"'
+
+      - name: Reject database names that change when parsed from a URL
+        run: |
+          for key in postgis.auth.database externalDatabase.database; do
+            if error=$(helm template test charts/pumperly --set-string "$key=d+b" 2>&1 >/dev/null); then
+              echo "Expected the schema to reject a plus sign in $key"
+              exit 1
+            fi
+            grep -qi 'pattern' <<< "$error" || { echo "$error"; exit 1; }
+          done
