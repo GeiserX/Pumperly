@@ -1,5 +1,11 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+
+const language = vi.hoisted(() => ({ locale: null as "fr" | "de" | null }));
+afterEach(() => {
+  language.locale = null;
+  vi.unstubAllGlobals();
+});
 
 // i18n: echo the key back so we can assert on stable identifiers. Keep the
 // real LOCALES table so the language selects render like production.
@@ -7,7 +13,11 @@ vi.mock("@/lib/i18n", async () => {
   const actual = await vi.importActual<typeof import("@/lib/i18n")>("@/lib/i18n");
   return {
     LOCALES: actual.LOCALES,
-    useI18n: () => ({ t: (k: string) => k, locale: "es", setLocale: () => {} }),
+    useI18n: () => ({
+      t: (k: string) => language.locale ? actual.translations[language.locale][k] : k,
+      locale: language.locale ?? "es",
+      setLocale: () => {},
+    }),
   };
 });
 
@@ -77,6 +87,24 @@ describe("Navbar", () => {
     for (const literal of ["Dark mode", "Light mode", "Support", "Privacy Policy", "Terms of Service", "Data Sources", "Useful tools"]) {
       expect(screen.queryByText(literal)).not.toBeInTheDocument();
     }
+  });
+
+  it.each([
+    ["fr", "Gazole renouvelable (HVO)"],
+    ["de", "Erneuerbarer Diesel (HVO)"],
+  ] as const)("uses a short mobile label and full %s fuel options", (locale, label) => {
+    vi.stubGlobal("innerWidth", 390);
+    language.locale = locale;
+    const change = vi.fn();
+    render(<Navbar selectedFuel="HVO" onFuelChange={change} geoState="idle" onGeolocate={() => {}} />);
+    const option = screen.getByRole("option", { name: label, selected: true });
+    const select = option.closest("select")!;
+    expect(select).toHaveClass("max-sm:text-transparent");
+    const code = screen.getByText("HVO");
+    expect(code).toHaveClass("sm:hidden", "pointer-events-none");
+    expect(code).toHaveAttribute("aria-hidden", "true");
+    fireEvent.change(select, { target: { value: "B7" } });
+    expect(change).toHaveBeenCalledWith("B7");
   });
 
   it("names the fuel picker and lists each fuel by its translation key", () => {
