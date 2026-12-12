@@ -2003,7 +2003,7 @@
 <p>This page explains the EV layer: what it shows, what a charger's popup holds, and how charging stations along a route work. The map and route controls themselves are described in <a href="../map/">The map</a> and <a href="../routes/">Planning a route</a>.</p>
 <p><img alt="The EV layer in Berlin. Chargers are grey dots, and the side panel lists the chargers along the route with their detours." src="../../images/screenshots/ev-chargers.png" /></p>
 <h2 id="turning-on-the-ev-layer">Turning on the EV layer<a class="headerlink" href="#turning-on-the-ev-layer" title="Permanent link">&para;</a></h2>
-<p>Pick <strong>EV Charging</strong> in the fuel selector, under the <strong>Electric</strong> group. Its code is <code>EV</code>. The map then shows charging stations instead of fuel stations.</p>
+<p>Pick <strong>EV charging</strong> in the fuel selector, under the <strong>Electric</strong> group. Its code is <code>EV</code>. The map then shows charging stations instead of fuel stations.</p>
 <p>An operator can make it the first layer visitors see with <a href="../../reference/environment-variables/#pumperly_default_fuel"><code>PUMPERLY_DEFAULT_FUEL=EV</code></a>.</p>
 <h2 id="what-the-ev-layer-shows">What the EV layer shows<a class="headerlink" href="#what-the-ev-layer-shows" title="Permanent link">&para;</a></h2>
 <p>Pumperly keeps a type on every station: a fuel station, an EV charger, or both. The EV layer shows every station of the second and third kind inside the visible area.</p>
@@ -2130,7 +2130,7 @@
 <p>A charger link must carry <code>fuel=EV</code>. The map only loads chargers on the EV layer, so a link without it opens a fuel layer where the charger never loads. The <strong>Copy link</strong> and <strong>Share</strong> buttons add it for you. <a href="../links/#the-ev-rule">The EV rule</a> explains it in full.</p>
 <h2 id="summary">Summary<a class="headerlink" href="#summary" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Pick <strong>EV Charging</strong> (<code>EV</code>) in the fuel selector to see chargers.</li>
+<li>Pick <strong>EV charging</strong> (<code>EV</code>) in the fuel selector to see chargers.</li>
 <li>The EV layer shows every charger in view. German chargers have ad-hoc prices per kWh and are coloured by price. Chargers elsewhere are grey, with no legend or price slider.</li>
 <li>A charger's popup shows the operator, the address, the city, the highest power in kW, and for priced chargers the price per kWh and any session or per-minute fees. There are no connectors or live availability.</li>
 <li>Along a route, detours and the detour filter work as usual. Price sorting and the Cheapest and Balanced badges use the priced chargers.</li>

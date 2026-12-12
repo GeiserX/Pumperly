@@ -10,26 +10,26 @@ The core codes, such as `E5`, `E10`, `B7`, `B10`, `LPG`, `CNG`, `LNG` and `H2`, 
 
 ## All codes
 
-| Code | Label in the app | Category | What it is |
+| Code | English label | Category | What it is |
 | --- | --- | --- | --- |
-| `B7` | Diesel (A) | diesel | Standard road diesel, up to 7% biodiesel. |
-| `B7_PREMIUM` | Diesel Premium | diesel | A brand's premium diesel, such as the "plus" grades. |
+| `B7` | Diesel | diesel | Standard road diesel, up to 7% biodiesel. |
+| `B7_PREMIUM` | Premium diesel | diesel | A brand's premium diesel, such as the "plus" grades. |
 | `B10` | Diesel B10 | diesel | Diesel with up to 10% biodiesel. |
-| `B_AGRICULTURAL` | Diesel B (Agrícola) | diesel | Spain's gasóleo B, the dyed diesel for farm and off-road use. |
-| `HVO` | Diesel Renovable (HVO) | diesel | Hydrotreated vegetable oil, a renewable diesel. |
-| `E5` | Gasolina 95 | gasoline | 95-octane petrol, up to 5% ethanol. |
-| `E5_PREMIUM` | Gasolina 95 Premium | gasoline | A brand's premium petrol. Sources also map 100-octane grades here. |
-| `E10` | Gasolina 95 E10 | gasoline | 95-octane petrol, up to 10% ethanol. |
-| `E5_98` | Gasolina 98 | gasoline | 98-octane petrol, up to 5% ethanol. |
-| `E98_E10` | Gasolina 98 E10 | gasoline | 98-octane petrol, up to 10% ethanol. |
-| `LPG` | GLP / Autogas | gas | Liquefied petroleum gas. |
-| `CNG` | GNC | gas | Compressed natural gas, including biomethane sold as CNG. |
-| `LNG` | GNL | gas | Liquefied natural gas, mostly for trucks. |
-| `H2` | Hidrógeno | hydrogen | Hydrogen for fuel-cell vehicles. |
-| `EV` | EV Charging | electric | Electric vehicle charge points. Priced per kWh where the source publishes it. See [below](<#ev>). |
+| `B_AGRICULTURAL` | Agricultural diesel (B) | diesel | Spain's gasóleo B, the dyed diesel for farm and off-road use. |
+| `HVO` | Renewable diesel (HVO) | diesel | Hydrotreated vegetable oil, a renewable diesel. |
+| `E5` | Petrol 95 | gasoline | 95-octane petrol, up to 5% ethanol. |
+| `E5_PREMIUM` | Premium petrol 95 | gasoline | A brand's premium petrol. Sources also map 100-octane grades here. |
+| `E10` | Petrol 95 E10 | gasoline | 95-octane petrol, up to 10% ethanol. |
+| `E5_98` | Petrol 98 | gasoline | 98-octane petrol, up to 5% ethanol. |
+| `E98_E10` | Petrol 98 E10 | gasoline | 98-octane petrol, up to 10% ethanol. |
+| `LPG` | LPG / Autogas | gas | Liquefied petroleum gas. |
+| `CNG` | CNG | gas | Compressed natural gas, including biomethane sold as CNG. |
+| `LNG` | LNG | gas | Liquefied natural gas, mostly for trucks. |
+| `H2` | Hydrogen | hydrogen | Hydrogen for fuel-cell vehicles. |
+| `EV` | EV charging | electric | Electric vehicle charge points. Priced per kWh where the source publishes it. See [below](<#ev>). |
 | `ADBLUE` | AdBlue | other | Diesel exhaust fluid, the urea solution diesel engines inject into their exhaust. |
 
-The labels are fixed strings. They show as written in every language the app supports. Only the category headings in the fuel picker are translated.
+The picker translates both fuel names and category headings. The codes stay the same in every language.
 
 A source's own fuel names are mapped onto these codes inside each scraper. For example, Spain's "Precio Gasoleo B" becomes `B_AGRICULTURAL`, and Italy's "Metano" becomes `CNG`. Two different products from one source can land on the same code: Italy maps both "Gasolio" and "Gasolio Alpino" to `B7`. [How scrapers work](<https://geiserx.github.io/Pumperly/data/how-scrapers-work/index.md>) covers the mapping.
 
@@ -42,7 +42,7 @@ The fuel picker groups the codes under six headings, in this order:
 | Category key | Heading (English) | Codes |
 | --- | --- | --- |
 | `diesel` | Diesel | `B7`, `B7_PREMIUM`, `B10`, `B_AGRICULTURAL`, `HVO` |
-| `gasoline` | Gasoline | `E5`, `E5_PREMIUM`, `E10`, `E5_98`, `E98_E10` |
+| `gasoline` | Petrol | `E5`, `E5_PREMIUM`, `E10`, `E5_98`, `E98_E10` |
 | `gas` | Gas | `LPG`, `CNG`, `LNG` |
 | `hydrogen` | Hydrogen | `H2` |
 | `electric` | Electric | `EV` |

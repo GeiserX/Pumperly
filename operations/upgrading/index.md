@@ -272,16 +272,16 @@ Open the site in a browser and look at the map itself. Move to a country you ena
 
 If you see only the background:
 
-- Open the browser's developer tools and look for a failed request for `maplibre-gl-worker.mjs` or `maplibre-gl-shared.mjs`.
-- Check that both worker files answer with HTTP 200 and a JavaScript content type:
+- Open the **Network** panel in the browser's developer tools, reload the map and filter for `maplibre-gl-worker.mjs`. Copy the full request URL. Its path is `/maplibre/<version>/maplibre-gl-worker.mjs`, where `<version>` is the MapLibre version shipped with the app.
+- Paste the URL at the prompt and check for HTTP 200 and a JavaScript content type:
 
   ```
-  curl -sI https://pumperly.example.com/maplibre/maplibre-gl-worker.mjs
-  curl -sI https://pumperly.example.com/maplibre/maplibre-gl-shared.mjs
+  read -r -p "Worker URL: " worker_url
+  curl -sI "$worker_url"
   ```
 
   A 404, or an HTML content type, means the worker cannot start. Check whether a reverse proxy or cache in front of Pumperly rewrites or blocks `/maplibre/`.
-- If the files load and the map is still empty, report it with the console output. See [Reporting a bug](<https://geiserx.github.io/Pumperly/operations/troubleshooting/index.md#reporting-a-bug>).
+- If the worker loads and the map is still empty, report it with the console output. See [Reporting a bug](<https://geiserx.github.io/Pumperly/operations/troubleshooting/index.md#reporting-a-bug>).
 
 ### 3\. The data is fresh
 

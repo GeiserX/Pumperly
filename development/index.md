@@ -174,37 +174,32 @@ TypeScript runs in strict mode. Validate API input with [Zod](<https://zod.dev/>
 
 ## Translations
 
-The interface ships in 17 languages. Every string lives in one file, [`src/lib/i18n.tsx`](<https://github.com/GeiserX/Pumperly/blob/main/src/lib/i18n.tsx>), with no separate JSON files. Components read a string with `t("key")` from the `useI18n()` hook.
+Each of the 17 languages has a TypeScript dictionary in [`src/lib/dictionaries/`](<https://github.com/GeiserX/Pumperly/tree/main/src/lib/dictionaries>). The map and privacy pages load the selected dictionary on the server and pass it to `I18nProvider`. Components get `t` from `useI18n()` in [`src/lib/i18n.tsx`](<https://github.com/GeiserX/Pumperly/blob/main/src/lib/i18n.tsx>).
 
 ### Add or change a string
 
-The `translations` object in `i18n.tsx` holds one map per language, from `es` to `ca`. Each map pairs a key, such as `"search.origin"`, with the text in that language.
+1. Add the key to every dictionary, or update the existing translations. For example, `"search.origin"` maps to `"Origen"` in `es.ts` and `"Origin"` in `en.ts`. Keep placeholders such as `{name}` in every translation.
+2. Use the key in the component with `t("search.origin")`. If the active dictionary lacks the key, `t()` returns the key itself. It never looks up individual keys in Spanish.
+3. Run `npx vitest run src/lib/i18n.test.ts`. The completeness test fails if any dictionary has a different set of keys from `es.ts` or contains an empty or whitespace-only value.
 
-1. Add the key and its Spanish text to the `es` map. Spanish is the fallback for every other language.
-2. Add the same key to each of the other 16 maps, with the text in that language.
-3. Use it in the component as `t("search.origin")`.
-
-> [!WARNING]
->
-> **A missing key does not fail anything**
->
-> `t()` looks the key up in the current language, then in Spanish, then returns the key itself. A key you forget in one language shows Spanish text to those users. A key missing from Spanish too shows the raw key, such as `search.origin`, on screen. TypeScript, the tests and the build all pass either way. Check each map by eye before you open the pull request.
+The server and the standalone browser provider both try Spanish if the selected dictionary fails to load. The page language follows the loaded text, and the saved preference stays the same. If neither dictionary loads, the page displays the keys.
 
 ### Add a language
 
-A language touches more than the `translations` object. Every step below names a place in the code:
+Use a two-letter lowercase code. The tests check the format and the language switch recognises a two-letter path prefix.
 
 | Step | File | What to add |
 | --- | --- | --- |
-| 1 | [`src/lib/i18n.tsx`](<https://github.com/GeiserX/Pumperly/blob/main/src/lib/i18n.tsx>) | The code in the `Locale` type. |
-| 2 | same | An entry in `LOCALES`: the code, the language's own name and a two-letter flag code. This list fills the language picker. |
-| 3 | same | A full map in `translations`, with every key the `es` map has. |
-| 4 | [`src/lib/og-translations.ts`](<https://github.com/GeiserX/Pumperly/blob/main/src/lib/og-translations.ts>) | An entry in `OG_TRANSLATIONS`: the page title, the description, the subtitle of the link preview image and the Open Graph locale, such as `ca_ES`. |
-| 5 | [`src/app/layout.tsx`](<https://github.com/GeiserX/Pumperly/blob/main/src/app/layout.tsx>) | The code in the `inLanguage` list of the JSON-LD block. |
+| 1 | [`src/lib/i18n.tsx`](<https://github.com/GeiserX/Pumperly/blob/main/src/lib/i18n.tsx>) | Add the code to the `Locale` type. |
+| 2 | Same file | Add a `LOCALES` entry with the code, the language's own name and a two-letter uppercase flag code for the language picker. |
+| 3 | `src/lib/dictionaries/<code>.ts` | Create the module using [`es.ts`](<https://github.com/GeiserX/Pumperly/blob/main/src/lib/dictionaries/es.ts>) as a template. Translate every value and export the dictionary as the default export. |
+| 4 | [`src/lib/dictionaries/index.ts`](<https://github.com/GeiserX/Pumperly/blob/main/src/lib/dictionaries/index.ts>) | Register the module in `loaders` with a dynamic import, following the pattern `ca: () => import("./ca")`. |
+| 5 | [`src/lib/og-translations.ts`](<https://github.com/GeiserX/Pumperly/blob/main/src/lib/og-translations.ts>) | Add the page title, description, link preview image subtitle and Open Graph locale (such as `ca_ES`) to `OG_TRANSLATIONS`. |
+| 6 | [`src/app/layout.tsx`](<https://github.com/GeiserX/Pumperly/blob/main/src/app/layout.tsx>) | Add the code to the JSON-LD `inLanguage` list by hand. |
 
-The code must be two lowercase letters. The tests check this, and the language switch in `i18n.tsx` only recognises a two-letter path prefix.
+The keys of `OG_TRANSLATIONS` define `SUPPORTED_LOCALES`. Middleware uses that list for language detection and `/<code>` paths. The sitemap and `hreflang` alternates use it too.
 
-Step 4 is the one that turns the language on for visitors. `SUPPORTED_LOCALES` is built from the keys of `OG_TRANSLATIONS`. The middleware uses it to pick a visitor's language from the `Accept-Language` header and to accept `/<code>` paths. The sitemap and the `hreflang` alternates list one URL per entry in it. Once step 1 is in, TypeScript refuses to build until steps 3 and 4 have an entry for the new code, because both objects are typed by `Locale`. It does not check that the step 3 map has every key. It does not enforce step 5 either: that list is kept by hand, and today it lacks `ca`.
+Run `npx tsc --noEmit` to check that `loaders` and `OG_TRANSLATIONS` cover every `Locale`. Run `npx vitest run src/lib/i18n.test.ts` to check the new dictionary's keys and values.
 
 ## Database changes
 

@@ -20,7 +20,7 @@ sequenceDiagram
 ```
 
 - The browser starts asking after 2 characters and waits for a 300 ms pause in typing.
-- It sends the current map centre as `lat` and `lon`. Photon then ranks places near what the visitor is looking at higher.
+- When the map centre is available, the browser rounds its coordinates to one decimal place (about 11 km in latitude) before sending them as `lat` and `lon`. Photon then ranks places near what the visitor is looking at higher.
 - Pumperly asks Photon for 5 results and waits at most 5 seconds.
 - An error page from Photon, or a body that is not JSON, becomes an empty list. A timeout or a refused connection makes `/api/geocode` answer `502`.
 - Answers may be cached by a proxy for 5 minutes. The response carries `Cache-Control: public, s-maxage=300`.

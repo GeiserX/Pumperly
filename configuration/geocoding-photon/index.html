@@ -2092,7 +2092,7 @@
     A--&gt;&gt;B: up to 5 results: name, city, state, country, coordinates</code></pre>
 <ul>
 <li>The browser starts asking after 2 characters and waits for a 300 ms pause in typing.</li>
-<li>It sends the current map centre as <code>lat</code> and <code>lon</code>. Photon then ranks places near what the visitor is looking at higher.</li>
+<li>When the map centre is available, the browser rounds its coordinates to one decimal place (about 11 km in latitude) before sending them as <code>lat</code> and <code>lon</code>. Photon then ranks places near what the visitor is looking at higher.</li>
 <li>Pumperly asks Photon for 5 results and waits at most 5 seconds.</li>
 <li>An error page from Photon, or a body that is not JSON, becomes an empty list. A timeout or a refused connection makes <code>/api/geocode</code> answer <code>502</code>.</li>
 <li>Answers may be cached by a proxy for 5 minutes. The response carries <code>Cache-Control: public, s-maxage=300</code>.</li>

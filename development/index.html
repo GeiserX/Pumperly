@@ -2803,20 +2803,16 @@
 </code></pre></div>
 <p>TypeScript runs in strict mode. Validate API input with <a href="https://zod.dev/">Zod</a>, as the existing routes do. User-facing text goes through the translation helpers in <code>src/lib/i18n.tsx</code>, never as a hard-coded string.</p>
 <h2 id="translations">Translations<a class="headerlink" href="#translations" title="Permanent link">&para;</a></h2>
-<p>The interface ships in 17 languages. Every string lives in one file, <a href="https://github.com/GeiserX/Pumperly/blob/main/src/lib/i18n.tsx"><code>src/lib/i18n.tsx</code></a>, with no separate JSON files. Components read a string with <code>t("key")</code> from the <code>useI18n()</code> hook.</p>
+<p>Each of the 17 languages has a TypeScript dictionary in <a href="https://github.com/GeiserX/Pumperly/tree/main/src/lib/dictionaries"><code>src/lib/dictionaries/</code></a>. The map and privacy pages load the selected dictionary on the server and pass it to <code>I18nProvider</code>. Components get <code>t</code> from <code>useI18n()</code> in <a href="https://github.com/GeiserX/Pumperly/blob/main/src/lib/i18n.tsx"><code>src/lib/i18n.tsx</code></a>.</p>
 <h3 id="add-or-change-a-string">Add or change a string<a class="headerlink" href="#add-or-change-a-string" title="Permanent link">&para;</a></h3>
-<p>The <code>translations</code> object in <code>i18n.tsx</code> holds one map per language, from <code>es</code> to <code>ca</code>. Each map pairs a key, such as <code>"search.origin"</code>, with the text in that language.</p>
 <ol>
-<li>Add the key and its Spanish text to the <code>es</code> map. Spanish is the fallback for every other language.</li>
-<li>Add the same key to each of the other 16 maps, with the text in that language.</li>
-<li>Use it in the component as <code>t("search.origin")</code>.</li>
+<li>Add the key to every dictionary, or update the existing translations. For example, <code>"search.origin"</code> maps to <code>"Origen"</code> in <code>es.ts</code> and <code>"Origin"</code> in <code>en.ts</code>. Keep placeholders such as <code>{name}</code> in every translation.</li>
+<li>Use the key in the component with <code>t("search.origin")</code>. If the active dictionary lacks the key, <code>t()</code> returns the key itself. It never looks up individual keys in Spanish.</li>
+<li>Run <code>npx vitest run src/lib/i18n.test.ts</code>. The completeness test fails if any dictionary has a different set of keys from <code>es.ts</code> or contains an empty or whitespace-only value.</li>
 </ol>
-<div class="admonition warning">
-<p class="admonition-title">A missing key does not fail anything</p>
-<p><code>t()</code> looks the key up in the current language, then in Spanish, then returns the key itself. A key you forget in one language shows Spanish text to those users. A key missing from Spanish too shows the raw key, such as <code>search.origin</code>, on screen. TypeScript, the tests and the build all pass either way. Check each map by eye before you open the pull request.</p>
-</div>
+<p>The server and the standalone browser provider both try Spanish if the selected dictionary fails to load. The page language follows the loaded text, and the saved preference stays the same. If neither dictionary loads, the page displays the keys.</p>
 <h3 id="add-a-language">Add a language<a class="headerlink" href="#add-a-language" title="Permanent link">&para;</a></h3>
-<p>A language touches more than the <code>translations</code> object. Every step below names a place in the code:</p>
+<p>Use a two-letter lowercase code. The tests check the format and the language switch recognises a two-letter path prefix.</p>
 <table>
 <thead>
 <tr>
@@ -2829,32 +2825,37 @@
 <tr>
 <td>1</td>
 <td><a href="https://github.com/GeiserX/Pumperly/blob/main/src/lib/i18n.tsx"><code>src/lib/i18n.tsx</code></a></td>
-<td>The code in the <code>Locale</code> type.</td>
+<td>Add the code to the <code>Locale</code> type.</td>
 </tr>
 <tr>
 <td>2</td>
-<td>same</td>
-<td>An entry in <code>LOCALES</code>: the code, the language's own name and a two-letter flag code. This list fills the language picker.</td>
+<td>Same file</td>
+<td>Add a <code>LOCALES</code> entry with the code, the language's own name and a two-letter uppercase flag code for the language picker.</td>
 </tr>
 <tr>
 <td>3</td>
-<td>same</td>
-<td>A full map in <code>translations</code>, with every key the <code>es</code> map has.</td>
+<td><code>src/lib/dictionaries/&lt;code&gt;.ts</code></td>
+<td>Create the module using <a href="https://github.com/GeiserX/Pumperly/blob/main/src/lib/dictionaries/es.ts"><code>es.ts</code></a> as a template. Translate every value and export the dictionary as the default export.</td>
 </tr>
 <tr>
 <td>4</td>
-<td><a href="https://github.com/GeiserX/Pumperly/blob/main/src/lib/og-translations.ts"><code>src/lib/og-translations.ts</code></a></td>
-<td>An entry in <code>OG_TRANSLATIONS</code>: the page title, the description, the subtitle of the link preview image and the Open Graph locale, such as <code>ca_ES</code>.</td>
+<td><a href="https://github.com/GeiserX/Pumperly/blob/main/src/lib/dictionaries/index.ts"><code>src/lib/dictionaries/index.ts</code></a></td>
+<td>Register the module in <code>loaders</code> with a dynamic import, following the pattern <code>ca: () =&gt; import("./ca")</code>.</td>
 </tr>
 <tr>
 <td>5</td>
+<td><a href="https://github.com/GeiserX/Pumperly/blob/main/src/lib/og-translations.ts"><code>src/lib/og-translations.ts</code></a></td>
+<td>Add the page title, description, link preview image subtitle and Open Graph locale (such as <code>ca_ES</code>) to <code>OG_TRANSLATIONS</code>.</td>
+</tr>
+<tr>
+<td>6</td>
 <td><a href="https://github.com/GeiserX/Pumperly/blob/main/src/app/layout.tsx"><code>src/app/layout.tsx</code></a></td>
-<td>The code in the <code>inLanguage</code> list of the JSON-LD block.</td>
+<td>Add the code to the JSON-LD <code>inLanguage</code> list by hand.</td>
 </tr>
 </tbody>
 </table>
-<p>The code must be two lowercase letters. The tests check this, and the language switch in <code>i18n.tsx</code> only recognises a two-letter path prefix.</p>
-<p>Step 4 is the one that turns the language on for visitors. <code>SUPPORTED_LOCALES</code> is built from the keys of <code>OG_TRANSLATIONS</code>. The middleware uses it to pick a visitor's language from the <code>Accept-Language</code> header and to accept <code>/&lt;code&gt;</code> paths. The sitemap and the <code>hreflang</code> alternates list one URL per entry in it. Once step 1 is in, TypeScript refuses to build until steps 3 and 4 have an entry for the new code, because both objects are typed by <code>Locale</code>. It does not check that the step 3 map has every key. It does not enforce step 5 either: that list is kept by hand, and today it lacks <code>ca</code>.</p>
+<p>The keys of <code>OG_TRANSLATIONS</code> define <code>SUPPORTED_LOCALES</code>. Middleware uses that list for language detection and <code>/&lt;code&gt;</code> paths. The sitemap and <code>hreflang</code> alternates use it too.</p>
+<p>Run <code>npx tsc --noEmit</code> to check that <code>loaders</code> and <code>OG_TRANSLATIONS</code> cover every <code>Locale</code>. Run <code>npx vitest run src/lib/i18n.test.ts</code> to check the new dictionary's keys and values.</p>
 <h2 id="database-changes">Database changes<a class="headerlink" href="#database-changes" title="Permanent link">&para;</a></h2>
 <p>The schema lives in <a href="https://github.com/GeiserX/Pumperly/blob/main/prisma/schema.prisma"><code>prisma/schema.prisma</code></a>. A schema change also needs a migration in <code>prisma/migrations</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>npx<span class="w"> </span>prisma<span class="w"> </span>migrate<span class="w"> </span>dev<span class="w"> </span>--create-only<span class="w"> </span>--name<span class="w"> </span>describe-the-change

@@ -45,21 +45,21 @@ A single fetch returns at most 20,000 stations. Zoom in if an area looks thinner
 
 ### Country markers
 
-Below zoom 5 each country with stations gets one marker at its centre. The marker shows the country's flag and its station count, shortened to "12K" or "1.9K". Hover it to see the country name and the exact count. Click it to fly to that country.
+Below zoom 5 each country with stations gets one marker at its centre. The marker shows the country's flag and its station count, abbreviated according to your language settings. Hover it to see the country name and the exact count. Click it to fly to that country.
 
 The counts come from the same data as the [Stats panel](<#stats-panel>). A country with no stations gets no marker. Country markers are hidden while a route is open.
 
 ## Choosing a fuel
 
-The fuel selector in the navbar decides which prices the map shows. Fuels are grouped, and the list shows these names:
+The fuel selector in the navbar decides which prices the map shows. Fuel names and group headings follow your chosen language. In English, the picker shows these groups and fuels.
 
 | Group | Fuels |
 | --- | --- |
-| Diesel | Diesel (A), Diesel Premium, Diesel B10, Diesel B (Agrícola), Diesel Renovable (HVO) |
-| Gasoline | Gasolina 95, Gasolina 95 Premium, Gasolina 95 E10, Gasolina 98, Gasolina 98 E10 |
-| Gas | GLP / Autogas, GNC, GNL |
-| Hydrogen | Hidrógeno |
-| Electric | EV Charging |
+| Diesel | Diesel, Premium diesel, Diesel B10, Agricultural diesel (B), Renewable diesel (HVO) |
+| Petrol | Petrol 95, Premium petrol 95, Petrol 95 E10, Petrol 98, Petrol 98 E10 |
+| Gas | LPG / Autogas, CNG, LNG |
+| Hydrogen | Hydrogen |
+| Electric | EV charging |
 | Other | AdBlue |
 
 Each fuel has a code, such as `B7` for regular diesel or `EV` for charging. The full list with codes is in [Fuel types](<https://geiserx.github.io/Pumperly/reference/fuel-types/index.md>).
@@ -69,12 +69,6 @@ The first time you open Pumperly, the fuel is the instance default. After that, 
 On a fuel layer, a station appears only when it has a price for that fuel. A station that sells diesel but reported no diesel price does not show on the diesel layer. The EV layer works differently: it shows every charger, priced or not. Only German chargers have prices. See [EV charging](<https://geiserx.github.io/Pumperly/using/ev-charging/index.md>).
 
 Changing the fuel clears the max-price filter and resets the max detour to 5 minutes.
-
-> [!NOTE]
->
-> **Fuel names are not translated**
->
-> The group names follow your language. The fuel names in the list, such as "Gasolina 95" or "GNC" for CNG, are the same in every language.
 
 ## Price colours
 
@@ -205,11 +199,7 @@ The language is part of the address: `/en` for English, `/de` for German. Pumper
 
 An address without a language, such as the bare site root, redirects to one picked by steps 2 to 4.
 
-Choosing a language saves it and reloads the page at the new address.
-
-> [!NOTE]
->
-> Switching language reloads the map without the rest of the address. An open route or station popup closes. Copy its link first if you want to come back to it. The Stats panel and the menu entries are in English only.
+Choosing a language saves it and reloads the page. Only the language prefix changes, so the map can reopen a route or station popup saved in the address. The Stats panel also uses your chosen language.
 
 ## Dark mode
 

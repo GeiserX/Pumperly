@@ -2413,16 +2413,16 @@
 </div>
 <p>If you see only the background:</p>
 <ul>
-<li>Open the browser's developer tools and look for a failed request for <code>maplibre-gl-worker.mjs</code> or <code>maplibre-gl-shared.mjs</code>.</li>
+<li>Open the <strong>Network</strong> panel in the browser's developer tools, reload the map and filter for <code>maplibre-gl-worker.mjs</code>. Copy the full request URL. Its path is <code>/maplibre/&lt;version&gt;/maplibre-gl-worker.mjs</code>, where <code>&lt;version&gt;</code> is the MapLibre version shipped with the app.</li>
 <li>
-<p>Check that both worker files answer with HTTP 200 and a JavaScript content type:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>curl<span class="w"> </span>-sI<span class="w"> </span>https://pumperly.example.com/maplibre/maplibre-gl-worker.mjs
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>curl<span class="w"> </span>-sI<span class="w"> </span>https://pumperly.example.com/maplibre/maplibre-gl-shared.mjs
+<p>Paste the URL at the prompt and check for HTTP 200 and a JavaScript content type:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nb">read</span><span class="w"> </span>-r<span class="w"> </span>-p<span class="w"> </span><span class="s2">"Worker URL: "</span><span class="w"> </span>worker_url
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>curl<span class="w"> </span>-sI<span class="w"> </span><span class="s2">"</span><span class="nv">$worker_url</span><span class="s2">"</span>
 </code></pre></div>
 <p>A 404, or an HTML content type, means the worker cannot start. Check whether a reverse proxy or cache in front of Pumperly rewrites or blocks <code>/maplibre/</code>.</p>
 </li>
 <li>
-<p>If the files load and the map is still empty, report it with the console output. See <a href="../troubleshooting/#reporting-a-bug">Reporting a bug</a>.</p>
+<p>If the worker loads and the map is still empty, report it with the console output. See <a href="../troubleshooting/#reporting-a-bug">Reporting a bug</a>.</p>
 </li>
 </ul>
 <h3 id="3-the-data-is-fresh">3. The data is fresh<a class="headerlink" href="#3-the-data-is-fresh" title="Permanent link">&para;</a></h3>

@@ -2065,7 +2065,7 @@
 <thead>
 <tr>
 <th>Code</th>
-<th>Label in the app</th>
+<th>English label</th>
 <th>Category</th>
 <th>What it is</th>
 </tr>
@@ -2073,13 +2073,13 @@
 <tbody>
 <tr>
 <td><code>B7</code></td>
-<td>Diesel (A)</td>
+<td>Diesel</td>
 <td>diesel</td>
 <td>Standard road diesel, up to 7% biodiesel.</td>
 </tr>
 <tr>
 <td><code>B7_PREMIUM</code></td>
-<td>Diesel Premium</td>
+<td>Premium diesel</td>
 <td>diesel</td>
 <td>A brand's premium diesel, such as the "plus" grades.</td>
 </tr>
@@ -2091,73 +2091,73 @@
 </tr>
 <tr>
 <td><code>B_AGRICULTURAL</code></td>
-<td>Diesel B (Agrícola)</td>
+<td>Agricultural diesel (B)</td>
 <td>diesel</td>
 <td>Spain's gasóleo B, the dyed diesel for farm and off-road use.</td>
 </tr>
 <tr>
 <td><code>HVO</code></td>
-<td>Diesel Renovable (HVO)</td>
+<td>Renewable diesel (HVO)</td>
 <td>diesel</td>
 <td>Hydrotreated vegetable oil, a renewable diesel.</td>
 </tr>
 <tr>
 <td><code>E5</code></td>
-<td>Gasolina 95</td>
+<td>Petrol 95</td>
 <td>gasoline</td>
 <td>95-octane petrol, up to 5% ethanol.</td>
 </tr>
 <tr>
 <td><code>E5_PREMIUM</code></td>
-<td>Gasolina 95 Premium</td>
+<td>Premium petrol 95</td>
 <td>gasoline</td>
 <td>A brand's premium petrol. Sources also map 100-octane grades here.</td>
 </tr>
 <tr>
 <td><code>E10</code></td>
-<td>Gasolina 95 E10</td>
+<td>Petrol 95 E10</td>
 <td>gasoline</td>
 <td>95-octane petrol, up to 10% ethanol.</td>
 </tr>
 <tr>
 <td><code>E5_98</code></td>
-<td>Gasolina 98</td>
+<td>Petrol 98</td>
 <td>gasoline</td>
 <td>98-octane petrol, up to 5% ethanol.</td>
 </tr>
 <tr>
 <td><code>E98_E10</code></td>
-<td>Gasolina 98 E10</td>
+<td>Petrol 98 E10</td>
 <td>gasoline</td>
 <td>98-octane petrol, up to 10% ethanol.</td>
 </tr>
 <tr>
 <td><code>LPG</code></td>
-<td>GLP / Autogas</td>
+<td>LPG / Autogas</td>
 <td>gas</td>
 <td>Liquefied petroleum gas.</td>
 </tr>
 <tr>
 <td><code>CNG</code></td>
-<td>GNC</td>
+<td>CNG</td>
 <td>gas</td>
 <td>Compressed natural gas, including biomethane sold as CNG.</td>
 </tr>
 <tr>
 <td><code>LNG</code></td>
-<td>GNL</td>
+<td>LNG</td>
 <td>gas</td>
 <td>Liquefied natural gas, mostly for trucks.</td>
 </tr>
 <tr>
 <td><code>H2</code></td>
-<td>Hidrógeno</td>
+<td>Hydrogen</td>
 <td>hydrogen</td>
 <td>Hydrogen for fuel-cell vehicles.</td>
 </tr>
 <tr>
 <td><code>EV</code></td>
-<td>EV Charging</td>
+<td>EV charging</td>
 <td>electric</td>
 <td>Electric vehicle charge points. Priced per kWh where the source publishes it. See <a href="#ev">below</a>.</td>
 </tr>
@@ -2169,7 +2169,7 @@
 </tr>
 </tbody>
 </table>
-<p>The labels are fixed strings. They show as written in every language the app supports. Only the category headings in the fuel picker are translated.</p>
+<p>The picker translates both fuel names and category headings. The codes stay the same in every language.</p>
 <p>A source's own fuel names are mapped onto these codes inside each scraper. For example, Spain's "Precio Gasoleo B" becomes <code>B_AGRICULTURAL</code>, and Italy's "Metano" becomes <code>CNG</code>. Two different products from one source can land on the same code: Italy maps both "Gasolio" and "Gasolio Alpino" to <code>B7</code>. <a href="../../data/how-scrapers-work/">How scrapers work</a> covers the mapping.</p>
 <p>Not every country publishes every fuel. <a href="../../data/fuel-sources/">Fuel price sources</a> lists what each source provides.</p>
 <h2 id="categories">Categories<a class="headerlink" href="#categories" title="Permanent link">&para;</a></h2>
@@ -2190,7 +2190,7 @@
 </tr>
 <tr>
 <td><code>gasoline</code></td>
-<td>Gasoline</td>
+<td>Petrol</td>
 <td><code>E5</code>, <code>E5_PREMIUM</code>, <code>E10</code>, <code>E5_98</code>, <code>E98_E10</code></td>
 </tr>
 <tr>
