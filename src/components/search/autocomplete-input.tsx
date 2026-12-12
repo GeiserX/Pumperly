@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import type { PhotonResult } from "@/lib/photon";
 import { useI18n } from "@/lib/i18n";
 
@@ -44,8 +44,9 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
   const { t } = useI18n();
   const [results, setResults] = useState<PhotonResult[]>([]);
   const [isOpen, setIsOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(-1);
-  const [isFocused, setIsFocused] = useState(false);
+  const [activeOption, setActiveOption] = useState(-1);
+  const [showShortLocation, setShowShortLocation] = useState(false);
+  const listId = useId();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const internalInputRef = useRef<HTMLInputElement>(null);
@@ -114,7 +115,7 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
         setNoResults(!didFail && data.length === 0);
         setIsOpen(data.length > 0);
         setPickHint(data.length > 0);
-        setActiveIndex(-1);
+        setActiveOption(-1);
       }
       return null;
     },
@@ -123,11 +124,12 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
     },
   }), [doGeocode]);
 
-  // Under 2 characters there is nothing to search: drop any pending or
-  // in-flight search so its late answer cannot reopen the list.
-  const resetShort = useCallback(() => {
+  // Invalidate both displayed and pending results as soon as the query changes.
+  const resetSuggestions = useCallback(() => {
     if (debounceRef.current) { clearTimeout(debounceRef.current); debounceRef.current = null; }
     requestIdRef.current++;
+    setActiveOption(-1);
+    setPickHint(false);
     setResults([]);
     setIsOpen(false);
     setNoResults(false);
@@ -139,7 +141,7 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
     async (query: string) => {
       setPickHint(false);
       if (query.length < 2) {
-        resetShort();
+        resetSuggestions();
         return;
       }
 
@@ -157,81 +159,80 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
       setFailed(didFail);
       setNoResults(!didFail && data.length === 0);
       setIsOpen(data.length > 0);
-      setActiveIndex(-1);
+      setActiveOption(-1);
     },
-    [doGeocode, resetShort],
+    [doGeocode, resetSuggestions],
   );
 
   // The parent can shorten the text without a keystroke (the × button clears it).
   useEffect(() => {
-    if (value.length < 2) resetShort();
-  }, [value, resetShort]);
+    if (value.length < 2) resetSuggestions();
+  }, [value, resetSuggestions]);
 
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const val = e.target.value;
       onChange(val);
       onClearCoordinates?.();
-      setPickHint(false);
-
-      // New text makes every older search stale, a Return search included.
-      requestIdRef.current++;
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => fetchResults(val), 300);
+      resetSuggestions();
+      setShowShortLocation(true);
+      if (val.length >= 2) debounceRef.current = setTimeout(() => fetchResults(val), 300);
     },
-    [onChange, onClearCoordinates, fetchResults],
+    [onChange, onClearCoordinates, fetchResults, resetSuggestions],
   );
 
   const handleSelect = useCallback(
     (result: PhotonResult) => {
-      // Cancel any pending debounced fetch and invalidate in-flight ones so a
-      // late result can't re-open the dropdown after the user has picked.
-      if (debounceRef.current) { clearTimeout(debounceRef.current); debounceRef.current = null; }
-      requestIdRef.current++;
-      const label = formatResult(result);
-      onChange(label);
+      resetSuggestions();
+      onChange(formatResult(result));
       onSelect(result);
-      setIsOpen(false);
-      setNoResults(false);
-      setFailed(false);
-      setSearching(false);
-      setPickHint(false);
-      setResults([]);
-      // Close the on-screen keyboard (and the iOS accessory bar) once a place is chosen.
       internalInputRef.current?.blur();
     },
-    [onChange, onSelect],
+    [onChange, onSelect, resetSuggestions],
   );
+
+  const handleLocationSelect = useCallback(() => {
+    resetSuggestions();
+    internalInputRef.current?.blur();
+    onLocationSelect?.();
+  }, [onLocationSelect, resetSuggestions]);
+
+  const showLocation = !!locationLabel && !!onLocationSelect && (isOpen || (showShortLocation && value.length < 2));
+  const resultOffset = showLocation ? 1 : 0;
+  const activeIndex = activeOption - resultOffset;
+  const optionCount = resultOffset + (isOpen ? results.length : 0);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === "Enter") {
-        if (isOpen && results.length > 0) {
-          e.preventDefault();
+        e.preventDefault();
+        if (showLocation && activeOption === 0) {
+          handleLocationSelect();
+        } else if (isOpen && results.length > 0) {
           if (activeIndex >= 0) handleSelect(results[activeIndex]);
           else if (matchesQuery(results[0], value)) handleSelect(results[0]);
           else setPickHint(true);
         } else {
-          e.preventDefault();
-          setIsOpen(false);
           onEnter?.();
         }
         return;
       }
 
-      if (!isOpen || results.length === 0) return;
+      if (optionCount === 0) return;
 
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        setActiveIndex((i) => Math.min(i + 1, results.length - 1));
+        setActiveOption((i) => Math.min(i + 1, optionCount - 1));
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        setActiveIndex((i) => Math.max(i - 1, 0));
+        setActiveOption((i) => Math.max(i - 1, 0));
       } else if (e.key === "Escape") {
+        setActiveOption(-1);
         setIsOpen(false);
+        setShowShortLocation(false);
       }
     },
-    [isOpen, results, activeIndex, value, handleSelect, onEnter],
+    [showLocation, activeOption, handleLocationSelect, isOpen, results, activeIndex, handleSelect, value, onEnter, optionCount],
   );
 
   // Close dropdown on outside click
@@ -262,16 +263,24 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
       <input
         ref={internalInputRef}
         type="text"
+        role="combobox"
+        aria-label={placeholder}
+        aria-autocomplete="list"
+        aria-expanded={optionCount > 0}
+        aria-controls={optionCount > 0 ? listId : undefined}
+        aria-activedescendant={activeOption >= 0 && activeOption < optionCount ? `${listId}-${activeOption}` : undefined}
         value={value}
         onChange={handleChange}
         onKeyDown={handleKeyDown}
         onFocus={() => {
-          setIsFocused(true);
+          setShowShortLocation(true);
           if (results.length > 0) setIsOpen(true);
           onFocus?.();
         }}
         onBlur={() => {
-          setIsFocused(false);
+          setShowShortLocation(false);
+          setActiveOption(-1);
+          setIsOpen(false);
           onBlur?.();
         }}
         placeholder={placeholder}
@@ -279,20 +288,23 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
       />
 
       {/* Location option shown when focused with no/short input; also prepended to results */}
-      {(isOpen && results.length > 0) || (isFocused && locationLabel && onLocationSelect && value.length < 2 && !isOpen) ? (
-        <ul className="absolute z-50 mt-1.5 max-h-56 w-full overflow-auto rounded-xl border border-black/[0.06] bg-white/95 p-1 shadow-xl shadow-black/10 ring-1 ring-black/[0.04] backdrop-blur-xl dark:border-white/[0.07] dark:bg-gray-900/95 dark:shadow-black/40 dark:ring-white/[0.04]">
+      {optionCount > 0 ? (
+        <ul id={listId} role="listbox" aria-label={placeholder} className="absolute z-50 mt-1.5 max-h-56 w-full overflow-auto rounded-xl border border-black/[0.06] bg-white/95 p-1 shadow-xl shadow-black/10 ring-1 ring-black/[0.04] backdrop-blur-xl dark:border-white/[0.07] dark:bg-gray-900/95 dark:shadow-black/40 dark:ring-white/[0.04]">
           {pickHint && isOpen && results.length > 0 && (
             <li role="status" className="px-2.5 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
               {t("search.pickSuggestion")}
             </li>
           )}
-          {locationLabel && onLocationSelect && (
+          {showLocation && (
             <li
-              className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-gray-700 transition-colors hover:bg-emerald-50 hover:text-emerald-700 dark:text-gray-200 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300"
+              id={`${listId}-0`}
+              role="option"
+              aria-selected={activeOption === 0}
+              onMouseEnter={() => setActiveOption(0)}
+              className="aria-selected:outline aria-selected:outline-2 aria-selected:-outline-offset-2 flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-gray-700 transition-colors hover:bg-emerald-50 hover:text-emerald-700 dark:text-gray-200 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300"
               onMouseDown={(e) => {
                 e.preventDefault();
-                onLocationSelect();
-                setIsFocused(false);
+                handleLocationSelect();
               }}
             >
               <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
@@ -302,8 +314,11 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
               <span className="font-medium">{locationLabel}</span>
             </li>
           )}
-          {results.map((r, i) => (
+          {isOpen && results.map((r, i) => (
             <li
+              id={`${listId}-${i + resultOffset}`}
+              role="option"
+              aria-selected={i === activeIndex}
               key={`${r.coordinates[0]}-${r.coordinates[1]}-${i}`}
               className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors ${
                 i === activeIndex
@@ -311,7 +326,7 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
                   : "text-gray-700 hover:bg-gray-100/80 dark:text-gray-200 dark:hover:bg-white/[0.06]"
               }`}
               onMouseDown={(e) => { e.preventDefault(); handleSelect(r); }}
-              onMouseEnter={() => setActiveIndex(i)}
+              onMouseEnter={() => setActiveOption(i + resultOffset)}
             >
               <svg
                 className={`h-4 w-4 shrink-0 ${i === activeIndex ? "text-emerald-500 dark:text-emerald-400" : "text-gray-400 dark:text-gray-500"}`}
