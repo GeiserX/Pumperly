@@ -636,6 +636,34 @@ d("BaseScraper write-on-change (integration)", () => {
     expect(still.rows[0].n).toBe(11);
   });
 
+  it("makes another OCM run for the same country wait before fetching", async () => {
+    const first = new OCMScraper("ZZ");
+    const second = new OCMScraper("ZZ");
+    const listing = { stations: [station("ocm-a", 1, { stationType: "ev_charger" })], prices: [] };
+    const gate = Promise.withResolvers<void>();
+    const fetching = vi.spyOn(first, "fetch").mockImplementation(async () => {
+      await gate.promise;
+      return listing;
+    });
+    const next = vi.spyOn(second, "fetch").mockResolvedValue(listing);
+
+    const runs = [first.run()];
+    try {
+      await vi.waitFor(() => expect(fetching).toHaveBeenCalled(), { timeout: 5000 });
+      runs.push(second.run());
+      await vi.waitFor(async () => {
+        const waiting = await client.query("SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted");
+        expect(waiting.rows).toHaveLength(1);
+      }, { timeout: 5000 });
+      expect(next).not.toHaveBeenCalled();
+    } finally {
+      gate.resolve();
+      const results = await Promise.all(runs);
+      expect(results.flatMap((result) => result.errors)).toEqual([]);
+    }
+    expect(next).toHaveBeenCalledOnce();
+  });
+
   it("retires missing OCM chargers oldest first across complete runs and protects recent writes", async () => {
     const scraper = new OCMScraper("YY");
     const stations = Array.from({ length: 40 }, (_, i) => station(`ocm-${i}`, i, { stationType: "ev_charger" }));

@@ -1,3 +1,4 @@
+import type { PoolClient } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client";
 import type { EvFees, FuelType } from "../types/station";
@@ -749,9 +750,17 @@ export abstract class BaseScraper {
    *
    * Returns false if the floor blocked cleanup or a capped sweep left rows behind.
    */
-  protected async sweepEvRows(opts: EvSweepOptions): Promise<boolean> {
-    const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
-    const prisma = new PrismaClient({ adapter });
+  protected async sweepEvRows(opts: EvSweepOptions, session?: PoolClient): Promise<boolean> {
+    // Use the caller's lock-holding session when supplied. pg returns
+    // count(*) as text by default, while Prisma returns a bigint.
+    const prisma = session ? null : new PrismaClient({
+      adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
+    });
+    type Counts = { count: bigint | string; total?: bigint | string };
+    const query = async (sql: string, ...params: unknown[]): Promise<Counts[]> => {
+      if (session) return (await session.query<Counts>(sql, params)).rows;
+      return prisma!.$queryRawUnsafe(sql, ...params);
+    };
     try {
       const own = `${opts.ownPrefix}%`;
       const listed = this.lastRunExternalIds;
@@ -762,7 +771,7 @@ export abstract class BaseScraper {
       const total = opts.maxRemovalShare == null ? "" : `,
         (SELECT count(*) FROM stations
          WHERE country = $1 AND station_type = 'ev_charger' AND external_id LIKE $2) AS total`;
-      const counts: Array<{ count: bigint; total?: bigint }> = await prisma.$queryRawUnsafe(
+      const counts = await query(
         `SELECT count(*)${total} FROM stations
          WHERE country = $1 AND station_type = 'ev_charger'
            AND external_id LIKE $2
@@ -793,7 +802,7 @@ export abstract class BaseScraper {
            SELECT id FROM stations WHERE ${missing}
            ORDER BY updated_at, id LIMIT $5 FOR UPDATE
          )`;
-      const stale: Array<{ count: bigint }> = await prisma.$queryRawUnsafe(
+      const stale = await query(
         `WITH deleted AS (
            DELETE FROM stations WHERE ${target}
            RETURNING id
@@ -815,7 +824,7 @@ export abstract class BaseScraper {
       }
 
       if (opts.retirePrefixes.length === 0) return true;
-      const retired: Array<{ count: bigint }> = await prisma.$queryRawUnsafe(
+      const retired = await query(
         `WITH deleted AS (
            DELETE FROM stations
            WHERE country = $1
@@ -836,7 +845,7 @@ export abstract class BaseScraper {
       }
       return true;
     } finally {
-      await prisma.$disconnect().catch(() => {});
+      await prisma?.$disconnect().catch(() => {});
     }
   }
 }
