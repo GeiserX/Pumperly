@@ -47,6 +47,8 @@ describe("RouteAlternatives", () => {
       />,
     );
 
+    expect(screen.getByRole("button", { pressed: true })).toHaveTextContent(formatDistance(ROUTES[1].distance));
+    expect(screen.getAllByRole("button", { pressed: false })).toHaveLength(2);
     // The selected route renders its duration with `font-semibold`; the others do not.
     const selectedDuration = screen.getByText(formatDuration(ROUTES[1].duration));
     expect(selectedDuration).toHaveClass("font-semibold");

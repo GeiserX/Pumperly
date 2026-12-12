@@ -48,6 +48,17 @@ describe("BottomSheet", () => {
     expect(station.parentElement).not.toHaveAttribute("inert");
   });
 
+  it("cycles once on a click-only activation or a complete pointer tap", () => {
+    const { handle, onSnapChange } = renderSheet("peek");
+    handle.click();
+    expect(onSnapChange).toHaveBeenCalledWith("half");
+    onSnapChange.mockClear();
+    fireEvent.pointerDown(handle, { clientY: 700, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientY: 700, pointerId: 1 });
+    fireEvent.click(handle, { detail: 1 });
+    expect(onSnapChange).toHaveBeenCalledTimes(1);
+  });
+
   it("tap (no movement) cycles peek → half → full → peek", () => {
     // peek → half
     let r = renderSheet("peek");

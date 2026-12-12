@@ -58,7 +58,7 @@ function GeoNoticeBar({ notice, onClose }: { notice: GeoNotice; onClose: () => v
         type="button"
         onClick={onClose}
         aria-label={t("common.close")}
-        className="shrink-0 rounded p-1 hover:bg-black/5 dark:hover:bg-white/10"
+        className="grid size-11 shrink-0 place-items-center rounded p-1 hover:bg-black/5 sm:size-auto dark:hover:bg-white/10"
       >
         <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
           <path fillRule="evenodd" d="M4.3 4.3a1 1 0 011.4 0L10 8.6l4.3-4.3a1 1 0 111.4 1.4L11.4 10l4.3 4.3a1 1 0 01-1.4 1.4L10 11.4l-4.3 4.3a1 1 0 01-1.4-1.4L8.6 10 4.3 5.7a1 1 0 010-1.4z" clipRule="evenodd" />

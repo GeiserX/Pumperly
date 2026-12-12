@@ -44,6 +44,17 @@ describe("Navbar", () => {
     expect(menu).toHaveAttribute("aria-expanded", "true");
   });
 
+  it("names the mobile language picker and provides a visible focus ring", () => {
+    renderNavbar();
+    fireEvent.click(screen.getByRole("button", { name: "menu.open" }));
+    const languages = screen.getAllByRole("combobox", { name: "menu.language" });
+    expect(languages).toHaveLength(2);
+    expect(languages[1]).toHaveClass("h-11", "focus-visible:ring-2");
+    expect(screen.getByRole("button", { name: "geo.center" })).toHaveClass("size-11");
+    expect(screen.getByRole("button", { name: "menu.open" })).toHaveClass("size-11");
+    expect(screen.getByRole("combobox", { name: "fuel.picker" })).toHaveClass("h-11");
+  });
+
   it("renders the menu items through translation keys, not English literals", () => {
     renderNavbar();
     fireEvent.click(screen.getByRole("button", { name: "menu.open" }));

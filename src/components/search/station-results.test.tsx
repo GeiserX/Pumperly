@@ -81,6 +81,13 @@ function renderResults(props: Partial<React.ComponentProps<typeof StationResults
 }
 
 describe("StationResults", () => {
+  it("exposes the selected sort order and detour basis", () => {
+    renderResults({ sortBy: "km", detourBasis: "any" });
+    expect(screen.getByRole("button", { name: "stations.sortKm", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "stations.sortPrice", pressed: false })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "stations.basisAny", pressed: true })).toBeInTheDocument();
+  });
+
   it("renders each station's brand and native-formatted price", () => {
     renderResults();
     expect(screen.getByText("Repsol")).toBeInTheDocument();
@@ -159,10 +166,10 @@ describe("StationResults", () => {
     expect(radius).toHaveClass("h-6");
   });
 
-  it("makes the sort and basis chips at least 32 px tall", () => {
+  it("gives the sort and basis chips 44 px mobile targets", () => {
     renderResults();
     for (const label of ["stations.sortPrice", "stations.sortDetour", "stations.sortKm", "stations.basisRoute", "stations.basisAny"]) {
-      expect(screen.getByText(label)).toHaveClass("min-h-8");
+      expect(screen.getByText(label)).toHaveClass("min-h-11", "min-w-11", "sm:min-h-8");
     }
   });
 

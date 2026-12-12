@@ -29,8 +29,9 @@ export function RouteAlternatives({
         return (
           <button
             key={i}
+            aria-pressed={isSelected}
             onClick={() => !isSelected && onSelectRoute?.(i)}
-            className={`relative flex w-full items-center justify-between py-2 pl-4 pr-4 transition-colors ${i > 0 ? "border-t border-black/[0.05] dark:border-white/[0.06]" : ""} ${isSelected ? "bg-gray-100/60 dark:bg-white/[0.04]" : "cursor-pointer hover:bg-gray-100/70 dark:hover:bg-white/[0.04]"}`}
+            className={`relative flex min-h-11 w-full sm:min-h-0 items-center justify-between py-2 pl-4 pr-4 transition-colors ${i > 0 ? "border-t border-black/[0.05] dark:border-white/[0.06]" : ""} ${isSelected ? "bg-gray-100/60 dark:bg-white/[0.04]" : "cursor-pointer hover:bg-gray-100/70 dark:hover:bg-white/[0.04]"}`}
           >
             {isSelected && <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ backgroundColor: color }} />}
             <div className="flex items-center gap-2 text-sm">
