@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BaseScraper, maxSanePowerKw, type RawFuelPrice, type RawStation } from "./base";
+import { BaseScraper, maxSanePowerKw, type FetchResult, type RawStation, type ScraperResult } from "./base";
 
 // ---------------------------------------------------------------------------
 // OpenChargeMap (OCM) — EV charging station scraper
@@ -123,6 +123,11 @@ const OCMPOISchema = z.object({
 
 type OCMPOI = z.infer<typeof OCMPOISchema>;
 
+interface OCMPage {
+  pois: OCMPOI[];
+  rawCount: number;
+}
+
 export class OCMScraper extends BaseScraper {
   readonly country: string;
   readonly source = "ocm";
@@ -138,7 +143,7 @@ export class OCMScraper extends BaseScraper {
   // Gate every OCM request through the shared concurrency limiter and account
   // its active time (used by the per-country time budget). The slot is held for
   // the whole call, including any 429 backoff, so backpressure is global.
-  private async fetchPage(bbox?: BBox): Promise<OCMPOI[]> {
+  private async fetchPage(bbox?: BBox): Promise<OCMPage> {
     await acquireOcmSlot();
     const activeStart = Date.now();
     try {
@@ -149,7 +154,7 @@ export class OCMScraper extends BaseScraper {
     }
   }
 
-  private async fetchPageUngated(bbox?: BBox): Promise<OCMPOI[]> {
+  private async fetchPageUngated(bbox?: BBox): Promise<OCMPage> {
     const url = new URL(BASE_URL);
     url.searchParams.set("output", "json");
     url.searchParams.set("countrycode", this.country);
@@ -218,23 +223,24 @@ export class OCMScraper extends BaseScraper {
     if (dropped > 0) {
       console.warn(`[${this.source}] ${this.country}: dropped ${dropped} malformed POI(s)`);
     }
-    return pois;
+    return { pois, rawCount: raw.length };
   }
 
-  async fetch(): Promise<{ stations: RawStation[]; prices: RawFuelPrice[] }> {
+  async fetch(): Promise<FetchResult> {
     if (!API_KEY) {
       console.warn(`[${this.source}] PUMPERLY_OCM_API_KEY not set, skipping`);
-      return { stations: [], prices: [] };
+      return { stations: [], prices: [], complete: false };
     }
 
     this.activeMs = 0; // reset the active-time budget for this run
     let requests = 1;
-    const rootPois = await this.fetchPage();
+    const { pois: rootPois, rawCount: rootCount } = await this.fetchPage();
+    let complete = rootPois.length === rootCount;
     const byId = new Map<number, OCMPOI>();
     for (const poi of rootPois) byId.set(poi.ID, poi);
 
     // Root query at the cap → the country is silently truncated. Tile it.
-    if (rootPois.length >= MAX_RESULTS) {
+    if (rootCount >= MAX_RESULTS) {
       console.warn(
         `[${this.source}] ${this.country}: root query hit the ${MAX_RESULTS}-result cap — tiling`,
       );
@@ -242,6 +248,9 @@ export class OCMScraper extends BaseScraper {
       // tiles are merged anyway (dedupe makes the re-covering children
       // harmless) so budget exhaustion degrades to partial-but-kept data.
       const queue: BBox[] = splitBox(WORLD);
+      // Empty child tiles are only credible if the final tiles collectively
+      // account for every charger we saw in their parents.
+      const leafIds = new Set<number>();
       let truncated = false;
       while (queue.length > 0) {
         // Bound by request count AND active fetch time — a large budget with
@@ -256,23 +265,27 @@ export class OCMScraper extends BaseScraper {
           await sleep(TILE_DELAY_MS);
         }
         requests++;
-        const pois = await this.fetchPage(box);
+        const { pois, rawCount } = await this.fetchPage(box);
+        if (pois.length !== rawCount) complete = false;
         for (const poi of pois) byId.set(poi.ID, poi);
         // Subdivide when the box is capped (definitely more to find) OR when it
         // is non-empty and still too wide to trust its under-cap count — OCM
         // under-reports large boxes, so "< cap" only means "complete" once the
         // box is small. Stop at the min-span floor so a genuinely dense point
         // can't recurse forever.
-        const capped = pois.length >= MAX_RESULTS;
-        const tooWideToTrust = pois.length > 0 && maxSpan(box) > TRUST_SPAN_DEG;
+        const capped = rawCount >= MAX_RESULTS;
+        const tooWideToTrust = rawCount > 0 && maxSpan(box) > TRUST_SPAN_DEG;
         if (capped || tooWideToTrust) {
           if (maxSpan(box) / 2 >= MIN_SPAN_DEG) {
             queue.push(...splitBox(box));
           } else {
             truncated = true; // tiny box still capped — accept partial coverage
           }
+        } else {
+          for (const poi of pois) leafIds.add(poi.ID);
         }
       }
+      if (truncated || leafIds.size !== byId.size) complete = false;
       if (truncated) {
         console.warn(
           `[${this.source}] ${this.country}: coverage may be partial — request budget (${MAX_REQUESTS}), time budget (${MAX_SCRAPE_MS / 60000}min) or min tile size reached`,
@@ -318,6 +331,28 @@ export class OCMScraper extends BaseScraper {
     );
 
     // EV chargers don't have fuel prices — return empty prices array
-    return { stations, prices: [] };
+    return { stations, prices: [], complete: complete && stations.length === byId.size };
+  }
+
+  async run(): Promise<ScraperResult> {
+    const result = await super.run();
+    if (result.errors.length) return result;
+
+    try {
+      await this.sweepEvRows({
+        ownPrefix: "ocm-",
+        retirePrefixes: [],
+        minStations: 1,
+        // Country sizes vary widely. Allow an isolated closure even in
+        // small countries, but never sweep after a large coverage loss.
+        minCoverage: 0.8,
+        runDurationMs: result.durationMs,
+        label: "OpenChargeMap",
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      result.errors.push("Cleanup: " + message);
+    }
+    return result;
   }
 }

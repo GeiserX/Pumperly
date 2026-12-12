@@ -14,6 +14,7 @@ describe("OCMScraper", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.resetModules();
+    vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
 
@@ -185,6 +186,38 @@ describe("OCMScraper", () => {
       StatusTypeID: 50,
     }));
 
+    it("tiles a full raw page even when validation discarded an entry", async () => {
+      vi.stubEnv("PUMPERLY_OCM_TRUST_SPAN_DEG", "180");
+      const { OCMScraper } = await import("./ocm");
+      const malformed = [...cappedPois.slice(1), null];
+      const extra = { ...cappedPois[0], ID: 6001 };
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(Response.json(malformed))
+        .mockResolvedValueOnce(Response.json(malformed))
+        .mockImplementation(async () => Response.json([extra]));
+      const result = await new OCMScraper("XX").fetch();
+      expect(fetch).toHaveBeenCalledTimes(9); // root, four children, four grandchildren
+      expect(result.stations.some((s) => s.externalId === "ocm-6001")).toBe(true);
+      expect(result.complete).toBe(false);
+    });
+
+    it("does not trust tiles that lost the stations from a capped parent", async () => {
+      const { OCMScraper } = await import("./ocm");
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json(cappedPois))
+        .mockImplementation(async () => Response.json([]));
+      expect((await new OCMScraper("XX").fetch()).complete).toBe(false);
+    });
+
+    it("accepts a full traversal when the leaves cover every parent", async () => {
+      vi.stubEnv("PUMPERLY_OCM_TRUST_SPAN_DEG", "180");
+      const { OCMScraper } = await import("./ocm");
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json(cappedPois))
+        .mockResolvedValueOnce(Response.json(cappedPois.slice(0, 2500)))
+        .mockResolvedValueOnce(Response.json(cappedPois.slice(2500)))
+        .mockImplementation(async () => Response.json([]));
+      expect((await new OCMScraper("XX").fetch()).complete).toBe(true);
+    });
+
     it("stays on a single request (no boundingbox) when under the cap", async () => {
       const { OCMScraper } = await import("./ocm");
       const scraper = new OCMScraper("SI");
@@ -265,7 +298,8 @@ describe("OCMScraper", () => {
         json: async () => cappedPois,
       } as Response);
 
-      const { stations } = await scraper.fetch();
+      const { stations, complete } = await scraper.fetch();
+      expect(complete).toBe(false);
 
       // Terminates at the hard budget instead of recursing forever, and keeps
       // whatever it gathered (capped pages are still merged).
@@ -274,6 +308,53 @@ describe("OCMScraper", () => {
       expect(calls).toBeLessThanOrEqual(48);
       expect(stations).toHaveLength(5000);
       expect(warnSpy.mock.calls.some((c) => String(c[0]).includes("partial"))).toBe(true);
+    });
+
+    async function pipeline(total: number) {
+      const { PrismaClient } = await import("../generated/prisma/client");
+      const { OCMScraper } = await import("./ocm");
+      const query = vi.fn(async (sql: string, ...params: unknown[]) => {
+        if (sql.includes("SELECT id, external_id")) return [];
+        if (sql.includes("DELETE FROM stations")) return [{ count: BigInt(1) }];
+        return [{ count: BigInt((params[2] as string[]).length), total: BigInt(total) }];
+      });
+      vi.mocked(PrismaClient).mockImplementation(function () {
+        return {
+          $executeRawUnsafe: vi.fn(),
+          $queryRawUnsafe: query,
+          $transaction: (fn: (tx: unknown) => Promise<unknown>) =>
+            fn({ $executeRawUnsafe: vi.fn(), $queryRawUnsafe: async () => [] }),
+          $disconnect: async () => {},
+        };
+      } as never);
+      const result = await new OCMScraper("XX").run();
+      const deletes = query.mock.calls.filter(([sql]) => sql.includes("DELETE FROM stations"));
+      return { result, deletes };
+    }
+
+    it("sweeps only this country's missing OCM chargers after a complete refresh", async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json(cappedPois.slice(0, 4)));
+      const { result, deletes } = await pipeline(5);
+      expect(result.errors).toEqual([]);
+      expect(deletes).toHaveLength(1);
+      expect(deletes[0].slice(1, 4)).toEqual(["XX", "ocm-%", ["ocm-1", "ocm-2", "ocm-3", "ocm-4"]]);
+      expect(deletes[0][0]).toContain("NOT EXISTS");
+      expect(deletes[0][0]).toContain("updated_at < NOW()");
+    });
+
+    it("keeps chargers when coverage drops sharply despite an under-cap response", async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json(cappedPois.slice(0, 4)));
+      const { result, deletes } = await pipeline(20);
+      expect(result.errors).toEqual([]);
+      expect(deletes).toHaveLength(0);
+    });
+
+    it.each(["truncated", "failed"])("never sweeps after a %s traversal", async (mode) => {
+      vi.stubEnv("PUMPERLY_OCM_MAX_REQUESTS", mode === "truncated" ? "1" : "2");
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json(cappedPois)).mockRejectedValueOnce(new Error("tile failed"));
+      const { result, deletes } = await pipeline(5001);
+      expect(result.errors.join()).toMatch(/incomplete|tile failed/i);
+      expect(deletes).toHaveLength(0);
     });
 
     it("retries on HTTP 429 (rate limit) then succeeds", async () => {

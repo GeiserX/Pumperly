@@ -585,6 +585,28 @@ d("BaseScraper write-on-change (integration)", () => {
     expect(still.rows[0].n).toBe(11);
   });
 
+  it("retires an absent OCM charger only after a complete refresh with enough coverage", async () => {
+    const scraper = new OCMScraper("YY");
+    const stations = Array.from({ length: 5 }, (_, i) => station(`ocm-${i}`, i, { stationType: "ev_charger" }));
+    const remaining = stations.slice(1);
+    vi.spyOn(scraper, "fetch")
+      .mockResolvedValueOnce({ stations, prices: [], complete: true })
+      .mockResolvedValueOnce({ stations: remaining, prices: [], complete: false })
+      .mockResolvedValueOnce({ stations: remaining.slice(0, 1), prices: [], complete: true })
+      .mockResolvedValueOnce({ stations: remaining, prices: [], complete: true });
+    const ids = async () => (await client.query(
+      "SELECT external_id FROM stations WHERE country = 'YY' ORDER BY external_id",
+    )).rows.map((s) => s.external_id);
+    expect((await scraper.run()).errors).toEqual([]);
+    await client.query("UPDATE stations SET updated_at = now() - interval '1 hour' WHERE country = 'YY'");
+    expect((await scraper.run()).errors.join()).toMatch(/incomplete/i);
+    expect(await ids()).toHaveLength(5);
+    expect((await scraper.run()).errors).toEqual([]);
+    expect(await ids()).toHaveLength(5);
+    expect((await scraper.run()).errors).toEqual([]);
+    expect(await ids()).toEqual(remaining.map((s) => s.externalId));
+  });
+
   it("never sweeps a charger an overlapping run of the same source just wrote", async () => {
     const scraper = new FakeEvScraper("fake_ev_overlap");
     scraper.stations = Array.from({ length: 3 }, (_, i) => station(`fev-ov-${i}`, 100 + i, { stationType: "ev_charger" }));
