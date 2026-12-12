@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { stationPrice, stationRates } from "@/lib/exchange-rates";
+import { buildRouteFractionConverter } from "@/lib/route-geometry";
 import { prisma } from "@/lib/db";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { fuelTypeEnum } from "@/types/fuel";
@@ -110,12 +111,6 @@ export async function POST(request: NextRequest) {
   // a code constant (not user input) so inlining the integer is safe.
   const routeWkt = `LINESTRING(${coords.map(([lon, lat]) => `${lon} ${lat}`).join(",")})`;
 
-  // Locate the projection on the supplied line, then compare geographic lengths.
-  // A zero-length route has only its start point.
-  const routeFraction = `COALESCE(
-              ST_Length(ST_LineSubstring(r.g::geometry, 0, ST_LineLocatePoint(r.g::geometry, s.geom))::geography)
-              / NULLIF(ST_Length(r.g::geography), 0), 0)`;
-
   try {
     // A price's age is GREATEST(reported_at, price_sources.confirmed_at): a
     // scraper run rewrites only the prices that changed, and confirmed_at is
@@ -131,7 +126,7 @@ export async function POST(request: NextRequest) {
             fp.price::float AS price, COALESCE(fp.currency, 'EUR') AS currency,
             fp.reported_at, fp.ev_fees,
             s.max_power_kw::int AS max_power_kw,
-            ${routeFraction} AS route_fraction
+            ST_LineLocatePoint(r.g, s.geom) AS route_fraction
           FROM stations s
           CROSS JOIN route r
           LEFT JOIN LATERAL (
@@ -164,7 +159,7 @@ export async function POST(request: NextRequest) {
             fp.price::float AS price,
             COALESCE(fp.currency, 'EUR') AS currency,
             fp.reported_at,
-            ${routeFraction} AS route_fraction
+            ST_LineLocatePoint(r.g, s.geom) AS route_fraction
           FROM route r, stations s
           JOIN LATERAL (
             SELECT p.price, p.currency, GREATEST(p.reported_at, ps.confirmed_at) AS reported_at FROM fuel_prices p
@@ -184,6 +179,8 @@ export async function POST(request: NextRequest) {
           fuel,
         );
 
+    // Planar fractions preserve route order, so only convert rows that survived LIMIT.
+    const distanceFraction = buildRouteFractionConverter(coords);
     const rates = await stationRates(rows);
     const features: StationGeoJSON[] = rows.map((row) => ({
       type: "Feature",
@@ -205,7 +202,7 @@ export async function POST(request: NextRequest) {
         ...(row.reported_at ? { reportedAt: new Date(row.reported_at).toISOString() } : {}),
         ...(row.max_power_kw != null ? { powerKw: row.max_power_kw } : {}),
         ...(row.ev_fees ? { evFees: row.ev_fees } : {}),
-        routeFraction: row.route_fraction,
+        routeFraction: distanceFraction(row.route_fraction),
         // detourMin is computed later via /api/route-detour (Valhalla-based)
       },
     }));

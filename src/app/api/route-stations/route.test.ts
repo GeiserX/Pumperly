@@ -66,7 +66,7 @@ const mockStationRow = {
   price: 1.459,
   currency: "EUR",
   reported_at: new Date("2026-04-20T10:00:00Z"),
-  route_fraction: 0.1,
+  route_fraction: 0.5,
 };
 
 describe("route-stations API", () => {
@@ -80,12 +80,14 @@ describe("route-stations API", () => {
 
   it("returns GeoJSON FeatureCollection for valid request", async () => {
     const { prisma } = await import("@/lib/db");
-    // Single query — route_fraction comes straight from the row.
     vi.mocked(prisma.$queryRawUnsafe).mockResolvedValueOnce([mockStationRow]);
 
     const { POST } = await import("./route");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const response = (await POST(makeRequest(validBody) as any)) as any;
+    const response = (await POST(makeRequest({
+      ...validBody,
+      geometry: { type: "LineString", coordinates: [[0, 59], [0, 60], [1, 60]] },
+    }) as any)) as any;
 
     expect(response.status).toBe(200);
     expect(response.data).not.toHaveProperty("truncated");
@@ -100,7 +102,7 @@ describe("route-stations API", () => {
     expect(feature.properties.name).toBe("Repsol Madrid");
     expect(feature.properties.price).toBe(1.459);
     expect(feature.properties.fuelType).toBe("B7");
-    expect(feature.properties.routeFraction).toBe(0.1);
+    expect(feature.properties.routeFraction).toBeCloseTo(2 / 3, 5);
 
     // Exactly ONE query — no segment-split, no separate positioning query.
     expect(vi.mocked(prisma.$queryRawUnsafe)).toHaveBeenCalledTimes(1);
@@ -115,8 +117,9 @@ describe("route-stations API", () => {
     expect(sql).toContain("s.geom && ST_Expand(r.g::geometry, $2, $3)");
     expect(sql).toContain("ST_DWithin(s.geom::geography, r.g::geography, $4)");
     expect(sql).not.toContain("ST_Distance(");
-    expect(sql).toContain("ST_Length(ST_LineSubstring(r.g::geometry, 0, ST_LineLocatePoint(r.g::geometry, s.geom))::geography)");
-    expect(sql).toContain("NULLIF(ST_Length(r.g::geography), 0)");
+    expect(sql).toContain("ST_LineLocatePoint(r.g, s.geom) AS route_fraction");
+    expect(sql).not.toContain("ST_LineSubstring");
+    expect(sql).not.toContain("ST_Length");
     expect(sql).toContain("ORDER BY route_fraction");
     expect(sql).toContain("LIMIT 5000");
     expect(sql).toContain("JOIN LATERAL");
@@ -194,6 +197,9 @@ describe("route-stations API", () => {
     expect(sql).toContain("s.geom && ST_Expand(r.g::geometry, $2, $3)");
     expect(sql).toContain("ST_DWithin(s.geom::geography, r.g::geography, $4)");
     expect(sql).not.toContain("ST_Distance(");
+    expect(sql).toContain("ST_LineLocatePoint(r.g, s.geom) AS route_fraction");
+    expect(sql).not.toContain("ST_LineSubstring");
+    expect(sql).not.toContain("ST_Length");
     expect(sql).toContain("LIMIT 5000");
     expect(sql).toContain("LEFT JOIN LATERAL");
     expect(sql).toContain("fuel_type = 'EV'");
