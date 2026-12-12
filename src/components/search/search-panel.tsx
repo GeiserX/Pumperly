@@ -74,7 +74,7 @@ interface SearchPanelProps {
   /** Refuel planner's recommended stops, for the numbered map markers. */
   onPlannedStopsChange?: (stops: PlannedStopMarker[]) => void;
   /** The cheapest stations near the user, once the no-route list loads. */
-  onNearbyLoaded?: (stations: StationGeoJSON[]) => void;
+  onNearbyLoaded?: (stations: StationGeoJSON[], provisional?: boolean) => void;
 }
 
 interface Location {

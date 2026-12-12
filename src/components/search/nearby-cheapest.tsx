@@ -22,8 +22,8 @@ interface NearbyCheapestProps {
   selectedFuel: FuelType;
   /** Tap on a row: fly there and open the station's card. */
   onFlyTo: (coords: [number, number], stationId: string) => void;
-  /** The listed stations, cheapest first, once a fetch settles (empty on failure). */
-  onLoaded?: (stations: StationGeoJSON[]) => void;
+  /** Cheapest first, empty on failure. A provisional list is followed by the settled ranking. */
+  onLoaded?: (stations: StationGeoJSON[], provisional?: boolean) => void;
 }
 
 /**
@@ -31,11 +31,16 @@ interface NearbyCheapestProps {
  * Each row names the station, its town, how far it is and its price.
  */
 export function NearbyCheapest(props: NearbyCheapestProps) {
-  // A new fuel starts with no rows, error or pending map report.
-  return <NearbyResults key={props.selectedFuel} {...props} />;
+  // Reset rows and pending reports only when the rounded query changes.
+  // Distances still use the exact position on every GPS update.
+  const lat = props.userLocation[1].toFixed(2);
+  const lon = props.userLocation[0].toFixed(2);
+  return <NearbyResults key={`${props.selectedFuel}:${lat}:${lon}`} {...props} lat={lat} lon={lon} />;
 }
 
-function NearbyResults({ userLocation, selectedFuel, onFlyTo, onLoaded }: NearbyCheapestProps) {
+function NearbyResults({
+  userLocation, selectedFuel, onFlyTo, onLoaded, lat, lon,
+}: NearbyCheapestProps & { lat: string; lon: string }) {
   const { t } = useI18n();
   const { formatPrice, currency, rates, ratesSettled } = useCurrency();
   const [loaded, setLoaded] = useState<StationsGeoJSONCollection | null>();
@@ -45,11 +50,6 @@ function NearbyResults({ userLocation, selectedFuel, onFlyTo, onLoaded }: Nearby
   useEffect(() => {
     onLoadedRef.current = onLoaded;
   });
-
-  // Query around the position rounded to ~1 km, so a moving GPS fix does not
-  // refetch on every update. Distances shown below use the exact position.
-  const lat = userLocation[1].toFixed(2);
-  const lon = userLocation[0].toFixed(2);
 
   const rateDeadline = useRef(0);
   useEffect(() => {
@@ -75,25 +75,28 @@ function NearbyResults({ userLocation, selectedFuel, onFlyTo, onLoaded }: Nearby
     [converted, userLocation, currency, rates],
   );
 
-  // Report the ranked rows once per fetch so the map frames the list.
-  // A station in another currency waits for the rate request to finish.
+  // A slow rate request gets one provisional fit, then one settled report.
   const needsRates = useMemo(
     () => (loaded?.features ?? []).some((f) => f.properties.price != null && f.properties.currency !== currency),
     [loaded, currency],
   );
-  const reportedRef = useRef<StationsGeoJSONCollection | null>(null);
+  const reportState = useRef<"pending" | "provisional" | "final">("pending");
   useEffect(() => {
-    if (!loaded || reportedRef.current === loaded) return;
-    const report = () => {
-      reportedRef.current = loaded;
+    if (!loaded || reportState.current === "final") return;
+    if (!needsRates || ratesSettled) {
+      reportState.current = "final";
       onLoadedRef.current?.(rows.map((s) => s.station));
+      return;
+    }
+    if (reportState.current === "provisional") return;
+    const reportFallback = () => {
+      reportState.current = "provisional";
+      onLoadedRef.current?.(rows.map((s) => s.station), true);
     };
     const remaining = rateDeadline.current - Date.now();
-    if (needsRates && !ratesSettled && remaining > 0) {
-      const timer = setTimeout(report, remaining);
-      return () => clearTimeout(timer);
-    }
-    report();
+    if (remaining <= 0) return reportFallback();
+    const timer = setTimeout(reportFallback, remaining);
+    return () => clearTimeout(timer);
   }, [loaded, rows, needsRates, ratesSettled]);
 
   if (loaded === null) {
