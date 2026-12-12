@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { useDetourStream } from "@/lib/use-detour-stream";
 import type { StationsGeoJSONCollection } from "@/types/station";
 import type { RouteState } from "@/types/route";
@@ -175,6 +175,50 @@ describe("useDetourStream", () => {
     await waitFor(() => expect(result.current.detoursLoading).toBe(false));
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(Object.keys(result.current.detourMap)).toHaveLength(count);
+  });
+
+  describe("rate limits", () => {
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    function start(status = 429) {
+      fetchMock.mockResolvedValue({ ok: false, status, headers: new Headers({ "Retry-After": "1" }) });
+      const primaryStations = makeStations([{ id: "a", routeFraction: 0.1 }]);
+      const routeState = makeRouteState();
+      return renderHook(() => useDetourStream({ primaryStations, routeState, detourBasis: "any" }));
+    }
+
+    it("waits for Retry-After and streams the same batch on retry", async () => {
+      const { result } = start();
+      fetchMock.mockResolvedValueOnce(ndjsonResponse(streamFromChunks(['{"id":"a","detourMin":3}\n'])));
+      await act(() => vi.advanceTimersByTimeAsync(999));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(result.current.detoursLoading).toBe(true);
+      expect(result.current.detourMap).toEqual({});
+
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock.mock.calls[1][1].body).toBe(fetchMock.mock.calls[0][1].body);
+      expect(result.current.detourMap).toEqual({ a: 3 });
+      expect(result.current.detoursLoading).toBe(false);
+    });
+
+    it.each([[429, 2], [500, 1]])("bounds attempts for HTTP %i", async (status, attempts) => {
+      const { result } = start(status);
+      await act(() => vi.advanceTimersByTimeAsync(3_000));
+      expect(fetchMock).toHaveBeenCalledTimes(attempts);
+      expect(result.current.detourMap).toEqual({ a: -1 });
+      expect(result.current.detoursLoading).toBe(false);
+    });
+
+    it("cancels the wait on unmount", async () => {
+      const { unmount } = start();
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("aborts the prior stream when stationKey changes on re-run", async () => {

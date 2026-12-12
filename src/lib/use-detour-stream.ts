@@ -111,7 +111,7 @@ export function useDetourStream({ primaryStations, routeState, detourBasis }: Us
         const chunk = eligible.slice(offset, offset + detourChunkSize);
 
         try {
-          const res = await fetch("/api/route-detour", {
+          const request: RequestInit = {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -137,7 +137,24 @@ export function useDetourStream({ primaryStations, routeState, detourBasis }: Us
               routeDuration: route.duration,
             }),
             signal: controller.signal,
-          });
+          };
+          let res = await fetch("/api/route-detour", request);
+          if (res.status === 429 && !controller.signal.aborted) {
+            // Retry this batch once. The API gives seconds until its minute window resets.
+            const seconds = Number(res.headers.get("Retry-After"));
+            const delayMs = seconds > 0 && seconds <= 60 ? seconds * 1000 : 60_000;
+            await new Promise<void>((resolve) => {
+              const timer = setTimeout(done, delayMs);
+              function done() {
+                clearTimeout(timer);
+                controller.signal.removeEventListener("abort", done);
+                resolve();
+              }
+              controller.signal.addEventListener("abort", done, { once: true });
+            });
+            if (controller.signal.aborted) return;
+            res = await fetch("/api/route-detour", request);
+          }
 
           if (!res.ok || !res.body) {
             // Mark this chunk as failed, continue to next chunk
