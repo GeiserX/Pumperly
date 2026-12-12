@@ -63,7 +63,12 @@ async function catchUpWithServer(client, url) {
     // REINDEX DATABASE works only on the database the session is connected to.
     const other = coll.name === current ? null : new pg.Client({ connectionString: urlFor(url, coll.name) });
     try {
-      if (other) await other.connect();
+      if (other) {
+        await other.connect();
+        // A session holding a lock in a maintenance database must not hang
+        // startup: fail, log the warning below, and retry on the next run.
+        await other.query(`SET lock_timeout = '60s'`);
+      }
       await (other ?? client).query(`REINDEX DATABASE ${db}`);
       await client.query(`ALTER DATABASE ${db} REFRESH COLLATION VERSION`);
     } catch (err) {
