@@ -27,6 +27,13 @@ export const FUEL_TYPE_CODES = [
 
 export type FuelType = (typeof FUEL_TYPE_CODES)[number];
 
+/** Unit suffix for a station's native or converted price. */
+export function fuelUnit(fuelType: string) {
+  if (fuelType === "EV") return "/kWh";
+  if (fuelType === "CNG" || fuelType === "LNG" || fuelType === "H2") return "/kg";
+  return "/L";
+}
+
 /** Reusable Zod enum derived from the canonical fuel type tuple. */
 export const fuelTypeEnum = z.enum(FUEL_TYPE_CODES);
 

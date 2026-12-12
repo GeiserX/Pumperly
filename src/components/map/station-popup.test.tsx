@@ -48,6 +48,13 @@ function makeStation(overrides: Partial<StationGeoJSON["properties"]> = {}): Sta
 }
 
 describe("StationPopup", () => {
+  it.each([["CNG", "/kg"], ["LNG", "/kg"], ["H2", "/kg"], ["B7", "/L"], ["EV", "/kWh"]])(
+    "labels %s prices with %s", (fuelType, unit) => {
+      render(<StationPopup station={makeStation({ fuelType })} onClose={() => {}} />);
+      expect(screen.getByText(`€${unit}`)).toBeInTheDocument();
+    },
+  );
+
   it("shows the price timestamp at full opacity on the dark price card", () => {
     const station = makeStation({ reportedAt: new Date().toISOString() });
     render(<StationPopup station={station} onClose={() => {}} />);

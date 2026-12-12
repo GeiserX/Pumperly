@@ -81,6 +81,12 @@ function renderResults(props: Partial<React.ComponentProps<typeof StationResults
 }
 
 describe("StationResults", () => {
+  it("shows kilogram units for the route average and savings", () => {
+    renderResults({ stationList: [makeStation("a", { fuelType: "H2" })], avgPrice: 1.6 });
+    expect(screen.getByText("stations.avg 1.600 €/kg")).toBeInTheDocument();
+    expect(screen.getByText("−0.100 €/kg stations.vsAvg")).toBeInTheDocument();
+  });
+
   it("uses native precision and currency for the average and differences", () => {
     renderResults({ avgPrice: 6.5, stationList: [
       makeStation("a", { price: 6.4, currency: "PLN" }),

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Popup } from "react-map-gl/maplibre";
 import type { MapLibreEvent, Popup as MapLibrePopup } from "maplibre-gl";
 import type { SessionFeeRule, StationGeoJSON } from "@/types/station";
-import { FUEL_TYPE_MAP } from "@/types/fuel";
+import { FUEL_TYPE_MAP, fuelUnit } from "@/types/fuel";
 import { useI18n } from "@/lib/i18n";
 import { useCurrency, CURRENCIES } from "@/lib/currency";
 import { shareOrCopy, copyToClipboard } from "@/lib/share";
@@ -108,9 +108,8 @@ export function StationPopup({ station, distanceKm, onClose }: StationPopupProps
   const displaySymbol = stationCurrency?.symbol ?? properties.currency;
   const displayDecimals = isConverted ? userDecimals : (stationCurrency?.decimals ?? 3);
 
-  // Chargers are priced per kWh, everything else per litre.
   const isEV = properties.fuelType === "EV";
-  const unit = isEV ? "/kWh" : "/L";
+  const unit = fuelUnit(properties.fuelType);
   // Fees stay in the tariff's own currency: they are not converted.
   const feeSymbol = symbolFor(properties.originalCurrency ?? properties.currency);
   const fees = properties.evFees;
