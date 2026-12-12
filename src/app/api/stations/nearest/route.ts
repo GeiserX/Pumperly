@@ -8,12 +8,16 @@ import type { EvFees, StationsGeoJSONCollection, StationGeoJSON } from "@/types/
 const querySchema = z.object({
   lat: z
     .string()
+    .trim()
+    .min(1)
     .transform(Number)
     .refine((n) => !Number.isNaN(n) && n >= -90 && n <= 90, {
       message: "lat must be a number between -90 and 90",
     }),
   lon: z
     .string()
+    .trim()
+    .min(1)
     .transform(Number)
     .refine((n) => !Number.isNaN(n) && n >= -180 && n <= 180, {
       message: "lon must be a number between -180 and 180",

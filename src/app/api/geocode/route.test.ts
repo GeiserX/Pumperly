@@ -56,6 +56,18 @@ describe("geocode API", () => {
     expect(geocode).toHaveBeenCalledWith("Berlin", 52.52, 13.405);
   });
 
+  it("ignores blank bias coordinates and preserves explicit zeroes", async () => {
+    const { geocode } = await import("@/lib/photon");
+    vi.mocked(geocode).mockResolvedValue([]);
+    const { GET } = await import("./route");
+    for (const coord of ["", "  ", "0"]) {
+      const req = makeRequest({ q: "Town A", lat: coord, lon: coord });
+      expect((await GET(req as Parameters<typeof GET>[0])).status).toBe(200);
+      const expected = coord === "0" ? 0 : undefined;
+      expect(geocode).toHaveBeenLastCalledWith("Town A", expected, expected);
+    }
+  });
+
   it("returns 400 when q is missing", async () => {
     const { GET } = await import("./route");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

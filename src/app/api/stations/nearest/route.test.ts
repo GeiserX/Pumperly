@@ -76,6 +76,12 @@ describe("stations/nearest API", () => {
     expect((response as unknown as { headers: Record<string, string> }).headers["Cache-Control"]).toBe("no-store");
   });
 
+  it.each([{ lat: "" }, { lon: "  " }])("rejects blank coordinates %o", async (params) => {
+    const req = makeRequest({ ...validParams, ...params });
+    expect((await GET(req as Parameters<typeof GET>[0])).status).toBe(400);
+    expect(prisma.$queryRawUnsafe).not.toHaveBeenCalled();
+  });
+
   it("rejects an unknown sort", async () => {
     const req = makeRequest({ ...validParams, sort: "unsupported" });
     expect((await GET(req as Parameters<typeof GET>[0])).status).toBe(400);

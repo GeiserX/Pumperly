@@ -45,6 +45,18 @@ describe("stations API", () => {
     vi.mocked(prisma.$queryRawUnsafe).mockReset();
   });
 
+  it.each([",,,", "0, ,1,1", "2,0,1,1", "0,2,1,1"])("rejects blank or reversed bounds %s", async (bbox) => {
+    const req = makeRequest({ bbox, fuel: "B7" });
+    expect((await GET(req as Parameters<typeof GET>[0])).status).toBe(400);
+    expect(prisma.$queryRawUnsafe).not.toHaveBeenCalled();
+  });
+
+  it("accepts zero and equal bounds", async () => {
+    vi.mocked(prisma.$queryRawUnsafe).mockResolvedValue([]);
+    const req = makeRequest({ bbox: "0,0,0,0", fuel: "B7" });
+    expect((await GET(req as Parameters<typeof GET>[0])).status).toBe(200);
+  });
+
   it("returns GeoJSON FeatureCollection for valid bbox", async () => {
     vi.mocked(prisma.$queryRawUnsafe).mockResolvedValue([mockRow]);
 
