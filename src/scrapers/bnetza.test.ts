@@ -452,6 +452,7 @@ describe("BNetzAScraper cleanup", () => {
     results?: Array<Array<{ count: bigint }>>;
     client?: ReturnType<typeof stubPrisma>;
     errors?: string[];
+    incomplete?: boolean;
     listed?: string[];
   }) {
     const { PrismaClient } = await import("../generated/prisma/client");
@@ -471,10 +472,18 @@ describe("BNetzAScraper cleanup", () => {
         pricesUpserted: 0,
         durationMs: 30_000,
         errors: opts.errors ?? [],
+        incomplete: opts.incomplete,
       };
     });
     return stub;
   }
+
+  it("skips cleanup after an incomplete run without errors", async () => {
+    const stub = await setup({ incomplete: true });
+    const { BNetzAScraper } = await import("./bnetza");
+    await new BNetzAScraper().run();
+    expect(stub.queries).toHaveLength(0);
+  });
 
   it("prunes stale rows and retires OpenChargeMap once the floor is cleared", async () => {
     const stub = await setup({

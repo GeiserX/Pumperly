@@ -123,7 +123,7 @@ export class SwedenScraper extends BaseScraper {
    */
   async run(): Promise<ScraperResult> {
     const result = await super.run();
-    if (result.errors.length > 0 || result.stationsUpserted < MIN_STATIONS) return result;
+    if (result.incomplete || result.errors.length > 0 || result.stationsUpserted < MIN_STATIONS) return result;
 
     const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
     const prisma = new PrismaClient({ adapter });

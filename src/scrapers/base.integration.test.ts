@@ -51,7 +51,7 @@ class FakeEvScraper extends FakeScraper {
 
   async run() {
     const result = await super.run();
-    if (result.errors.length > 0) return result;
+    if (result.incomplete || result.errors.length > 0) return result;
     await this.beforeSweep();
     await this.sweepEvRows({
       ownPrefix: "fev-",
@@ -593,6 +593,15 @@ d("BaseScraper write-on-change (integration)", () => {
     scraper.prices = prices.slice(0, 2);
     await scraper.run();
     expect((await shown(scraper.source))[1].shown).toEqual(await marker(scraper.source));
+  });
+
+  it("skips the EV sweep after saving an incomplete listing", async () => {
+    const scraper = new FakeEvScraper("fake_ev_partial");
+    scraper.stations = [station("partial-ev", 1, { stationType: "ev_charger" })];
+    scraper.complete = false;
+    scraper.beforeSweep = vi.fn(async () => {});
+    expect(await scraper.run()).toMatchObject({ errors: [], incomplete: true });
+    expect(scraper.beforeSweep).not.toHaveBeenCalled();
   });
 
   it("sweeps only the charger the run no longer lists, even when every updated_at is old", async () => {
