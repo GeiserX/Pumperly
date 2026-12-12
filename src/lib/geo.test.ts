@@ -43,6 +43,15 @@ describe("cheapestNearby", () => {
     expect(list[0].distanceKm).toBeCloseTo(1.3, 2);
   });
 
+  it("ranks shared display prices ahead of stale server comparisons", () => {
+    const a = station("A", kmNorth(1), 1.08);
+    const b = station("B", kmNorth(2), 1.01 / 0.94);
+    a.properties.priceEur = 1.08;
+    b.properties.priceEur = 1.01 / 0.93;
+    const rows = cheapestNearby([a, b], me);
+    expect(rows.map((row) => row.station.properties.id)).toEqual(["B", "A"]);
+  });
+
   it("ranks a partial EUR snapshot first and only compares multiple known values", () => {
     const a = station("A", kmNorth(3), 1.8);
     a.properties.priceEur = 1.8;

@@ -123,7 +123,7 @@ export function SearchPanel({
   onNearbyLoaded,
 }: SearchPanelProps) {
   const { t } = useI18n();
-  const { formatPrice, currency } = useCurrency();
+  const { formatPrice, currency, rates } = useCurrency();
   const isMobile = useMediaQuery("(max-width: 639px)");
   const [phase, setPhase] = useState<Phase>("dest");
   const [collapsed, setCollapsed] = useState(false);
@@ -670,7 +670,10 @@ export function SearchPanel({
     [primaryStations],
   );
 
-  const ranking = useMemo(() => priceRanking(allCorridorStations, currency), [allCorridorStations, currency]);
+  const ranking = useMemo(
+    () => priceRanking(allCorridorStations, currency, rates?.rates),
+    [allCorridorStations, currency, rates],
+  );
 
   // Station list: filtered by price and detour, sorted by user selection.
   // During detour loading, only show stations with known detour values so

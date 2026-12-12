@@ -25,18 +25,27 @@ export function priceCurrency(features: StationGeoJSON[]) {
   return features.every((f) => f.properties.price == null || f.properties.currency === code) ? code : undefined;
 }
 
-/** Rank known EUR prices first. With fewer than two, prefer a shared
- * currency if available. Never compare unmatched native amounts. */
-export function priceRanking(features: StationGeoJSON[], displayCurrency: string) {
+/** Compare displayed prices directly when they share a currency. Otherwise
+ * use the browser's EUR conversion where possible, then the server's. */
+export function priceRanking(features: StationGeoJSON[], displayCurrency: string, rates?: Record<string, number>) {
   const common = priceCurrency(features);
-  const eurCount = features.filter(({ properties: p }) => p.price != null && p.priceEur != null).length;
-  const useEur = eurCount >= 2 || (eurCount === 1 && common == null);
-  const value = ({ properties: p }: StationGeoJSON) => {
+  if (common != null) {
+    return { value: (station: StationGeoJSON) => station.properties.price ?? Infinity, comparable: true };
+  }
+
+  const eurValue = ({ properties: p }: StationGeoJSON) => {
     if (p.price == null) return Infinity;
-    if (useEur) return p.priceEur ?? Infinity;
-    return p.currency === (common ?? displayCurrency) ? p.price : Infinity;
+    const rate = rates && (p.currency === "EUR" ? 1 : rates[p.currency]);
+    if (rate != null && Number.isFinite(rate) && rate > 0) return p.price / rate;
+    return p.priceEur ?? Infinity;
   };
-  return { value, comparable: eurCount >= 2 || common != null };
+  const eurCount = features.filter((f) => Number.isFinite(eurValue(f))).length;
+  if (eurCount > 0) return { value: eurValue, comparable: eurCount >= 2 };
+
+  // With no EUR comparisons, put the selected currency first without naming a winner.
+  const value = ({ properties: p }: StationGeoJSON) =>
+    p.currency === displayCurrency ? p.price ?? Infinity : Infinity;
+  return { value, comparable: false };
 }
 
 export function cheapestNearby(
@@ -46,18 +55,10 @@ export function cheapestNearby(
   displayCurrency = "EUR",
   rates?: Record<string, number>,
 ): NearbyStation[] {
-  // Normalize the displayed price with the browser snapshot, even for
-  // stations already in the selected currency. Keep server EUR as fallback.
-  const priced = features.flatMap((station) => {
-    const { price, currency } = station.properties;
-    if (price == null) return [];
-    const rate = rates && (currency === "EUR" ? 1 : rates[currency]);
-    if (rate == null || !Number.isFinite(rate) || rate <= 0) return [station];
-    return [{ ...station, properties: { ...station.properties, priceEur: price / rate } }];
-  });
+  const priced = features.filter((station) => station.properties.price != null);
   // Check comparability before removing unmatched rows. A single known
   // price among mixed currencies cannot earn the cheapest badge.
-  const { value, comparable } = priceRanking(priced, displayCurrency);
+  const { value, comparable } = priceRanking(priced, displayCurrency, rates);
   const candidates = rates && comparable ? priced.filter((f) => Number.isFinite(value(f))) : priced;
   return candidates
     .map((station) => ({ station, distanceKm: distanceKm(from, station.geometry.coordinates), comparable }))
