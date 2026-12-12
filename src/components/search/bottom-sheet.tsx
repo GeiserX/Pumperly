@@ -41,11 +41,6 @@ export function BottomSheet({ children, priceFilterRef, summary, snap, onSnapCha
   const { t } = useI18n();
   const handleRef = useRef<HTMLButtonElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (snap === "peek" && bodyRef.current?.contains(document.activeElement)) {
-      handleRef.current?.focus({ preventScroll: true });
-    }
-  }, [snap]);
 
   // Measure the viewport lazily so the first client paint already uses a real
   // height (avoids a full-open flash and a dead drag while vh is still 0).
@@ -61,6 +56,14 @@ export function BottomSheet({ children, priceFilterRef, summary, snap, onSnapCha
     translate: number; // latest live translate, read in settle()
   } | null>(null);
   const [dragTranslate, setDragTranslate] = useState<number | null>(null);
+
+  const collapsed = snap === "peek" && dragTranslate == null;
+
+  useLayoutEffect(() => {
+    if (collapsed && bodyRef.current?.contains(document.activeElement)) {
+      handleRef.current?.focus({ preventScroll: true });
+    }
+  }, [collapsed]);
 
   useEffect(() => {
     const measure = () => {
@@ -177,8 +180,15 @@ export function BottomSheet({ children, priceFilterRef, summary, snap, onSnapCha
       role="region"
       aria-label={t("sheet.routeAndStations")}
     >
-      {/* At peek the body is hidden. Anchor the filter just above the sheet. */}
-      {snap === "peek" && <div ref={priceFilterRef} data-map-overlay className="absolute bottom-full left-3 mb-2" />}
+      {/* Keep the filter above the sheet until the drag settles. The sheet's
+          backdrop blur prevents the card from blurring the map behind it. */}
+      {snap === "peek" && (
+        <div
+          ref={priceFilterRef}
+          data-map-overlay
+          className="absolute bottom-full left-3 mb-2 [&>*]:bg-white dark:[&>*]:bg-gray-900"
+        />
+      )}
       {/* Drag handle — a real button so it's keyboard/AT operable. `touch-none`
           lives ONLY here (not the container) so the body below can still scroll
           on touch. Pointer events drive drag/tap; keys drive snap for keyboards. */}
@@ -186,7 +196,7 @@ export function BottomSheet({ children, priceFilterRef, summary, snap, onSnapCha
         ref={handleRef}
         type="button"
         aria-label={t("sheet.resize")}
-        aria-expanded={snap !== "peek"}
+        aria-expanded={!collapsed}
         className="min-h-11 w-full shrink-0 cursor-grab touch-none select-none px-4 pb-1 pt-2 text-left active:cursor-grabbing"
         // Pointer taps already cycle in settle. Click-only activations have no click count.
         onClick={(e) => { if (e.detail === 0) cycleSnap(); }}
@@ -203,7 +213,7 @@ export function BottomSheet({ children, priceFilterRef, summary, snap, onSnapCha
           pan-y lets vertical touch-scroll work even with the dragging ancestor. */}
       <div
         ref={bodyRef}
-        inert={snap === "peek"}
+        inert={collapsed}
         className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-2 pb-[env(safe-area-inset-bottom)] inert:invisible"
       >
         {snap !== "peek" && <div ref={priceFilterRef} className="[&>*]:w-full" />}
