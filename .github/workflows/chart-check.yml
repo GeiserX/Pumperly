@@ -17,14 +17,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check startup probes for the optional services
+      - name: Check startup and liveness probes for the optional services
         run: |
           helm lint charts/pumperly
           for service in valhalla photon; do
             helm template test charts/pumperly --show-only "templates/$service-deployment.yaml" \
               --set valhalla.enabled=true,photon.enabled=true,photon.image.repository=eclipse-temurin,photon.image.tag=21-jre \
               --set "$service.startupFailureThreshold=1234" |
-              yq -e '.spec.template.spec.containers[0].startupProbe.failureThreshold == 1234'
+              yq -e '.spec.template.spec.containers[0] |
+                (.startupProbe.failureThreshold == 1234 and .livenessProbe.failureThreshold == 10)'
           done
 
       - name: Preserve spaces and plus signs in database URLs

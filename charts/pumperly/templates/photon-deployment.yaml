@@ -67,7 +67,7 @@ spec:
               port: http
             periodSeconds: 30
             timeoutSeconds: 10
-            failureThreshold: 3
+            failureThreshold: 10
           readinessProbe:
             httpGet:
               path: /api?q=test
