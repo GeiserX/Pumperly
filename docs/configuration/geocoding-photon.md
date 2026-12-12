@@ -155,7 +155,7 @@ The chart can run Photon, but it ships no Photon image or start-up command. With
 - probes `/api?q=test` on port 2322;
 - sets `PHOTON_URL` on the app to its own Photon service.
 
-Helm mounts only the index directory. Keep the completion marker inside that directory so a replacement pod reuses the index. The JAR lives outside the volume, so download it even when the index already exists. This example uses a dedicated Photon volume. **If the marker is missing, the command clears the contents of that volume before importing.** Back up an existing index before switching to this command.
+Helm mounts only the index directory. Keep the completion marker inside that directory so a replacement pod reuses the index. The JAR lives outside the volume, so download it even when the index already exists. This example uses a dedicated Photon volume. **If the marker is missing, the command clears the contents of that volume before importing.** Back up an existing index before switching to this command. To keep a known-good index, run `touch /photon/photon_data/.import_complete` in a pod with the existing volume mounted there before upgrading.
 
 ```yaml
 photon:
@@ -168,6 +168,7 @@ photon:
     - -c
     - |
       set -euo pipefail
+      mkdir -p /photon/photon_data
       cd /photon
       REGIONS="spain portugal"
       LANGS="es,pt,en"
@@ -192,7 +193,7 @@ photon:
       exec java -jar photon.jar serve -languages "$LANGS" -listen-ip 0.0.0.0
 ```
 
-Keep persistence enabled for this command. Allow room for the unpacked dumps in the pod's temporary storage. To use a Photon server you already run, leave `photon.enabled` off and set `externalServices.photonUrl`. [Run on Kubernetes with Helm](../getting-started/kubernetes.md) covers the rest of the chart.
+Keep persistence enabled to reuse the index. Without it, each new pod imports the data again. Allow room for the unpacked dumps in the pod's temporary storage. To use a Photon server you already run, leave `photon.enabled` off and set `externalServices.photonUrl`. [Run on Kubernetes with Helm](../getting-started/kubernetes.md) covers the rest of the chart.
 
 ## Checking that search works {#checking-that-search-works}
 
