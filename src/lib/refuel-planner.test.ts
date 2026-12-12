@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { projectOntoRoute } from "./route-geometry";
 import { maxStopsFor, planRefuel, pruneCandidates, type PlannerInput, type PlannerStation } from "./refuel-planner";
 
 // 50 L tank at 10 L/100 km: 0.2 % per km, 500 km on a full tank.
@@ -15,6 +16,14 @@ const base: Omit<PlannerInput, "routeKm" | "stations"> = {
 const st = (id: string, km: number, price: number, detourMin = 0): PlannerStation => ({ id, km, price, detourMin });
 
 describe("planRefuel", () => {
+  it("cannot reach a turn 111 km into the route with 100 km available", () => {
+    const fraction = projectOntoRoute([0, 60], [[0, 59], [0, 60], [1, 60]]);
+    const result = planRefuel({
+      ...base, startPct: 30, routeKm: 167, stations: [st("A", fraction * 167, 1.5)],
+    });
+    expect(result).toMatchObject({ status: "infeasible", reason: "range" });
+  });
+
   it("needs no stop when the start level covers the trip", () => {
     const r = planRefuel({ ...base, routeKm: 100, stations: [st("A", 50, 1.5)] });
     expect(r.status).toBe("no-stop-needed");

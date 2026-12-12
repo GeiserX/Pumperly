@@ -178,6 +178,24 @@ d("route-stations POST handler against PostGIS (integration)", () => {
     expect(names).not.toContain("Cepsa Lejos");
   });
 
+  it("measures the turn at 60 degrees north by distance", async () => {
+    await client.query(`
+      WITH corner AS (
+        INSERT INTO stations (external_id, country, name, address, city, geom)
+        VALUES ('corner', 'XX', 'Station A', 'Street A', 'City A', ST_SetSRID(ST_MakePoint(0, 60), 4326))
+        RETURNING id
+      )
+      INSERT INTO fuel_prices (station_id, fuel_type, price) SELECT id, 'E5', 1.5 FROM corner
+    `);
+    const res = await POST(makeRequest({
+      geometry: { type: "LineString", coordinates: [[0, 59], [0, 60], [1, 60]] },
+      fuel: "E5",
+    }));
+    expect(res.status).toBe(200);
+    const { features } = await res.json();
+    expect(features[0].properties.routeFraction).toBeCloseTo(2 / 3, 2);
+  });
+
   it("still returns the in-corridor station for a >200-point LineString", async () => {
     const coords = bigRoute();
     expect(coords.length).toBeGreaterThan(200);

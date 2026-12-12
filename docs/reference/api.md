@@ -345,7 +345,7 @@ Returns the stations within a set distance of a route line, ordered from the sta
 
 A station is in the [corridor](glossary.md#corridor) when its true distance to the line, measured on the globe, is at most `corridorKm`. Selection by fuel follows the same rules as [`/api/stations`](#stations).
 
-**Response:** a `FeatureCollection` of [station features](#the-station-feature), each with an extra `routeFraction`. That is the station's position along the line, from `0` at the start to `1` at the end. Features come sorted by `routeFraction`.
+**Response:** a `FeatureCollection` of [station features](#the-station-feature), each with an extra `routeFraction`. The server projects the station onto the supplied line in longitude and latitude. It divides the geographic length up to that point by the whole line’s geographic length, from `0` at the start to `1` at the end. A zero-length line gives `0`. Multiply the fraction by the route distance in kilometres to estimate the kilometre marker. Features come sorted by `routeFraction`.
 
 **Limit:** at most 5,000 features. The cut keeps the first 5,000 along the route, so a long route with a wide corridor can lose its far end. The server logs `[route-stations] result hit LIMIT 5000 (may be truncated)`.
 
@@ -455,7 +455,7 @@ curl -sN -X POST http://localhost:3000/api/route-detour \
 | `powerKw` | no | EV chargers only: highest single-connector power in kW. Absent when the source publishes none. |
 | `evFees` | no | EV chargers only: fees on top of `price`, in the price's currency. Shaped like the [`ev_fees`](data-model.md#ev_fees) column. Absent when there are none. |
 | `distanceKm` | only `/api/stations/nearest` | Approximate distance from the query point. |
-| `routeFraction` | only `/api/route-stations` | Position along the route, `0` to `1`. |
+| `routeFraction` | only `/api/route-stations` | Fraction of route distance, `0` to `1`. |
 
 The [data model](data-model.md) describes the tables behind these fields.
 

@@ -26,13 +26,25 @@ describe("buildRouteIndex", () => {
       [4, 0],
     ];
     const { cum, total } = buildRouteIndex(coords);
-    expect(cum).toEqual([0, 2, 4]);
-    expect(total).toBe(4);
+    expect(cum[0]).toBe(0);
+    expect(cum[1]).toBeCloseTo(222.39, 2);
+    expect(total).toBeCloseTo(444.78, 2);
     for (let i = 1; i < cum.length; i++) {
       expect(cum[i]).toBeGreaterThanOrEqual(cum[i - 1]);
     }
     expect(total).toBe(cum[cum.length - 1]);
   });
+});
+
+it("locates and samples a high-latitude turn by distance", () => {
+  const coords: [number, number][] = [[0, 59], [0, 60], [1, 60]];
+  const { cum, total } = buildRouteIndex(coords);
+  const fraction = projectOntoRoute(coords[1], coords);
+  expect(fraction).toBeCloseTo(2 / 3, 5);
+  const sample = sampleRoute(coords, [0, 100, 150], cum, total, 2 / 3);
+  expect(sample.point[0]).toBeCloseTo(0, 5);
+  expect(sample.point[1]).toBeCloseTo(60, 5);
+  expect(sample.time).toBeCloseTo(100, 3);
 });
 
 describe("sampleRoute", () => {
