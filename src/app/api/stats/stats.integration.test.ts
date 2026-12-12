@@ -41,6 +41,7 @@ d("stats GET handler (integration)", () => {
         id BIGSERIAL PRIMARY KEY,
         station_id UUID NOT NULL REFERENCES stations(id),
         fuel_type VARCHAR NOT NULL,
+        use_source_time BOOLEAN NOT NULL DEFAULT true,
         reported_at TIMESTAMPTZ NOT NULL,
         source VARCHAR(50) NOT NULL DEFAULT 'test'
       )

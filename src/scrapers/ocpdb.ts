@@ -755,7 +755,7 @@ export class OcpdbScraper extends BaseScraper {
    */
   async run(): Promise<ScraperResult> {
     const result = await super.run();
-    if (result.errors.length > 0) return result;
+    if (result.incomplete || result.errors.length > 0) return result;
 
     try {
       await this.sweepEvRows({

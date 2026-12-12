@@ -22,6 +22,8 @@ export interface ScraperResult {
   pricesUpserted: number;
   durationMs: number;
   errors: string[];
+  /** A partial upstream listing was saved. Missing partitions remain untouched. */
+  incomplete?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -35,6 +37,10 @@ export interface FetchResult {
   complete?: boolean;
   /** Known IDs to retain when individual records could not be read. */
   keepExternalIds?: string[];
+  /** A complete station list with only these detail requests missing. */
+  failedStationIds?: string[];
+  /** Feed partitions that independently returned a complete listing. */
+  answeredPartitions?: string[];
 }
 
 export interface RawStation {
@@ -74,6 +80,7 @@ export function maxSanePowerKw(kws: Iterable<number | null | undefined>): number
 export interface RawFuelPrice {
   /** Must match a RawStation.externalId in the same batch */
   stationExternalId: string;
+  partition?: string;
   fuelType: FuelType;
   price: number; // per litre in local currency (per kWh for EV)
   currency: string; // ISO 4217
@@ -82,9 +89,7 @@ export interface RawFuelPrice {
   /**
    * When the upstream last vouched for this price. Unset = now: the row keeps
    * the time its price last changed, and readers show the source's last
-   * successful run (price_sources.confirmed_at) on top of it. Set it on every
-   * row of a source or on none: in a run that mixes both, the undated rows are
-   * dated (and so rewritten) on every run.
+   * confirmation on top of it until a run misses this price.
    */
   reportedAt?: Date;
 }
@@ -128,6 +133,7 @@ export interface PriceRow {
   /** The fee object itself, never a JSON string: the payload is stringified once. */
   ev_fees: EvFees | null;
   reported_at: string | null;
+  partition_key?: string;
 }
 
 /**
@@ -195,11 +201,13 @@ export const PRICE_WORK_MEM_SQL = `SET LOCAL work_mem = '32MB'`;
 
 /**
  * Bring one source's prices in one country to the run's set, writing only
- * what changed ($1 rows as jsonb, $2 source, $3 country, $4 whether to
- * timestamp undated rows, $5 whether the snapshot permits deletions).
+ * what changed ($1 rows as jsonb, $2 source, $3 country, $4 whole listing,
+ * $5 independently answered partitions, $6 failed station detail IDs).
  * Returns how many rows it deleted, updated and inserted.
  *
  * - del: keys the source no longer lists, and legacy duplicate rows of a key.
+ * - held: pin unseen prices to their previous displayed time before the
+ *   marker advances. A second miss leaves them untouched.
  * - upd: rows whose price, currency or fees changed, or whose upstream time
  *   moved. No indexed column changes, so these can be HOT updates when the
  *   heap page has room.
@@ -209,19 +217,22 @@ export const PRICE_WORK_MEM_SQL = `SET LOCAL work_mem = '32MB'`;
  * source lock, so a run that waited on another never writes an older time
  * than the one it waited for.
  *
- * The three touch disjoint rows and share one snapshot. round(…, 3) matches
+ * The writes touch disjoint rows and share one snapshot. round(…, 3) matches
  * the stored numeric(10,3), so float noise never counts as a change. jsonb
  * compares by value, so the key order inside ev_fees does not matter.
  */
 export const PRICE_SYNC_SQL = `
   WITH inc AS MATERIALIZED (
     SELECT r.station_id, r.fuel_type, round(r.price, 3)::numeric(10,3) AS price, r.currency, r.ev_fees,
-           COALESCE(r.reported_at, CASE WHEN $4::boolean THEN statement_timestamp() END) AS reported_at
+           r.reported_at, r.partition_key
     FROM jsonb_to_recordset($1::jsonb) AS r(
-      station_id uuid, fuel_type varchar(20), price numeric, currency varchar(3), ev_fees jsonb, reported_at timestamptz)
+      station_id uuid, fuel_type varchar(20), price numeric, currency varchar(3), ev_fees jsonb, reported_at timestamptz, partition_key text)
   ),
   cur AS MATERIALIZED (
     SELECT fp.id, fp.station_id, fp.fuel_type, fp.price, fp.currency, fp.ev_fees, fp.reported_at,
+           fp.use_source_time, fp.partition_key,
+           (($4::boolean OR COALESCE(fp.partition_key = ANY($5::text[]), false))
+             AND NOT (s.external_id = ANY($6::text[]))) AS can_delete,
            row_number() OVER (PARTITION BY fp.station_id, fp.fuel_type ORDER BY fp.id) AS rn
     FROM fuel_prices fp
     JOIN stations s ON s.id = fp.station_id
@@ -230,36 +241,52 @@ export const PRICE_SYNC_SQL = `
   del AS (
     DELETE FROM fuel_prices f
     USING cur c
-    WHERE $5::boolean AND f.id = c.id
+    WHERE c.can_delete AND f.id = c.id
+      AND (c.rn > 1 OR NOT EXISTS (
+        SELECT 1 FROM inc i WHERE i.station_id = c.station_id AND i.fuel_type = c.fuel_type))
+    RETURNING f.station_id
+  ),
+  held AS (
+    UPDATE fuel_prices f
+    SET reported_at = GREATEST(c.reported_at, ps.confirmed_at), use_source_time = false
+    FROM cur c
+    LEFT JOIN price_sources ps ON ps.country = $3 AND ps.source = $2
+    WHERE f.id = c.id AND NOT c.can_delete AND c.use_source_time
       AND (c.rn > 1 OR NOT EXISTS (
         SELECT 1 FROM inc i WHERE i.station_id = c.station_id AND i.fuel_type = c.fuel_type))
     RETURNING 1
   ),
   upd AS (
     UPDATE fuel_prices f
-    SET price = i.price, currency = i.currency, ev_fees = i.ev_fees, reported_at = COALESCE(i.reported_at, statement_timestamp())
+    SET price = i.price, currency = i.currency, ev_fees = i.ev_fees,
+        reported_at = COALESCE(i.reported_at, statement_timestamp()),
+        use_source_time = (i.reported_at IS NULL), partition_key = i.partition_key
     FROM cur c
     JOIN inc i ON i.station_id = c.station_id AND i.fuel_type = c.fuel_type
     WHERE f.id = c.id AND c.rn = 1
       AND ((c.price, c.currency, c.ev_fees) IS DISTINCT FROM (i.price, i.currency, i.ev_fees)
+           OR c.use_source_time <> (i.reported_at IS NULL)
+           OR c.partition_key IS DISTINCT FROM i.partition_key
            OR (i.reported_at IS NOT NULL AND i.reported_at IS DISTINCT FROM c.reported_at))
     RETURNING 1
   ),
   ins AS (
-    INSERT INTO fuel_prices (station_id, fuel_type, price, currency, ev_fees, reported_at, source)
-    SELECT i.station_id, i.fuel_type, i.price, i.currency, i.ev_fees, COALESCE(i.reported_at, statement_timestamp()), $2
+    INSERT INTO fuel_prices (station_id, fuel_type, price, currency, ev_fees, reported_at, source, use_source_time, partition_key)
+    SELECT i.station_id, i.fuel_type, i.price, i.currency, i.ev_fees, COALESCE(i.reported_at, statement_timestamp()), $2,
+           i.reported_at IS NULL, i.partition_key
     FROM inc i
     WHERE NOT EXISTS (SELECT 1 FROM cur c WHERE c.station_id = i.station_id AND c.fuel_type = i.fuel_type)
     RETURNING 1
   )
   SELECT (SELECT count(*) FROM del) AS deleted,
-         (SELECT count(*) FROM upd) AS updated,
+         ARRAY(SELECT station_id::text FROM del WHERE NOT $4::boolean OR cardinality($6::text[]) > 0) AS removed_from,
+         (SELECT count(*) FROM upd) + (SELECT count(*) FROM held) AS updated,
          (SELECT count(*) FROM ins) AS inserted
 `;
 
 /**
  * Record that this run confirmed its source's prices ($1 country, $2 source,
- * $3 true when the run's rows carry their own upstream time). Readers show
+ * $3 true when every row carries its own upstream time). Eligible rows show
  * GREATEST(reported_at, confirmed_at), so an unchanged price still reads as
  * fresh. A dated source gets NULL: its rows keep the upstream time. This is
  * the only write a run with no changes makes.
@@ -271,6 +298,7 @@ export const PRICE_SOURCE_MARK_SQL = `
 `;
 
 interface ResolvedPrice {
+  partition?: string;
   stationId: string;
   fuelType: string;
   price: number;
@@ -401,6 +429,7 @@ export abstract class BaseScraper {
     const errors: string[] = [];
     let stationsUpserted = 0;
     let pricesUpserted = 0;
+    let incomplete = false;
     this.lastRunExternalIds = [];
 
     const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
@@ -411,10 +440,10 @@ export abstract class BaseScraper {
         `[${this.source}] Fetching data for ${this.country} ...`,
       );
 
-      const { stations, prices, complete = true, keepExternalIds = [] } = await this.fetch();
-      if (!complete) {
-        errors.push("Incomplete fetch: keeping missing prices and stations");
-      }
+      const {
+        stations, prices, complete = true, keepExternalIds = [],
+        failedStationIds, answeredPartitions = [],
+      } = await this.fetch();
 
       // ------------------------------------------------------------------
       // 0a. Reject obviously bad prices (placeholders, wrong units) using
@@ -505,8 +534,6 @@ export abstract class BaseScraper {
           stationBatchFailed = true;
         }
       }
-      const canDelete = complete && !stationBatchFailed;
-      if (canDelete) this.lastRunExternalIds = filteredStations.map((s) => s.externalId).concat(keepExternalIds);
 
       console.log(
         `[${this.source}] Stations: ${stationsUpserted} listed, ${stationsWritten} inserted or changed`,
@@ -533,6 +560,7 @@ export abstract class BaseScraper {
         return [
           {
             stationId,
+            partition: p.partition,
             fuelType: p.fuelType,
             price: p.price,
             currency: p.currency,
@@ -548,10 +576,19 @@ export abstract class BaseScraper {
         console.log(`[${this.source}] Collapsed ${collapsed} duplicate price rows (kept the newest, then the first listed)`);
       }
 
-      const dated = uniquePrices.some((p) => p.reportedAt != null);
-      const mixed = dated && uniquePrices.some((p) => p.reportedAt == null);
+      const dated = uniquePrices.every((p) => p.reportedAt != null);
+      // An answered feed must still have usable prices after validation.
+      const validPartitions = new Set(uniquePrices.map((p) => p.partition));
+      const partitions = answeredPartitions.filter((key) => validPartitions.has(key));
+      incomplete = !complete || partitions.length !== answeredPartitions.length;
+      if (!incomplete && !stationBatchFailed) {
+        this.lastRunExternalIds = filteredStations.map((s) => s.externalId).concat(keepExternalIds);
+      }
+      // A known set of failed details still leaves a complete station list.
+      const wholeListing = !stationBatchFailed && (!incomplete || !!failedStationIds?.length);
       const payload: PriceRow[] = uniquePrices.map((p) => ({
         station_id: p.stationId,
+        partition_key: p.partition,
         fuel_type: p.fuelType,
         price: p.price,
         currency: p.currency,
@@ -563,15 +600,12 @@ export abstract class BaseScraper {
         async (tx: TransactionClient) => {
           await tx.$executeRawUnsafe(PRICE_WORK_MEM_SQL);
           await tx.$executeRawUnsafe(PRICE_LOCK_SQL, this.country, this.source);
-          const rows: Array<{ deleted: bigint; updated: bigint; inserted: bigint }> =
+          const rows: Array<{ deleted: bigint; updated: bigint; inserted: bigint; removed_from: string[] }> =
             await tx.$queryRawUnsafe(
-              PRICE_SYNC_SQL, JSON.stringify(payload), this.source, this.country, mixed || !canDelete, canDelete,
+              PRICE_SYNC_SQL, JSON.stringify(payload), this.source, this.country,
+              wholeListing, stationBatchFailed ? [] : partitions, failedStationIds ?? [],
             );
-          // A partial run can confirm only the rows it saw. Dated rows still
-          // need to clear any old source marker that would mask their age.
-          if (canDelete || dated) {
-            await tx.$executeRawUnsafe(PRICE_SOURCE_MARK_SQL, this.country, this.source, dated);
-          }
+          await tx.$executeRawUnsafe(PRICE_SOURCE_MARK_SQL, this.country, this.source, dated);
           return rows[0];
         },
         { timeout: 120_000 },
@@ -587,7 +621,7 @@ export abstract class BaseScraper {
 
       // ------------------------------------------------------------------
       // 3. Clean up orphaned fuel stations (no prices from any source)
-      //    Only a complete fuel listing can retire fuel stations. An EV
+      //    Only a complete fuel listing can retire arbitrary orphans. An EV
       //    refresh cannot tell whether an unpriced station is still listed.
       // ------------------------------------------------------------------
       if (stationBatchFailed) {
@@ -595,7 +629,15 @@ export abstract class BaseScraper {
           "Skipped orphan cleanup: one or more station batches failed (would have deleted unwritten stations)";
         errors.push(msg);
         console.error(`[${this.source}] ${msg}`);
-      } else if (complete && stations.some((s) => s.stationType === "fuel")) {
+      } else if (incomplete && written?.removed_from?.length) {
+        // A partial listing can only retire stations whose prices it removed.
+        await prisma.$executeRawUnsafe(
+          `DELETE FROM stations WHERE country = $1 AND station_type = 'fuel'
+             AND id IN (SELECT unnest($2::text[])::uuid)
+             AND NOT EXISTS (SELECT 1 FROM fuel_prices fp WHERE fp.station_id = stations.id)`,
+          this.country, written.removed_from,
+        );
+      } else if (!incomplete && stations.some((s) => s.stationType === "fuel")) {
         const keep = this.keepListedStations;
         const cleaned: Array<{ count: bigint }> = await prisma.$queryRawUnsafe(
           `WITH deleted AS (
@@ -631,6 +673,7 @@ export abstract class BaseScraper {
       stationsUpserted,
       pricesUpserted,
       durationMs: Date.now() - start,
+      incomplete,
       errors,
     };
   }
