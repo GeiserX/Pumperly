@@ -63,14 +63,14 @@ export function LegalModal({ page, onClose, returnFocusRef }: LegalModalProps) {
           ref={closeRef}
           onClick={onClose}
           aria-label={t("common.close")}
-          className="absolute right-4 top-4 rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-300"
+          className="absolute right-2 top-2 grid size-11 place-items-center rounded-full sm:right-4 sm:top-4 sm:size-7 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-300"
         >
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
           </svg>
         </button>
 
-        <h2 id={titleId} className="mb-4 text-lg font-bold text-gray-900 dark:text-gray-100">{title}</h2>
+        <h2 id={titleId} className="mb-4 pr-8 text-lg font-bold text-gray-900 dark:text-gray-100">{title}</h2>
 
         <div className="prose prose-sm max-w-none text-gray-600 dark:prose-invert dark:text-gray-300 [&_h3]:mt-4 [&_h3]:mb-2 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-gray-800 [&_h3]:dark:text-gray-200 [&_p]:mb-2 [&_p]:text-[13px] [&_p]:leading-relaxed [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:text-[13px] [&_li]:mb-1">
           {page === "privacy" && <PrivacyContent />}

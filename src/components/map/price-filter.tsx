@@ -121,7 +121,7 @@ export function PriceFilter({
             {isActive && (
               <button
                 onClick={() => onMaxPriceChange(null)}
-                className="text-[9px] font-medium text-emerald-600 hover:text-emerald-700"
+                className="min-h-11 min-w-11 px-2 text-xs font-medium text-emerald-700 hover:text-emerald-800 sm:min-h-0 sm:min-w-0 sm:px-0 sm:text-[9px] dark:text-emerald-400 dark:hover:text-emerald-300"
               >
                 {t("filter.clear")}
               </button>

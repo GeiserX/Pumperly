@@ -38,7 +38,9 @@ describe("PriceFilter", () => {
         legendMax={null}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "filter.clear" }));
+    const clear = screen.getByRole("button", { name: "filter.clear" });
+    expect(clear).toHaveClass("min-h-11", "min-w-11", "sm:min-h-0", "sm:min-w-0");
+    fireEvent.click(clear);
     expect(change).toHaveBeenCalledWith(null);
   });
 
