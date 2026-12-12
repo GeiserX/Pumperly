@@ -334,7 +334,7 @@ describe("RefuelPlanner", () => {
     // Nothing is saved mid-edit ("7" would be rejected, but "70" isn't committed yet either).
     expect(localStorage.getItem("pumperly-vehicle")).toBeNull();
     await userEvent.tab();
-    expect(JSON.parse(localStorage.getItem("pumperly-vehicle")!)).toEqual({ tankL: 70, consumptionL100: 6.5 });
+    expect(JSON.parse(localStorage.getItem("pumperly-vehicle")!)).toEqual({ explicit: true, tankL: 70, consumptionL100: 6.5 });
   });
 
   it("commits on Enter", async () => {
@@ -343,7 +343,7 @@ describe("RefuelPlanner", () => {
     const cons = screen.getByLabelText("planner.consumption");
     await userEvent.clear(cons);
     await userEvent.type(cons, "7.5{Enter}");
-    expect(JSON.parse(localStorage.getItem("pumperly-vehicle")!)).toEqual({ tankL: 50, consumptionL100: 7.5 });
+    expect(JSON.parse(localStorage.getItem("pumperly-vehicle")!)).toEqual({ explicit: true, tankL: 50, consumptionL100: 7.5 });
   });
 
   it("refuses an out-of-range value with a message naming the range, and saves nothing", async () => {
@@ -387,7 +387,7 @@ describe("RefuelPlanner", () => {
     await userEvent.clear(tank);
     await userEvent.type(tank, "70");
     await userEvent.tab();
-    expect(JSON.parse(localStorage.getItem("pumperly-vehicle")!)).toEqual({ tankL: 70, consumptionL100: 6.5 });
+    expect(JSON.parse(localStorage.getItem("pumperly-vehicle")!)).toEqual({ explicit: true, tankL: 70, consumptionL100: 6.5 });
     expect(screen.queryByText("planner.exampleValues")).not.toBeInTheDocument();
     expect(screen.getByRole("status")).not.toHaveTextContent("planner.exampleVerdict");
   });
@@ -657,7 +657,7 @@ describe("RefuelPlanner", () => {
       const battery = screen.getByLabelText("planner.battery");
       await userEvent.clear(battery);
       await userEvent.type(battery, "77{Enter}");
-      expect(JSON.parse(localStorage.getItem("pumperly-ev")!)).toEqual({ batteryKwh: 77, consumptionKwh100: 18, maxChargeKw: 150 });
+      expect(JSON.parse(localStorage.getItem("pumperly-ev")!)).toEqual({ explicit: true, batteryKwh: 77, consumptionKwh100: 18, maxChargeKw: 150 });
       expect(localStorage.getItem("pumperly-vehicle")).toBeNull();
     });
 

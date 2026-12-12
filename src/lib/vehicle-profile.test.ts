@@ -86,6 +86,16 @@ describe("isPlannableFuel", () => {
 describe("useVehicleProfile", () => {
   beforeEach(() => localStorage.clear());
 
+  it("remembers an explicit save matching the example on remount", () => {
+    const first = renderHook(() => useVehicleProfile());
+    act(() => first.result.current[1]({ ...DEFAULT_VEHICLE }));
+    first.unmount();
+
+    const { result } = renderHook(() => useVehicleProfile());
+    expect(result.current[0]).toEqual(DEFAULT_VEHICLE);
+    expect(result.current[2].isDefault).toBe(false);
+  });
+
   it("shows the example car without storing it as the person's own", () => {
     const { result } = renderHook(() => useVehicleProfile());
     expect(result.current[0]).toEqual(DEFAULT_VEHICLE);
@@ -97,7 +107,7 @@ describe("useVehicleProfile", () => {
     const { result } = renderHook(() => useVehicleProfile());
     act(() => result.current[1]({ tankL: 70, consumptionL100: 7.2 }));
     expect(result.current[2].isDefault).toBe(false);
-    expect(JSON.parse(localStorage.getItem("pumperly-vehicle")!)).toEqual({ tankL: 70, consumptionL100: 7.2 });
+    expect(JSON.parse(localStorage.getItem("pumperly-vehicle")!)).toEqual({ explicit: true, tankL: 70, consumptionL100: 7.2 });
 
     act(() => result.current[2].reset());
     expect(result.current[0]).toEqual(DEFAULT_VEHICLE);
@@ -123,6 +133,16 @@ describe("useVehicleProfile", () => {
 
 describe("useEvProfile", () => {
   beforeEach(() => localStorage.clear());
+
+  it("remembers an explicit save matching the example on remount", () => {
+    const first = renderHook(() => useEvProfile());
+    act(() => first.result.current[1]({ ...DEFAULT_EV }));
+    first.unmount();
+
+    const { result } = renderHook(() => useEvProfile());
+    expect(result.current[0]).toEqual(DEFAULT_EV);
+    expect(result.current[2].isDefault).toBe(false);
+  });
 
   it("does not write the example car to storage on render", () => {
     const { result } = renderHook(() => useEvProfile());

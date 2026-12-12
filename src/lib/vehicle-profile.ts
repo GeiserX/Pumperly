@@ -59,18 +59,19 @@ export function isPlannableFuel(fuel: FuelType): boolean {
 }
 
 /** The stored profile, or null when none is stored or it is invalid. */
-function parseProfile<T>(raw: string | null, schema: z.ZodType<T>): T | null {
+function parseProfile<T>(raw: string | null, schema: z.ZodType<T>): { profile: T; explicit: boolean } | null {
   if (!raw) return null;
   try {
-    const parsed = schema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : null;
+    const value = JSON.parse(raw);
+    const parsed = schema.safeParse(value);
+    return parsed.success ? { profile: parsed.data, explicit: value?.explicit === true } : null;
   } catch {
     return null;
   }
 }
 
 function readProfile<T>(raw: string | null, schema: z.ZodType<T>, fallback: T): T {
-  return parseProfile(raw, schema) ?? fallback;
+  return parseProfile(raw, schema)?.profile ?? fallback;
 }
 
 export function readVehicleProfile(raw: string | null): VehicleProfile {
@@ -105,13 +106,13 @@ function useStoredProfile<T>(key: string, schema: z.ZodType<T>, fallback: T): [T
     if (typeof window === "undefined") return null;
     try {
       const parsed = parseProfile(localStorage.getItem(key), schema);
-      // Older versions wrote the example car to storage on first render, so a
-      // stored profile equal to it is the example, not the person's own car.
-      if (parsed !== null && sameFields(parsed, fallback)) {
+      // Older versions automatically wrote the example on first render.
+      // An explicit save can legitimately match every example value.
+      if (parsed && !parsed.explicit && sameFields(parsed.profile, fallback)) {
         localStorage.removeItem(key);
         return null;
       }
-      return parsed;
+      return parsed?.profile ?? null;
     } catch {
       // Storage blocked (private mode): fall back to defaults.
       return null;
@@ -122,7 +123,7 @@ function useStoredProfile<T>(key: string, schema: z.ZodType<T>, fallback: T): [T
     if (!schema.safeParse(p).success) return;
     setStored(p);
     try {
-      localStorage.setItem(key, JSON.stringify(p));
+      localStorage.setItem(key, JSON.stringify({ ...p, explicit: true }));
     } catch {
       // Storage blocked or full: profile still applies for this session.
     }
