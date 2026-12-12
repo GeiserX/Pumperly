@@ -188,9 +188,9 @@ export class FinlandScraper extends BaseScraper {
         const html = await res.text();
         const cityName = this.extractCityName(page);
 
-        const parsed = this.parseCityPage(html, cityName);
+        const { stations, complete } = this.parseCityPage(html, cityName);
 
-        for (const station of parsed) {
+        for (const station of stations) {
           // Merge: keep the freshest price for each fuel type
           const existing = stationMap.get(station.mapId);
           if (existing) {
@@ -204,8 +204,9 @@ export class FinlandScraper extends BaseScraper {
           }
         }
 
-        pagesScraped++;
-        if (pagesScraped % 10 === 0) {
+        if (complete) pagesScraped++;
+        else console.warn(`[${this.source}] Incomplete listing on ${page}`);
+        if (complete && pagesScraped % 10 === 0) {
           console.log(
             `[${this.source}] Scraped ${pagesScraped}/${CITY_PAGES.length} pages, ${stationMap.size} unique stations`,
           );
@@ -234,7 +235,14 @@ export class FinlandScraper extends BaseScraper {
    * - 98E prices may have <span class="E99">*</span> prefix (V-Power marker)
    * - Regional view pages (PK-Seutu etc.) omit the E10 class from <tr>
    */
-  private parseCityPage(html: string, city: string): PolttoaineStation[] {
+  private parseCityPage(html: string, city: string): { stations: PolttoaineStation[]; complete: boolean } {
+    // A successful response can end between rows or partway through one.
+    // Require a recognizable listing and a closed table, even for pages
+    // where none of the stations have map links.
+    const markup = html.toLowerCase();
+    let listingFound = false;
+    let complete = markup.lastIndexOf("</table>") > markup.lastIndexOf("<tr") &&
+      html.match(/<tr\b/gi)?.length === html.match(/<\/tr>/gi)?.length;
     const stations: PolttoaineStation[] = [];
 
     // Two-step parsing: first isolate each <tr>...</tr> block, then
@@ -257,19 +265,15 @@ export class FinlandScraper extends BaseScraper {
       }
 
       // Station rows have exactly 5 cells: station, date, 95E10, 98E, diesel
-      if (cells.length !== 5) continue;
+      if (cells.length === 5 && /\bHinnat\b/i.test(rowHtml)) listingFound = true;
+      const [stationCell, , price95Cell, price98Cell, priceDiCell] = cells;
+      const linkMatch = stationCell?.match(/cmd=map&(?:amp;)?id=(\d+)/i);
+      if (cells.length !== 5 || !linkMatch) {
+        if (/cmd=map/i.test(rowHtml)) complete = false;
+        continue;
+      }
 
-      const stationCell = cells[0];
-      const price95Cell = cells[2];
-      const price98Cell = cells[3];
-      const priceDiCell = cells[4];
-
-      // Extract map ID from the station cell link
-      const linkMatch = stationCell.match(
-        /cmd=map&(?:amp;)?id=(\d+)/i,
-      );
-      if (!linkMatch) continue; // Skip rows without map link
-
+      listingFound = true;
       const mapId = linkMatch[1];
 
       // Extract station name: the text content after stripping all HTML tags
@@ -287,7 +291,10 @@ export class FinlandScraper extends BaseScraper {
         .replace(/\s+/g, " ")
         .trim();
 
-      if (!nameText) continue;
+      if (!nameText) {
+        complete = false;
+        continue;
+      }
 
       // Parse the station name into brand + address
       // Format: "Brand, Location Address" or "Brand, Location Address (notes)"
@@ -324,7 +331,7 @@ export class FinlandScraper extends BaseScraper {
       }
     }
 
-    return stations;
+    return { stations, complete: listingFound && complete };
   }
 
   /**
