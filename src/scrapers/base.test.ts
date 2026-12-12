@@ -203,7 +203,7 @@ describe("BaseScraper.run()", () => {
     expect(mockQueryRawUnsafe.mock.calls.some(([sql]) => sql.includes("DELETE FROM stations"))).toBe(false);
   });
 
-  it("writes max_power_kw for charger batches", async () => {
+  it("writes max_power_kw for charger batches without cleaning up fuel stations", async () => {
     scraper.mockStations = [
       { ...makeStation("s1"), stationType: "ev_charger" },
       { ...makeStation("s2"), stationType: "ev_charger", maxPowerKw: 150 },
@@ -224,6 +224,7 @@ describe("BaseScraper.run()", () => {
     expect(params).toHaveLength(22);
     expect(params[10]).toBeNull();
     expect(params[21]).toBe(150);
+    expect(mockQueryRawUnsafe.mock.calls.some(([sql]) => sql.includes("DELETE FROM stations"))).toBe(false);
   });
 
   it("upserts stations and prices in full pipeline", async () => {
@@ -501,6 +502,7 @@ describe("BaseScraper.run()", () => {
 
     const result = await scraper.run();
     expect(result.errors).toHaveLength(0);
+    expect(mockQueryRawUnsafe.mock.calls.some(([sql]) => sql.includes("DELETE FROM stations"))).toBe(true);
     // The run still completes successfully
     expect(result.stationsUpserted).toBe(1);
   });

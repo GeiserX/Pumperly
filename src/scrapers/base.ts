@@ -583,15 +583,15 @@ export abstract class BaseScraper {
 
       // ------------------------------------------------------------------
       // 3. Clean up orphaned fuel stations (no prices from any source)
-      //    Skipped entirely if any station upsert batch failed — otherwise
-      //    we'd orphan-delete stations whose upsert never landed this run.
+      //    Only a complete fuel listing can retire fuel stations. An EV
+      //    refresh cannot tell whether an unpriced station is still listed.
       // ------------------------------------------------------------------
       if (stationBatchFailed) {
         const msg =
           "Skipped orphan cleanup: one or more station batches failed (would have deleted unwritten stations)";
         errors.push(msg);
         console.error(`[${this.source}] ${msg}`);
-      } else if (complete) {
+      } else if (complete && stations.some((s) => s.stationType === "fuel")) {
         const keep = this.keepListedStations;
         const cleaned: Array<{ count: bigint }> = await prisma.$queryRawUnsafe(
           `WITH deleted AS (
