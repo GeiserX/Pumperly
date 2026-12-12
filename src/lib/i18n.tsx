@@ -3221,11 +3221,11 @@ export function I18nProvider({ defaultLocale, children }: { defaultLocale?: Loca
     // Navigate to the matching [locale] route so URL stays authoritative.
     // Always use /${locale} prefix (including "es") so middleware cookie
     // isn't required for the immediate navigation to work.
-    const path = window.location.pathname;
+    const { pathname: path, search, hash } = window.location;
     const localePattern = /^\/([a-z]{2})(\/|$)/;
     const match = path.match(localePattern);
     const rest = match ? path.slice(match[1].length + 1) : path;
-    window.location.href = `/${l}${rest || ""}`;
+    window.location.href = `/${l}${rest}${search}${hash}`;
   }, []);
 
   // Sync <html lang> and ensure cookie exists for middleware (covers fresh visitors)
