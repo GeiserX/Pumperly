@@ -446,14 +446,16 @@ export function SearchPanel({
     setDestination(oldOrigin);
     setDestText(oldOriginText);
 
-    // Reverse waypoints
-    setWaypoints((prev) => [...prev].reverse());
+    // A station preview belongs to the old direction, not the base route.
+    const reversed = waypoints.filter((wp) => !wp.isStationLeg).reverse();
+    setWaypoints(reversed);
+    if (reversed.length !== waypoints.length) onClearStationLeg?.();
 
-    // Recalculate if both endpoints exist
     if (oldDest && oldOrigin) {
-      calculateRoute(oldDest, oldOrigin, [...waypoints].reverse());
+      setPhase("route");
+      calculateRoute(oldDest, oldOrigin, reversed);
     }
-  }, [origin, originText, destination, destText, waypoints, calculateRoute]);
+  }, [origin, originText, destination, destText, waypoints, calculateRoute, onClearStationLeg]);
 
   // Add waypoint
   const addWaypoint = useCallback(() => {

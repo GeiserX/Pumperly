@@ -32,7 +32,7 @@ const ROUTE_FOR_SEED = {
 };
 
 function renderPanel(props: Partial<React.ComponentProps<typeof SearchPanel>> = {}) {
-  return render(
+  const panel = (updates: typeof props = {}) => (
     <SearchPanel
       mapCenter={[-3.7, 40.4]}
       onFlyTo={() => {}}
@@ -42,8 +42,11 @@ function renderPanel(props: Partial<React.ComponentProps<typeof SearchPanel>> = 
       primaryRouteIndex={0}
       isLoading={false}
       {...props}
-    />,
+      {...updates}
+    />
   );
+  const { rerender } = render(panel());
+  return (updates: typeof props) => rerender(panel(updates));
 }
 
 describe("SearchPanel — autocomplete dropdown closes on selection", () => {
@@ -360,6 +363,40 @@ describe("SearchPanel — route sheet summary and retry", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it("reverses only manual stops when swapping a route with a station preview", async () => {
+    stubViewport(false);
+    const user = userEvent.setup();
+    const onRoute = vi.fn();
+    const onClearStationLeg = vi.fn();
+    const via: [number, number][] = [[-3, 40], [-1, 39.5]];
+    const rerender = renderPanel({
+      routes: [ROUTE], initialRoute: { ...INITIAL, via }, onRoute, onClearStationLeg,
+      primaryStations: { ...EMPTY, features: [station("a", "Station A", 1.5)] },
+    });
+    onClearStationLeg.mockClear();
+    rerender({ selectedStationId: "a" });
+    expect(screen.getByDisplayValue("Station A")).toBeInTheDocument();
+
+    await user.click(screen.getByTitle("search.swap"));
+    expect(onRoute).toHaveBeenLastCalledWith(INITIAL.to, INITIAL.from, [...via].reverse(), undefined);
+    expect(onClearStationLeg).toHaveBeenCalled();
+    expect(screen.queryByDisplayValue("Station A")).not.toBeInTheDocument();
+    rerender({ selectedStationId: null });
+    expect(onRoute).toHaveBeenCalledTimes(3);
+  });
+
+  it("shows results when swapping endpoints succeeds after a route error", async () => {
+    stubViewport(true);
+    const user = userEvent.setup();
+    const rerender = renderPanel({ initialRoute: INITIAL });
+    rerender({ routeError: "route.error" });
+    expect(screen.getByText("route.error")).toBeInTheDocument();
+    rerender({ routeError: null });
+    await user.click(screen.getByTitle("search.swap"));
+    rerender({ routes: [ROUTE] });
+    expect(screen.getByRole("region", { name: "sheet.routeAndStations" })).toBeInTheDocument();
   });
 
   it("says it is searching while stations load, never a count of 0", async () => {
