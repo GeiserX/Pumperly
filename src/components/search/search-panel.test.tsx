@@ -451,6 +451,12 @@ describe("SearchPanel — route sheet summary and retry", () => {
     expect(screen.getByText("share.shareRoute")).toBeInTheDocument();
   });
 
+  it("names chargers when an EV route has no results", () => {
+    stubViewport(true);
+    renderPanel({ routes: [ROUTE], initialRoute: INITIAL, primaryStations: EMPTY, selectedFuel: "EV" });
+    expect(screen.getByText("stations.noStationsEv")).toBeInTheDocument();
+  });
+
   it("lets users widen an empty corridor", () => {
     stubViewport(true);
     const onCorridorKmChange = vi.fn();

@@ -9,6 +9,7 @@ import { useCurrency, CURRENCIES } from "@/lib/currency";
 import { CorridorSlider } from "./corridor-slider";
 
 interface StationResultsProps {
+  isEv?: boolean;
   stationList: StationGeoJSON[];
   avgPrice: number | null;
   cheapestId: string | null;
@@ -31,6 +32,7 @@ interface StationResultsProps {
 }
 
 export function StationResults({
+  isEv,
   stationList,
   avgPrice,
   cheapestId,
@@ -62,7 +64,7 @@ export function StationResults({
     <div className="mt-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-black/[0.06] bg-white/90 shadow-xl shadow-black/[0.08] ring-1 ring-black/[0.03] backdrop-blur-xl dark:border-white/[0.07] dark:bg-gray-900/90 dark:shadow-black/40 dark:ring-white/[0.04]">
       <div className="flex shrink-0 items-center justify-between border-b border-black/[0.05] px-4 py-2.5 dark:border-white/[0.06]">
         <span className="text-xs font-bold uppercase tracking-wide text-gray-700 dark:text-gray-200">
-          {t("stations.title")} <span className="font-semibold text-gray-500 dark:text-gray-400">({stationList.length})</span>
+          {t(isEv ? "stations.titleEv" : "stations.title")} <span className="font-semibold text-gray-500 dark:text-gray-400">({stationList.length})</span>
         </span>
         {code && avgPrice != null && (
           <span className="text-[10px] font-medium text-gray-500 dark:text-gray-400">

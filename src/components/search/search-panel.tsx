@@ -832,7 +832,11 @@ export function SearchPanel({
       {/* Empty state when corridor loading finishes with zero stations */}
       {phase === "route" && !stationsLoading && allCorridorStations.length === 0 && routes && !collapsed && (
         <div className="mt-2 rounded-2xl border border-black/[0.06] bg-white/90 px-4 py-4 text-center shadow-xl shadow-black/[0.08] ring-1 ring-black/[0.03] backdrop-blur-xl dark:border-white/[0.07] dark:bg-gray-900/90 dark:shadow-black/40 dark:ring-white/[0.04]">
-          <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{t(stationsError ? (offline ? "route.offline" : "stations.loadError") : "stations.noStations")}</span>
+          <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+            {stationsError
+              ? t(offline ? "route.offline" : "stations.loadError")
+              : t(selectedFuel === "EV" ? "stations.noStationsEv" : "stations.noStations")}
+          </span>
           {!stationsError && (
             <CorridorSlider
               corridorKm={corridorKm}
@@ -883,6 +887,7 @@ export function SearchPanel({
       {/* Station list along route — hidden when collapsed */}
       {phase === "route" && allCorridorStations.length > 0 && !collapsed && (
         <StationResults
+          isEv={selectedFuel === "EV"}
           stationList={stationList}
           avgPrice={avgPrice}
           cheapestId={cheapestId}

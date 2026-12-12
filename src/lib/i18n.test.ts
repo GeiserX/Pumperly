@@ -56,6 +56,14 @@ describe("LOCALES", () => {
 });
 
 describe("planner translations", () => {
+  it.each(LOCALES)("distinguishes charging and fuel stops in $code", ({ code }) => {
+    for (const key of ["planner.title", "stations.title", "stations.noStations"]) {
+      const ev = translations[code][key + "Ev"];
+      expect(ev?.trim()).toBeTruthy();
+      expect(ev).not.toBe(translations[code][key]);
+    }
+  });
+
   const plannerKeys = (locale: Locale) => Object.keys(translations[locale]).filter((k) => k.startsWith("planner.")).sort();
 
   it("every locale has the same planner keys", () => {
