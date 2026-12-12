@@ -248,7 +248,9 @@ The fees on top of the per-kWh price are stored in [`ev_fees`](../reference/data
 
 ### Records that do not parse {#ocpdb-bad-records}
 
-A record the scraper cannot read is skipped and counted in the run's log line, so one bad location from a feed does not stop Germany from updating. When more than 0.5 % of the tariffs, the tariff associations or the locations fail to parse, the feed's shape has most likely changed: the run fails and writes nothing, and the stations and prices from the last good run stay.
+The scraper logs how many records it could not read. If more than 0.5% of any one collection fails to parse, the run fails and writes nothing.
+
+For isolated failures, the scraper still saves valid records. It uses the coordinates of a malformed location to protect every stored OCPDB charger within 25 m and any missing price at those chargers. For a malformed tariff or association, it follows the links to the affected charge points and applies the same protection at their locations. When it cannot read the coordinates or identifiers needed for this lookup, it skips all deletions for the run.
 
 ### When the feed health is unavailable {#ocpdb-feed-health}
 
