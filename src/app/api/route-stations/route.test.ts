@@ -114,7 +114,8 @@ describe("route-stations API", () => {
     // bbox prefilter doesn't clip valid stations at high latitudes.
     expect(sql).toContain("s.geom && ST_Expand(r.g::geometry, $2, $3)");
     expect(sql).toContain("ST_DWithin(s.geom::geography, r.g::geography, $4)");
-    expect(sql).toContain("ST_LineLocatePoint(r.g::geometry, s.geom)::float AS route_fraction");
+    expect(sql).toContain("ST_Length(ST_LineSubstring(r.g::geometry, 0, ST_LineLocatePoint(r.g::geometry, s.geom))::geography)");
+    expect(sql).toContain("NULLIF(ST_Length(r.g::geography), 0)");
     expect(sql).toContain("ORDER BY route_fraction");
     expect(sql).toContain("LIMIT 5000");
     expect(sql).toContain("JOIN LATERAL");

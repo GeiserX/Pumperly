@@ -1,15 +1,15 @@
+import { distanceKm } from "./geo";
+
 /** Linear interpolation between two [lon,lat] points. */
 export function lerpCoord(a: [number, number], b: [number, number], t: number): [number, number] {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
 
-/** Precompute cumulative segment lengths (degree-space) for a route LineString. */
+/** Precompute cumulative segment lengths in kilometres for a route LineString. */
 export function buildRouteIndex(coords: [number, number][]): { cum: number[]; total: number } {
   const cum = [0];
   for (let i = 1; i < coords.length; i++) {
-    const dx = coords[i][0] - coords[i - 1][0];
-    const dy = coords[i][1] - coords[i - 1][1];
-    cum.push(cum[i - 1] + Math.sqrt(dx * dx + dy * dy));
+    cum.push(cum[i - 1] + distanceKm(coords[i - 1], coords[i]));
   }
   return { cum, total: cum[cum.length - 1] };
 }
@@ -48,17 +48,11 @@ export function projectOntoRoute(point: [number, number], coords: [number, numbe
   if (coords.length < 2) return 0;
   let bestDist = Infinity;
   let bestFrac = 0;
-  let cumLen = 0;
-  const segLens: number[] = [];
-  for (let i = 1; i < coords.length; i++) {
-    const dx = coords[i][0] - coords[i - 1][0];
-    const dy = coords[i][1] - coords[i - 1][1];
-    segLens.push(Math.sqrt(dx * dx + dy * dy));
-  }
-  const totalLen = segLens.reduce((s, l) => s + l, 0);
-  if (totalLen === 0) return 0;
+  const { cum, total } = buildRouteIndex(coords);
+  if (total === 0) return 0;
 
-  for (let i = 0; i < segLens.length; i++) {
+  // Match the API's planar projection, then measure progress in kilometres.
+  for (let i = 0; i < coords.length - 1; i++) {
     const ax = coords[i][0], ay = coords[i][1];
     const bx = coords[i + 1][0], by = coords[i + 1][1];
     const abx = bx - ax, aby = by - ay;
@@ -69,9 +63,8 @@ export function projectOntoRoute(point: [number, number], coords: [number, numbe
     const d = dx * dx + dy * dy;
     if (d < bestDist) {
       bestDist = d;
-      bestFrac = (cumLen + t * segLens[i]) / totalLen;
+      bestFrac = (cum[i] + t * (cum[i + 1] - cum[i])) / total;
     }
-    cumLen += segLens[i];
   }
   return bestFrac;
 }

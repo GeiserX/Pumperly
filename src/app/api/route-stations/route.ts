@@ -110,6 +110,12 @@ export async function POST(request: NextRequest) {
   // a code constant (not user input) so inlining the integer is safe.
   const routeWkt = `LINESTRING(${coords.map(([lon, lat]) => `${lon} ${lat}`).join(",")})`;
 
+  // Locate the projection on the supplied line, then compare geographic lengths.
+  // A zero-length route has only its start point.
+  const routeFraction = `COALESCE(
+              ST_Length(ST_LineSubstring(r.g::geometry, 0, ST_LineLocatePoint(r.g::geometry, s.geom))::geography)
+              / NULLIF(ST_Length(r.g::geography), 0), 0)`;
+
   try {
     // A price's age is GREATEST(reported_at, price_sources.confirmed_at): a
     // scraper run rewrites only the prices that changed, and confirmed_at is
@@ -125,7 +131,7 @@ export async function POST(request: NextRequest) {
             fp.price::float AS price, COALESCE(fp.currency, 'EUR') AS currency,
             fp.reported_at, fp.ev_fees,
             s.max_power_kw::int AS max_power_kw,
-            ST_LineLocatePoint(r.g::geometry, s.geom)::float AS route_fraction,
+            ${routeFraction} AS route_fraction,
             ST_Distance(s.geom::geography, r.g::geography)::float AS distance_m
           FROM stations s
           CROSS JOIN route r
@@ -159,7 +165,7 @@ export async function POST(request: NextRequest) {
             fp.price::float AS price,
             COALESCE(fp.currency, 'EUR') AS currency,
             fp.reported_at,
-            ST_LineLocatePoint(r.g::geometry, s.geom)::float AS route_fraction,
+            ${routeFraction} AS route_fraction,
             ST_Distance(s.geom::geography, r.g::geography)::float AS distance_m
           FROM route r, stations s
           JOIN LATERAL (
