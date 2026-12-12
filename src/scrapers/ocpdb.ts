@@ -1,4 +1,6 @@
+import { PrismaPg } from "@prisma/adapter-pg";
 import { z } from "zod";
+import { PrismaClient } from "../generated/prisma/client";
 import type { EvFees, SessionFeeRule } from "../types/station";
 import {
   BaseScraper,
@@ -212,10 +214,12 @@ const TariffSchema = z.object({
   ),
 });
 
+const LinkedEvsesSchema = z.array(z.object({ evse_uid: z.string().min(1) }));
+
 const AssociationSchema = z.object({
   tariff_id: z.string(),
   audience: z.string().nullish(),
-  evses: z.array(z.object({ evse_uid: z.string() })).default([]),
+  evses: LinkedEvsesSchema.default([]),
 });
 
 const LocationSchema = z.object({
@@ -659,11 +663,12 @@ async function fetchPage(path: string, offset: number): Promise<z.infer<typeof P
 
 /**
  * Every item of a paginated collection, each parsed with `schema`. Items that
- * fail to parse are counted and skipped; fetch() fails the run only when too
- * many do (MAX_INVALID_SHARE), so one odd location cannot cost the country.
+ * fail to parse retain just enough information to protect their stored rows.
+ * If even that fails, save the good records without deleting anything.
  */
-async function fetchAll<T>(path: string, schema: z.ZodType<T>): Promise<{ items: T[]; invalid: number; total: number; complete: boolean }> {
+async function fetchAll<T, K>(path: string, schema: z.ZodType<T>, identity: z.ZodType<K>) {
   const items: T[] = [];
+  const rejected: K[] = [];
   let invalid = 0;
   let complete = true;
   // Parse each page as it lands and let the raw JSON go: holding all ~100
@@ -672,7 +677,12 @@ async function fetchAll<T>(path: string, schema: z.ZodType<T>): Promise<{ items:
     for (const raw of page) {
       const r = schema.safeParse(raw);
       if (r.success) items.push(r.data);
-      else invalid++;
+      else {
+        invalid++;
+        const key = identity.safeParse(raw);
+        if (key.success) rejected.push(key.data);
+        else complete = false;
+      }
     }
   };
 
@@ -689,7 +699,7 @@ async function fetchAll<T>(path: string, schema: z.ZodType<T>): Promise<{ items:
     keep(page.items);
   }
   if (!items.length && !invalid) throw new Error("Empty " + path);
-  return { items, invalid, complete, total: items.length + invalid };
+  return { items, rejected, invalid, complete, total: items.length + invalid };
 }
 
 /**
@@ -702,6 +712,28 @@ async function fetchSources(): Promise<OcpdbSource[]> {
   );
 }
 
+// Upstream IDs are not stored. A malformed location may have merged into
+// any nearby register pin, so protect all matching anchors, including those
+// missing from the current snapshot. The geography index bounds the search.
+async function nearbyStationIds(points: OcpdbLocation["coordinates"][]): Promise<string[]> {
+  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+  const prisma = new PrismaClient({ adapter });
+  try {
+    const rows = await prisma.$queryRawUnsafe<{ external_id: string }[]>(
+      `SELECT DISTINCT s.external_id
+       FROM jsonb_to_recordset($1::jsonb) AS p(latitude float8, longitude float8)
+       JOIN stations s ON ST_DWithin(
+         s.geom::geography, ST_SetSRID(ST_MakePoint(p.longitude, p.latitude), 4326)::geography, $2
+       )
+       WHERE s.country = 'DE' AND s.station_type = 'ev_charger' AND s.external_id LIKE 'ocpdb-%'`,
+      JSON.stringify(points), MERGE_RADIUS_M,
+    );
+    return rows.map((row) => row.external_id);
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
 export class OcpdbScraper extends BaseScraper {
   readonly country = "DE";
   readonly source = "ocpdb";
@@ -712,9 +744,14 @@ export class OcpdbScraper extends BaseScraper {
     const sources = await fetchSources();
     if (!sources.length) throw new Error("Empty sources");
     // In turn, not in parallel: every page is a bulk request (see RATE_LIMIT_RETRIES).
-    const tariffs = await fetchAll("tariffs", TariffSchema);
-    const associations = await fetchAll("tariff-associations", AssociationSchema);
-    const locations = await fetchAll("locations?country=DEU", LocationSchema);
+    const tariffs = await fetchAll("tariffs", TariffSchema, z.object({ id: z.string().min(1) }));
+    const associations = await fetchAll("tariff-associations", AssociationSchema, z.object({ evses: LinkedEvsesSchema.min(1) }));
+    const locations = await fetchAll("locations?country=DEU", LocationSchema, z.object({
+      coordinates: z.object({
+        latitude: z.coerce.number().min(DE_BBOX.latMin).max(DE_BBOX.latMax),
+        longitude: z.coerce.number().min(DE_BBOX.lonMin).max(DE_BBOX.lonMax),
+      }),
+    }));
     // Tolerate isolated bad records. Many suggest a schema
     // change, in which case leave the current snapshot alone.
     const collections = { tariffs, associations, locations };
@@ -745,7 +782,28 @@ export class OcpdbScraper extends BaseScraper {
     const knownSources = new Set(sources.map((s) => s.uid));
     const complete = Object.values(collections).every((c) => c.complete) &&
       stale.every((uid) => knownSources.has(uid));
-    return { stations, prices, complete };
+    // failedStationIds implies an otherwise complete listing in BaseScraper.
+    // Never send it on a short page, missing health record or unknown identity.
+    if (!complete || !invalid) return { stations, prices, complete };
+
+    const points = locations.rejected.map((loc) => loc.coordinates);
+    const badTariffs = new Set(tariffs.rejected.map((t) => t.id));
+    const badEvses = new Set(associations.rejected.flatMap((a) => a.evses.map((e) => e.evse_uid)));
+    if (badTariffs.size) {
+      for (const a of associations.items) {
+        if (!badTariffs.has(a.tariff_id)) continue;
+        for (const e of a.evses) badEvses.add(e.evse_uid);
+      }
+    }
+    if (badEvses.size) {
+      for (const loc of locations.items) {
+        if (loc.charging_pool.some((pool) => pool.evses.some((e) => badEvses.has(e.uid)))) {
+          points.push(loc.coordinates);
+        }
+      }
+    }
+    const protectedIds = points.length ? await nearbyStationIds(points) : [];
+    return { stations, prices, complete, keepExternalIds: protectedIds, failedStationIds: protectedIds };
   }
 
   /**
