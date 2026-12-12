@@ -26,3 +26,13 @@ jobs:
               --set "$service.startupFailureThreshold=1234" |
               yq -e '.spec.template.spec.containers[0].startupProbe.failureThreshold == 1234'
           done
+
+      - name: Preserve spaces and plus signs in database URLs
+        run: |
+          helm template test charts/pumperly --show-only templates/secret.yaml \
+            --set-string 'postgis.auth.username=u s,postgis.auth.password=a b+c,postgis.auth.database=d b' |
+            grep -E 'DATABASE_URL: "postgresql://u%20s:a%20b%2Bc@[^/]+/d%20b"'
+          helm template test charts/pumperly --show-only templates/secret.yaml \
+            --set postgis.enabled=false --set-string externalDatabase.host=db \
+            --set-string 'externalDatabase.user=u s,externalDatabase.password=a b+c,externalDatabase.database=d b' |
+            grep -F 'DATABASE_URL: "postgresql://u%20s:a%20b%2Bc@db:5432/d%20b"'
