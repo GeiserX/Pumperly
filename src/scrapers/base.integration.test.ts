@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { Client } from "pg";
+import { UKScraper } from "./uk";
+import { OcpdbScraper } from "./ocpdb";
 import { BaseScraper, stationUpsertSql, type RawFuelPrice, type RawStation } from "./base";
 
 // Drives BaseScraper.run() against a real PostGIS built by the real
@@ -592,6 +594,61 @@ d("BaseScraper write-on-change (integration)", () => {
     expect(dup.rows[0].n).toBe(0);
     const total = await client.query(`SELECT count(*)::int AS n FROM fuel_prices WHERE source = 'race'`);
     expect(total.rows[0].n).toBe(600);
+  });
+
+  it("updates a responding retailer and preserves the missing retailer and its price", async () => {
+    const scraper = new UKScraper();
+    let partial = false;
+    let firstUrl: string | undefined;
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      firstUrl ??= input;
+      const first = input === firstUrl;
+      if (first && partial) return new Response(null, { status: 503 });
+      return Response.json({
+        last_updated: "01/05/2026 10:00:00",
+        stations: [{
+          site_id: first ? "site-a" : "site-b", brand: "Station A", address: "", postcode: "",
+          location: { latitude: 52, longitude: -1 }, prices: { E10: partial ? 155 : 145 },
+        }],
+      });
+    }));
+    try {
+      expect((await scraper.run()).errors).toEqual([]);
+      const before = await shown(scraper.source);
+      expect(before).toHaveLength(2);
+      partial = true;
+      expect((await scraper.run()).errors.join()).toMatch(/incomplete/i);
+      expect(await shown(scraper.source)).toEqual([
+        before[0], expect.objectContaining({ key: "site-b/E10", price: "1.550" }),
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps German charger prices when the associations collection is empty", async () => {
+    const scraper = new OcpdbScraper();
+    const seed = vi.spyOn(scraper, "fetch").mockResolvedValueOnce({
+      stations: [station("ocpdb-a", 1, { stationType: "ev_charger" })],
+      prices: [{ stationExternalId: "ocpdb-a", fuelType: "EV", price: 0.45, currency: "EUR" }],
+    });
+    try {
+      expect((await scraper.run()).errors).toEqual([]);
+      const before = await shown(scraper.source);
+      expect(before).toHaveLength(1);
+      vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+        if (input.endsWith("/sources")) return Response.json({ items: [{ uid: "test" }] });
+        if (input.includes("/tariffs?")) return Response.json({
+          items: [{ id: "a", source: "test", currency: "EUR", elements: [] }], total_count: 1,
+        });
+        return Response.json({ items: [], total_count: 0 });
+      }));
+      expect((await scraper.run()).errors.join()).toMatch(/empty tariff-associations/i);
+      expect(await shown(scraper.source)).toEqual(before);
+    } finally {
+      seed.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("survives a rollback to the previous release's delete-and-insert, and a return to this one", async () => {

@@ -232,7 +232,8 @@ describe("GermanyScraper", () => {
     } as Response);
 
     // Should not throw — warns per tile and returns empty
-    const { stations, prices } = await scraper.fetch();
+    const { stations, prices, complete } = await scraper.fetch();
+    expect(complete).toBe(false);
     expect(stations).toHaveLength(0);
     expect(prices).toHaveLength(0);
   });
@@ -247,7 +248,8 @@ describe("GermanyScraper", () => {
       statusText: "Service Unavailable",
     } as Response);
 
-    const { stations, prices } = await scraper.fetch();
+    const { stations, prices, complete } = await scraper.fetch();
+    expect(complete).toBe(false);
     expect(stations).toHaveLength(0);
     expect(prices).toHaveLength(0);
   });

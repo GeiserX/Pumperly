@@ -1,4 +1,4 @@
-import type { RawFuelPrice, RawStation } from "./base";
+import type { FetchResult, RawFuelPrice, RawStation } from "./base";
 import type { FuelType } from "../types/station";
 
 // ---------------------------------------------------------------------------
@@ -164,7 +164,7 @@ export function parsePrice(raw: string, currency: string): number {
  */
 async function fetchStationList(
   config: FueloConfig,
-): Promise<FueloStation[]> {
+): Promise<{ stations: FueloStation[]; complete: boolean }> {
   const baseUrl = `https://${config.subdomain}.fuelo.net/ajax/get_gasstations_within_bounds_mysql_clustering`;
   const body = new URLSearchParams({
     lat_min: String(config.bounds.latMin),
@@ -201,7 +201,7 @@ async function fetchStationList(
     stations.push({ id: s.id, lat, lon, logo: s.logo });
   }
 
-  return stations;
+  return { stations, complete: stations.length === data.gasstations.length };
 }
 
 /**
@@ -268,12 +268,12 @@ function parseInfoWindow(
 export async function fetchFueloCountry(
   config: FueloConfig,
   source: string,
-): Promise<{ stations: RawStation[]; prices: RawFuelPrice[] }> {
+): Promise<FetchResult> {
   const delayMs = config.delayMs ?? 100;
 
   // Phase 1: Get all station IDs and coordinates
   console.log(`[${source}] Fetching station list from fuelo.net/${config.subdomain} ...`);
-  const stationList = await fetchStationList(config);
+  const { stations: stationList, complete } = await fetchStationList(config);
   console.log(`[${source}] Found ${stationList.length} individual stations`);
 
   // Phase 2: Fetch info window for each station
@@ -368,7 +368,10 @@ export async function fetchFueloCountry(
       }
 
       const parsed = parseInfoWindow(data.text, config.currency);
-      if (!parsed || parsed.prices.length === 0) continue;
+      if (!parsed || parsed.prices.length === 0) {
+        errors++;
+        continue;
+      }
 
       const externalId = `fuelo_${s.id}`;
 
@@ -423,5 +426,5 @@ export async function fetchFueloCountry(
     `[${source}] Completed: ${stations.length} stations, ${prices.length} prices (${errors} fetch errors)`,
   );
 
-  return { stations, prices };
+  return { stations, prices, complete: complete && errors === 0 };
 }

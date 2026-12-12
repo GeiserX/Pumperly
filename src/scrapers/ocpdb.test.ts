@@ -573,6 +573,8 @@ describe("OcpdbScraper.fetch", () => {
       sources?: unknown[];
       tariffs?: unknown[];
       locationsTotal?: number;
+      shortOffset?: number;
+      emptyAssociations?: boolean;
       failOnce?: string;
       failAlways?: string;
       broken?: boolean;
@@ -604,22 +606,38 @@ describe("OcpdbScraper.fetch", () => {
         }
         if (url.includes("/tariffs?")) return page(opts.tariffs ?? [ENBW, CHARGECLOUD]);
         if (url.includes("/tariff-associations?")) {
+          if (opts.emptyAssociations) return page([]);
           return page([
             { tariff_id: ENBW.id, audience: "AD_HOC_PAYMENT", evses: [{ evse_uid: "enbw" }] },
             { tariff_id: CHARGECLOUD.id, audience: "AD_HOC_PAYMENT", evses: [{ evse_uid: "cc" }] },
           ]);
         }
         const offset = Number(new URL(url).searchParams.get("offset"));
-        // One location per page, a degree of latitude apart so none merge.
+        // One distinct location per page, a degree of latitude apart so none merge.
         // With `broken`, the first page also carries one record the schema rejects.
         const items: unknown[] = [location({ lat: 48 + offset / 1000, evses: [offset === 0 ? "enbw" : "cc"] })];
         if (offset === 0 && opts.broken) items.push({ source: "broken" });
         if (offset === 0) for (let i = 0; i < (opts.extra ?? 0); i++) items.push(location({ lat: 50 + i / 1000, evses: ["cc"] }));
-        return page(items, opts.locationsTotal ?? 1);
+        const total = opts.locationsTotal ?? items.length;
+        // Repeated locations merge into the same pin.
+        while (items.length < Math.min(1000, total - offset)) items.push(items[0]);
+        if (opts.shortOffset === offset) items.pop();
+        return page(items, total);
       }),
     );
     return urls;
   }
+
+  it.each([
+    { sources: [] }, { tariffs: [] }, { emptyAssociations: true },
+    { locationsTotal: 2001, shortOffset: 0 },
+    { locationsTotal: 2001, shortOffset: 1000 },
+    { locationsTotal: 2001, shortOffset: 2000 },
+  ])("rejects an incomplete snapshot before writing prices: %o", async (options) => {
+    stubApi(options);
+    const { OcpdbScraper } = await import("./ocpdb");
+    await expect(new OcpdbScraper().fetch()).rejects.toThrow(/empty|incomplete/i);
+  });
 
   it("reads every page of locations in steps of 1000", async () => {
     const urls = stubApi({ locationsTotal: 2500 });
@@ -637,7 +655,8 @@ describe("OcpdbScraper.fetch", () => {
     stubApi({ broken: true, extra: 300 });
     const { OcpdbScraper } = await import("./ocpdb");
 
-    const { stations } = await new OcpdbScraper().fetch();
+    const { stations, complete } = await new OcpdbScraper().fetch();
+    expect(complete).toBe(false);
     expect(stations).toHaveLength(301);
   });
 
@@ -674,9 +693,14 @@ describe("OcpdbScraper.fetch", () => {
     expect(prices.map((p) => p.price).sort()).toEqual([0.69, 0.79]);
   });
 
+  it("disables cleanup when feed health omits a tariff source", async () => {
+    stubApi({ sources: [{ uid: "datex2_chargecloud", static_status: "ACTIVE", static_data_updated_at: new Date().toISOString() }] });
+    const { OcpdbScraper } = await import("./ocpdb");
+    expect((await new OcpdbScraper().fetch()).complete).toBe(false);
+  });
+
   it("leaves a dead feed's chargers on the map without a price", async () => {
     stubApi({
-      locationsTotal: 2,
       sources: [
         { uid: "datex2_enbw", static_status: "FAILED", static_data_updated_at: new Date().toISOString() },
         { uid: "datex2_chargecloud", static_status: "ACTIVE", static_data_updated_at: new Date().toISOString() },
@@ -687,7 +711,7 @@ describe("OcpdbScraper.fetch", () => {
 
     const { stations, prices } = await new OcpdbScraper().fetch();
 
-    expect(stations).toHaveLength(1); // offset 0 only: total 2 fits one page
+    expect(stations).toHaveLength(1);
     expect(prices).toEqual([]); // that pin's EVSE is priced only by EnBW
     expect(warn.mock.calls.flat().join(" ")).toMatch(/datex2_enbw/);
   });

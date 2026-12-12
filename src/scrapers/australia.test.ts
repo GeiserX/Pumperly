@@ -101,7 +101,8 @@ describe("AustraliaScraper", () => {
       return { ok: false, status: 500 } as Response;
     });
 
-    const { stations } = await scraper.fetch();
+    const { stations, complete } = await scraper.fetch();
+    expect(complete).toBe(false);
     expect(stations.length).toBeGreaterThanOrEqual(1);
   });
 
