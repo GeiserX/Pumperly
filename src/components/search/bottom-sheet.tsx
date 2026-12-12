@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 
 export type SheetSnap = "peek" | "half" | "full";
@@ -39,6 +39,14 @@ const TAP_SLOP = 4;
  */
 export function BottomSheet({ children, priceFilterRef, summary, snap, onSnapChange }: BottomSheetProps) {
   const { t } = useI18n();
+  const handleRef = useRef<HTMLButtonElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (snap === "peek" && bodyRef.current?.contains(document.activeElement)) {
+      handleRef.current?.focus({ preventScroll: true });
+    }
+  }, [snap]);
+
   // Measure the viewport lazily so the first client paint already uses a real
   // height (avoids a full-open flash and a dead drag while vh is still 0).
   const [vh, setVh] = useState(() => (typeof window !== "undefined" ? window.innerHeight : 0));
@@ -65,8 +73,8 @@ export function BottomSheet({ children, priceFilterRef, summary, snap, onSnapCha
     return () => window.removeEventListener("resize", measure);
   }, []);
 
-  // translateY (px from fully-open at top) for a given snap point. The sheet's
-  // own height is FULL_FRACTION of vh; we slide it down to reveal less.
+  // Measure drag offsets down from full height. Resize the sheet by that
+  // offset so the scroll viewport always ends at the bottom of the screen.
   const sheetHeight = vh * FULL_FRACTION;
   const translateForSnap = useCallback(
     (s: SheetSnap): number => {
@@ -163,9 +171,8 @@ export function BottomSheet({ children, priceFilterRef, summary, snap, onSnapCha
       data-map-overlay
       className="fixed inset-x-0 bottom-0 z-20 flex flex-col rounded-t-2xl border-t border-black/[0.06] bg-white/95 shadow-[0_-8px_30px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.04] backdrop-blur-xl dark:border-white/[0.08] dark:bg-gray-900/95 dark:shadow-[0_-8px_30px_rgba(0,0,0,0.5)] dark:ring-white/[0.05]"
       style={{
-        height: sheetHeight ? `${sheetHeight}px` : `${FULL_FRACTION * 100}dvh`,
-        transform: `translateY(${currentTranslate}px)`,
-        transition: dragTranslate == null ? "transform 0.3s cubic-bezier(0.32,0.72,0,1)" : "none",
+        height: sheetHeight ? `${sheetHeight - currentTranslate}px` : `${FULL_FRACTION * 100}dvh`,
+        transition: dragTranslate == null ? "height 0.3s cubic-bezier(0.32,0.72,0,1)" : "none",
       }}
       role="region"
       aria-label={t("sheet.routeAndStations")}
@@ -176,6 +183,7 @@ export function BottomSheet({ children, priceFilterRef, summary, snap, onSnapCha
           lives ONLY here (not the container) so the body below can still scroll
           on touch. Pointer events drive drag/tap; keys drive snap for keyboards. */}
       <button
+        ref={handleRef}
         type="button"
         aria-label={t("sheet.resize")}
         aria-expanded={snap !== "peek"}
@@ -191,7 +199,11 @@ export function BottomSheet({ children, priceFilterRef, summary, snap, onSnapCha
       </button>
       {/* Scrollable body — the station list scrolls here when the sheet is tall.
           pan-y lets vertical touch-scroll work even with the dragging ancestor. */}
-      <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-2 pb-[env(safe-area-inset-bottom)]">
+      <div
+        ref={bodyRef}
+        inert={snap === "peek"}
+        className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-2 pb-[env(safe-area-inset-bottom)] inert:invisible"
+      >
         {snap !== "peek" && <div ref={priceFilterRef} className="[&>*]:w-full" />}
         {children}
       </div>

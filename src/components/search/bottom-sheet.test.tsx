@@ -4,13 +4,8 @@ import { BottomSheet, type SheetSnap } from "./bottom-sheet";
 
 vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (k: string) => k }) }));
 
-// innerHeight = 800 → sheetHeight = 800 * 0.9 = 720.
-//   full  → translateY(0)
-//   half  → 720 - 800*0.5 = 320
-//   peek  → 720 - 116      = 604
 const VH = 800;
-const SHEET_H = VH * 0.9;
-const T = { full: 0, half: SHEET_H - VH * 0.5, peek: SHEET_H - 116 };
+const heights = { full: VH * 0.9, half: VH * 0.5, peek: 116 };
 
 function renderSheet(snap: SheetSnap, onSnapChange = vi.fn()) {
   const utils = render(
@@ -29,12 +24,28 @@ describe("BottomSheet", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("translates to the correct Y for each snap point", () => {
+  it("sizes the sheet to its visible height at each snap", () => {
     for (const s of ["full", "half", "peek"] as const) {
       const { region, unmount } = renderSheet(s);
-      expect(region.style.transform).toBe(`translateY(${T[s]}px)`);
+      expect(region.style.height).toBe(`${heights[s]}px`);
       unmount();
     }
+  });
+
+  it("returns focus to the handle and makes results inert at peek", () => {
+    const view = (snap: SheetSnap) => (
+      <BottomSheet snap={snap} onSnapChange={() => {}}>
+        <button>Station A</button>
+      </BottomSheet>
+    );
+    const { rerender } = render(view("half"));
+    const station = screen.getByText("Station A");
+    station.focus();
+    rerender(view("peek"));
+    expect(screen.getByRole("button", { name: "sheet.resize" })).toHaveFocus();
+    expect(station.parentElement).toHaveAttribute("inert");
+    rerender(view("full"));
+    expect(station.parentElement).not.toHaveAttribute("inert");
   });
 
   it("tap (no movement) cycles peek → half → full → peek", () => {
