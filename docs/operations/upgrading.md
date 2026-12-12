@@ -194,19 +194,18 @@ helm repo update
 helm search repo pumperly/pumperly --versions
 ```
 
-Set `image.tag` in your values file to the release you want, then upgrade:
+The chart sets `image.tag` to match its app version. Remove an old override from your values file to follow the chart default. To pin a specific release, set it explicitly in your values file.
 
 ```yaml
 image:
   tag: "1.18.0"
 ```
 
+Then upgrade with your values file.
+
 ```bash
 helm upgrade pumperly pumperly/pumperly -f my-values.yaml
 ```
-
-!!! warning "Always set `image.tag`"
-    The chart's default `image.tag` is not raised with every app release, so it can be many versions behind. Without your own `image.tag`, an upgrade of the chart can leave you on an old app.
 
 What the chart does during an upgrade:
 
