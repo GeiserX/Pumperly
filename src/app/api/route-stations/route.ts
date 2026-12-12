@@ -187,10 +187,6 @@ export async function POST(request: NextRequest) {
           fuel,
         );
 
-    if (rows.length === MAX_RESULTS) {
-      console.warn(`[route-stations] result hit LIMIT ${MAX_RESULTS} (may be truncated)`);
-    }
-
     const rates = await stationRates(rows);
     const features: StationGeoJSON[] = rows.map((row) => ({
       type: "Feature",
@@ -221,6 +217,11 @@ export async function POST(request: NextRequest) {
       type: "FeatureCollection",
       features,
     };
+
+    if (rows.length >= MAX_RESULTS) {
+      collection.truncated = true;
+      console.warn(`[route-stations] result hit LIMIT ${MAX_RESULTS} (may be truncated)`);
+    }
 
     console.log(`[route-stations] fuel=${fuel} corridor=${corridorKm}km → ${features.length} stations`);
     return NextResponse.json(collection);

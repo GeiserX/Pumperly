@@ -179,6 +179,7 @@ export async function GET(request: NextRequest) {
     };
 
     if (rows.length >= RESULT_LIMIT) {
+      collection.truncated = true;
       console.warn(`[stations] result truncated at ${RESULT_LIMIT}`);
     }
 
