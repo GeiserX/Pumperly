@@ -68,6 +68,22 @@ describe("REVEScraper", () => {
     vi.unstubAllEnvs();
   });
 
+  it("skips retirement after an incomplete run with a known registry size", async () => {
+    const { BaseScraper } = await import("./base");
+    const { PrismaClient } = await import("../generated/prisma/client");
+    const { REVEScraper } = await import("./reve");
+    const scraper = new REVEScraper();
+    vi.mocked(fetch).mockResolvedValue(okResponse([location()], PAGE_HEADERS));
+    await scraper.fetch();
+    vi.spyOn(BaseScraper.prototype, "run").mockResolvedValue({
+      country: "ES", source: "reve", stationsUpserted: 1, pricesUpserted: 0,
+      durationMs: 1, incomplete: true, errors: [],
+    });
+    vi.mocked(PrismaClient).mockClear();
+    await scraper.run();
+    expect(PrismaClient).not.toHaveBeenCalled();
+  });
+
   it("has correct source and country", async () => {
     const { REVEScraper } = await import("./reve");
     const scraper = new REVEScraper();

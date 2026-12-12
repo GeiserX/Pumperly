@@ -235,7 +235,7 @@ describe("SwedenScraper", () => {
 // The handover from the retired DrivstoffAppen source: the only destructive
 // thing this scraper does.
 describe("SwedenScraper handover cleanup", () => {
-  async function runWith(result: { stationsUpserted: number; errors: string[] }) {
+  async function runWith(result: { stationsUpserted: number; errors: string[]; incomplete?: boolean }) {
     const { BaseScraper } = await import("./base");
     const { PrismaClient } = await import("../generated/prisma/client");
     const { SwedenScraper } = await import("./sweden");
@@ -275,6 +275,7 @@ describe("SwedenScraper handover cleanup", () => {
 
   it("deletes nothing after a failed or degraded run", async () => {
     expect(await runWith({ stationsUpserted: 491, errors: ["boom"] })).not.toHaveBeenCalled();
+    expect(await runWith({ stationsUpserted: 300, errors: [], incomplete: true })).not.toHaveBeenCalled();
     expect(await runWith({ stationsUpserted: 40, errors: [] })).not.toHaveBeenCalled();
   });
 });
