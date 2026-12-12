@@ -103,6 +103,7 @@ function maxSpan(b: BBox): number {
 // Minimal schema for the fields we actually consume. OCM payloads are messy
 // (null/missing fields are common), so validate at the response boundary and
 // drop malformed entries instead of crashing mid-tiling.
+const PoiId = z.object({ ID: z.union([z.number(), z.string().regex(/^\d+$/).transform(Number)]) });
 const OCMPOISchema = z.object({
   ID: z.number(),
   OperatorInfo: z.object({ Title: z.string().nullish() }).nullish(),
@@ -217,6 +218,10 @@ export class OCMScraper extends BaseScraper {
       if (parsed.success) {
         pois.push(parsed.data);
       } else {
+        // Carry identifiable records through tiling, even when only
+        // their ID is usable. An unreadable ID still blocks a sweep.
+        const id = PoiId.safeParse(entry);
+        if (id.success) pois.push(id.data);
         dropped++;
       }
     }
@@ -267,7 +272,9 @@ export class OCMScraper extends BaseScraper {
         requests++;
         const { pois, rawCount } = await this.fetchPage(box);
         if (pois.length !== rawCount) complete = false;
-        for (const poi of pois) byId.set(poi.ID, poi);
+        for (const poi of pois) {
+          if (poi.AddressInfo || !byId.has(poi.ID)) byId.set(poi.ID, poi);
+        }
         // Subdivide when the box is capped (definitely more to find) OR when it
         // is non-empty and still too wide to trust its under-cap count — OCM
         // under-reports large boxes, so "< cap" only means "complete" once the
@@ -294,16 +301,17 @@ export class OCMScraper extends BaseScraper {
     }
 
     const stations: RawStation[] = [];
+    const keepExternalIds: string[] = [];
 
     for (const poi of byId.values()) {
       const addr = poi.AddressInfo;
-      if (!addr || !addr.Latitude || !addr.Longitude) continue;
-
-      // Basic coordinate sanity
-      if (addr.Latitude < -90 || addr.Latitude > 90) continue;
-      if (addr.Longitude < -180 || addr.Longitude > 180) continue;
-
       const externalId = `ocm-${poi.ID}`;
+      if (addr?.Latitude == null || addr.Longitude == null ||
+          !Number.isFinite(addr.Latitude) || !Number.isFinite(addr.Longitude) ||
+          Math.abs(addr.Latitude) > 90 || Math.abs(addr.Longitude) > 180) {
+        keepExternalIds.push(externalId);
+        continue;
+      }
       const brand = poi.OperatorInfo?.Title?.trim() || null;
       const name =
         addr.Title?.trim() ||
@@ -331,7 +339,7 @@ export class OCMScraper extends BaseScraper {
     );
 
     // EV chargers don't have fuel prices — return empty prices array
-    return { stations, prices: [], complete: complete && stations.length === byId.size };
+    return { stations, prices: [], complete, keepExternalIds };
   }
 
   async run(): Promise<ScraperResult> {
@@ -345,7 +353,7 @@ export class OCMScraper extends BaseScraper {
         minStations: 1,
         // Country sizes vary widely. Allow an isolated closure even in
         // small countries, but never sweep after a large coverage loss.
-        minCoverage: 0.8,
+        maxMissingShare: 0.05,
         runDurationMs: result.durationMs,
         label: "OpenChargeMap",
       });

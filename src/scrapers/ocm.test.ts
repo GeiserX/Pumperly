@@ -154,7 +154,7 @@ describe("OCMScraper", () => {
       json: async () => [
         {
           ID: 11111,
-          AddressInfo: { Latitude: 0, Longitude: 0 },
+          AddressInfo: { Latitude: 0, Longitude: 5 },
           StatusTypeID: 50,
         },
         {
@@ -170,9 +170,10 @@ describe("OCMScraper", () => {
       ],
     } as Response);
 
-    const { stations } = await scraper.fetch();
-    // All three should be filtered: (0,0), lat>90, null AddressInfo
-    expect(stations).toHaveLength(0);
+    const { stations, complete, keepExternalIds } = await scraper.fetch();
+    expect(stations.map((s) => s.externalId)).toEqual(["ocm-11111"]);
+    expect(complete).toBe(true);
+    expect(keepExternalIds).toEqual(["ocm-22222", "ocm-33333"]);
   });
 
   describe("bbox tiling for countries above the result cap", () => {
@@ -340,6 +341,21 @@ describe("OCMScraper", () => {
       expect(deletes[0].slice(1, 4)).toEqual(["XX", "ocm-%", ["ocm-1", "ocm-2", "ocm-3", "ocm-4"]]);
       expect(deletes[0][0]).toContain("NOT EXISTS");
       expect(deletes[0][0]).toContain("updated_at < NOW()");
+    });
+
+    it("keeps identifiable malformed chargers while retiring other missing IDs", async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json([
+        { ID: 1, AddressInfo: { Latitude: 51, Longitude: 0 } },
+        { ID: 2, AddressInfo: { Latitude: "bad" } },
+      ]));
+      const { result, deletes } = await pipeline(3);
+      expect(result.errors).toEqual([]);
+      expect(deletes[0][3]).toEqual(["ocm-1", "ocm-2"]);
+    });
+
+    it("skips the sweep if more than five percent disappeared", async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json(cappedPois.slice(0, 18)));
+      expect((await pipeline(20)).deletes).toHaveLength(0);
     });
 
     it("keeps chargers when coverage drops sharply despite an under-cap response", async () => {

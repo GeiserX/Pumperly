@@ -11,12 +11,12 @@
 // OpenChargeMap's crowdsourced subset, and the two overlap heavily — running
 // both double-pins the country. Worse, once the BNetzA scraper has retired the
 // `ocm-` rows (see scrapers/bnetza.ts), a single stray OpenChargeMap run puts
-// every one of them straight back, and nothing garbage-collects EV rows.
+// every one of them straight back, until the next official refresh.
 //
 // OCPDB wins by default: it is the only one with prices, and it contains the
 // register. `PUMPERLY_DE_EV_SOURCE=bnetza` or `=ocm` are the escape hatches.
 // The OCPDB and BNetzA sweeps retire the other sources' rows (see
-// scrapers/ocpdb.ts and scrapers/bnetza.ts); OpenChargeMap has no sweep, so
+// scrapers/ocpdb.ts and scrapers/bnetza.ts); OpenChargeMap sweeps only its own rows, so
 // switching to it leaves the `ocpdb-`/`bnetza-` rows to delete by hand.
 //
 // This rule is needed by both the scheduler (instrumentation-node.ts) and the manual
