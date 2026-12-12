@@ -67,16 +67,20 @@ interface MapViewProps {
   plannedStops?: PlannedStopMarker[];
   /** Planner marker click; carries the coordinates so the leg route re-centres on this stop. */
   onSelectPlannedStop?: (coords: [number, number], stationId: string) => void;
+  initialStationMove?: boolean;
   onMapReady?: () => void;
 }
 
 export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
-  { selectedFuel, center, zoom, clusterStations, corridorKm, routes, displayRoutes, primaryRouteIndex, selectedStationId, onSelectStation, priceFilterTarget, maxPrice, onMaxPriceChange, maxDetour, onMapMove, onSelectRoute, onPrimaryStationsChange, onStationsLoadingChange, onStationsErrorChange, detourMap, userLocation, plannedStops, onSelectPlannedStop, onMapReady },
+  { selectedFuel, center, zoom, clusterStations, corridorKm, routes, displayRoutes, primaryRouteIndex, selectedStationId, onSelectStation, priceFilterTarget, maxPrice, onMaxPriceChange, maxDetour, onMapMove, onSelectRoute, onPrimaryStationsChange, onStationsLoadingChange, onStationsErrorChange, detourMap, userLocation, plannedStops, onSelectPlannedStop, initialStationMove, onMapReady },
   ref,
 ) {
   const { mapStyle } = useTheme();
   const { t } = useI18n();
   const mapRef = useRef<MapRef | null>(null);
+  // Both the mount effect and onLoad can request the default bounds. Wait
+  // for the shared station flight to finish before reading them.
+  const pendingStationMove = useRef<"waiting" | "flying" | null>(initialStationMove ? "waiting" : null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const corridorDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bboxAbortRef = useRef<AbortController | null>(null);
@@ -200,7 +204,7 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
   const fetchStations = useCallback(
     async (fuel: FuelType) => {
       // Skip bbox fetch if routes are active — corridor fetch handles it
-      if (routesRef.current) return;
+      if (routesRef.current || pendingStationMove.current) return;
 
       // Supersede the previous request even at country zoom, where no new
       // request will replace it. Only reuse markers for the same fuel.
@@ -276,6 +280,7 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
 
   const handleMoveEnd = useCallback(
     (_e: ViewStateChangeEvent) => {
+      if (pendingStationMove.current === "flying") pendingStationMove.current = null;
       const map = mapRef.current;
       if (map) {
         setCurrentZoom(map.getZoom());
@@ -293,7 +298,8 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
     if (typeof ref === "function") ref(mapRef.current);
     else if (ref) (ref as React.MutableRefObject<MapRef | null>).current = mapRef.current;
 
-    fetchStations(selectedFuelRef.current);
+    if (pendingStationMove.current) pendingStationMove.current = "flying";
+    else fetchStations(selectedFuelRef.current);
     onMapReady?.();
   }, [fetchStations, ref, onMapReady]);
 

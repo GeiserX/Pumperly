@@ -86,10 +86,11 @@ describe("MapView station status", () => {
     bbox: [-3.7, 40.41, -3.6, 40.5],
   } as Route;
 
-  function mapView(routes: Route[] | null, priceFilterTarget?: HTMLDivElement | null, fuel: "B7" | "E5" = "B7") {
+  function mapView(routes: Route[] | null, priceFilterTarget?: HTMLDivElement | null, fuel: "B7" | "E5" = "B7", initialStationMove = false) {
     return (
       <MapView
         priceFilterTarget={priceFilterTarget}
+        initialStationMove={initialStationMove}
         selectedFuel={fuel}
         center={[-3.7, 40.415]}
         zoom={14}
@@ -117,6 +118,19 @@ describe("MapView station status", () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+
+  it("requests only the destination bounds when flying to a shared station", () => {
+    vi.useFakeTimers();
+    const request = vi.fn<typeof fetch>(pending);
+    vi.stubGlobal("fetch", request);
+    render(mapView(null, null, "B7", true));
+    vi.spyOn(fakeMap, "getBounds").mockReturnValue({
+      getWest: () => 1, getSouth: () => 2, getEast: () => 3, getNorth: () => 4,
+    });
+    fireEvent.click(screen.getByTestId("map"));
+    act(() => { vi.advanceTimersByTime(150); });
+    expect(request.mock.calls.map(([url]) => url)).toEqual(["/api/stations?bbox=1,2,3,4&fuel=B7"]);
   });
 
   it("drops the previous fuel's markers when switching at country zoom", async () => {
