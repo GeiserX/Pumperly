@@ -19,39 +19,37 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Get version from tag
-        id: version
-        run: echo "version=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
-
       - name: Generate changelog
         id: changelog
+        env:
+          VERSION: ${{ github.ref_name }}
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          PREV_TAG=$(git tag -l "v*" --sort=-version:refname | sed -n '2p')
+          # Walk back from this release, ignoring newer releases and Helm tags.
+          PREV_TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${VERSION}^" 2>/dev/null || true)
 
           if [ -z "$PREV_TAG" ]; then
-            PREV_TAG=$(git rev-list --max-parents=0 HEAD)
+            PREV_TAG=$(git rev-list --max-parents=0 "$VERSION")
           fi
 
           {
             echo "## What's Changed"
             echo ""
 
-            FEATURES=$(git log $PREV_TAG..$VERSION --pretty=format:"- %s" --grep="^feat" 2>/dev/null || true)
+            FEATURES=$(git log "$PREV_TAG..$VERSION" --pretty=format:"- %s" --grep="^feat" 2>/dev/null || true)
             if [ -n "$FEATURES" ]; then
               echo "### Features"
               echo "$FEATURES" | head -20
               echo ""
             fi
 
-            FIXES=$(git log $PREV_TAG..$VERSION --pretty=format:"- %s" --grep="^fix" 2>/dev/null || true)
+            FIXES=$(git log "$PREV_TAG..$VERSION" --pretty=format:"- %s" --grep="^fix" 2>/dev/null || true)
             if [ -n "$FIXES" ]; then
               echo "### Bug Fixes"
               echo "$FIXES" | head -20
               echo ""
             fi
 
-            OTHERS=$(git log $PREV_TAG..$VERSION --pretty=format:"- %s" --invert-grep --grep="^feat" --invert-grep --grep="^fix" 2>/dev/null | head -10 || true)
+            OTHERS=$(git log "$PREV_TAG..$VERSION" --pretty=format:"- %s" --invert-grep --grep="^feat" --invert-grep --grep="^fix" 2>/dev/null | head -10 || true)
             if [ -n "$OTHERS" ]; then
               echo "### Other Changes"
               echo "$OTHERS"
