@@ -88,6 +88,19 @@ describe("BottomSheet", () => {
     expect(onSnapChange).toHaveBeenCalledWith("half");
   });
 
+  it("reveals results during an upward drag and hides them again on cancel", () => {
+    const { handle } = renderSheet("peek");
+    const body = screen.getByText("body").parentElement!;
+    expect(body).toHaveAttribute("inert");
+    fireEvent.pointerDown(handle, { clientY: 700, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 400, pointerId: 1 });
+    expect(body).not.toHaveAttribute("inert");
+    expect(handle).toHaveAttribute("aria-expanded", "true");
+    fireEvent.pointerCancel(handle, { pointerId: 1 });
+    expect(body).toHaveAttribute("inert");
+    expect(handle).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("dragging up from peek snaps toward full", () => {
     const { handle, onSnapChange } = renderSheet("peek");
     // From peek translate 604, drag up 600px → ~4, nearest is full (0).

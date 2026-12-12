@@ -116,7 +116,7 @@ describe("MapView station status", () => {
     const { rerender } = render(<MobileRoute snap="peek" />);
     const filter = screen.getByTestId("legend");
     expect(screen.getByRole("region")).toContainElement(filter);
-    expect(filter.parentElement).toHaveClass("absolute", "bottom-full");
+    expect(filter.parentElement).toHaveClass("absolute", "bottom-full", "[&>*]:bg-white", "dark:[&>*]:bg-gray-900");
     for (const snap of ["half", "full"] as const) {
       rerender(<MobileRoute snap={snap} />);
       expect(screen.getByText("results").parentElement).toContainElement(screen.getByTestId("legend"));
