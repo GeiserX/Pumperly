@@ -1,6 +1,6 @@
 "use client";
 
-import { formatUpdateTime } from "@/lib/format";
+import { formatUpdateTime, intlLocale } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -27,8 +27,9 @@ const FLAG: Record<string, string> = {
 
 export function StatsDropdown() {
   const { t, locale } = useI18n();
-  const regions = new Intl.DisplayNames(locale, { type: "region", fallback: "none" });
-  const counts = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 });
+  const tag = intlLocale(locale);
+  const regions = new Intl.DisplayNames(tag, { type: "region", fallback: "none" });
+  const counts = new Intl.NumberFormat(tag, { notation: "compact", maximumFractionDigits: 1 });
   const [open, setOpen] = useState(false);
   const [stats, setStats] = useState<StatsData | null>(null);
   const [loading, setLoading] = useState(false);

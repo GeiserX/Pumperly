@@ -9,7 +9,7 @@ import { useI18n } from "@/lib/i18n";
 import { useCurrency, CURRENCIES } from "@/lib/currency";
 import { shareOrCopy, copyToClipboard } from "@/lib/share";
 import { buildStationQuery } from "@/lib/share-url";
-import { formatDistance, formatUpdateTime } from "@/lib/format";
+import { formatDistance, formatUpdateTime, intlLocale } from "@/lib/format";
 import { overlayRects, panToFit } from "@/lib/popup-fit";
 
 interface StationPopupProps {
@@ -25,7 +25,7 @@ function feeRuleText(rule: SessionFeeRule, locale: string, t: (key: string) => s
   if (rule.from || rule.to) parts.push(`${rule.from ?? "00:00"}–${rule.to ?? "24:00"}`);
   if (rule.days?.length) {
     // 2024-01-01 was a Monday, so day n of that week is ISO weekday n.
-    const fmt = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+    const fmt = new Intl.DateTimeFormat(intlLocale(locale), { weekday: "short", timeZone: "UTC" });
     const name = (d: number) => fmt.format(new Date(Date.UTC(2024, 0, d)));
     const d = rule.days;
     const run = d.length > 2 && d.every((v, i) => i === 0 || v === d[i - 1] + 1);

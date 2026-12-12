@@ -1,3 +1,8 @@
+// The Serbian catalog uses Latin script, while Intl defaults to Cyrillic.
+export function intlLocale(locale: string): string {
+  return locale === "sr" ? "sr-Latn" : locale;
+}
+
 export function formatDistance(km: number): string {
   if (km < 1) return `${Math.round(km * 1000)} m`;
   return `${km.toFixed(1)} km`;
@@ -20,7 +25,7 @@ export function formatUpdateTime(
   const minutes = Math.floor((Date.now() - Date.parse(iso)) / 60_000);
   if (!Number.isFinite(minutes)) return "—";
   if (minutes < 1) return t("popup.updatedNow");
-  const fmt = new Intl.RelativeTimeFormat(locale, { style: "short" });
+  const fmt = new Intl.RelativeTimeFormat(intlLocale(locale), { style: "short" });
   const time = minutes < 60
     ? fmt.format(-minutes, "minute")
     : minutes < 1440
