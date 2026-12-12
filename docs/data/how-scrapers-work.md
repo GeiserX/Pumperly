@@ -121,9 +121,11 @@ Then one transaction brings the stored prices to the run's set, writing only wha
     - delete the rows whose station and fuel the source no longer lists, and any extra row of one station and fuel;
     - update the rows whose price, currency or fees changed, or whose scraper `reportedAt` moved, setting `reported_at` to now (or to that `reportedAt`). A dated feed that refreshes every timestamp at once therefore rewrites all its rows, even when no price changed;
     - insert the station and fuel pairs that are new.
-3. Set `price_sources.confirmed_at` for this country and source to now. A source that passes its own `reportedAt` gets `null` there, and its rows keep the upstream time.
+3. Set `price_sources.confirmed_at` for this country and source to now. If every price carries an upstream timestamp, the marker is `null`.
 
-An unchanged price is not written. The app shows the later of `reported_at` and `confirmed_at`, so it still reads as confirmed by this run. A source should set `reportedAt` on every row or on none: in a run that mixes both, the undated rows are dated now, and so rewritten, on every run.
+Only undated prices seen on the latest run use the source marker. For those rows the app shows the later of `reported_at` and `confirmed_at`. Prices with upstream dates keep those dates, even when one feed mixes both kinds.
+
+A scraper can return `complete: false` to save a partial response. Missing prices keep their previous displayed time. The first miss saves that time and clears `use_source_time` before the marker advances. Repeated misses leave the row alone. Only independently answered feeds can remove missing prices. UK prices carry a retailer key for this purpose. A complete station list can also identify specific failed detail requests to protect, as Fuelo does.
 
 Because it is a single transaction, readers see either the old set or the new set, never a mix. The transaction may run for up to 120 seconds. If it fails, it rolls back and the old prices and the old `confirmed_at` stay.
 
@@ -133,7 +135,7 @@ The sync touches only this scraper's own source. This run never touches prices w
 
 ### 5. Clean up orphaned stations
 
-A fuel station with no price left from any source is an **orphan**. The last step deletes the country's orphans:
+A fuel station with no price left from any source is an **orphan**. A complete fuel listing can delete the country's orphans. A partial listing can only clean up stations whose prices it removed. An EV refresh skips fuel cleanup.
 
 ```sql
 DELETE FROM stations
@@ -147,7 +149,7 @@ This is how a station disappears from the map when its source stops listing it. 
 The cleanup runs only when every station batch in step 3 succeeded. If a batch failed, the stations in it may not have been written this run, and their prices were already synced in step 4. Deleting orphans then could remove stations that are only missing because of the failure. So the run records `Skipped orphan cleanup: one or more station batches failed` and leaves them alone.
 
 !!! note "EV chargers are never cleaned up by the base class"
-    The cleanup only deletes rows with `station_type = 'fuel'`. An EV charger that its source stops listing stays in the table. A scraper that needs to remove EV rows does it in its own `run()` override, as the Mapa REVE, BNetzA and OCPDB scrapers do. The German ones share `BaseScraper.sweepEvRows()`. See [EV charging sources](ev-sources.md).
+    The cleanup only deletes rows with `station_type = 'fuel'`. An EV charger that its source stops listing stays in the table. A scraper that needs to remove EV rows does it in its own `run()` override, as the Mapa REVE, Open Charge Map, BNetzA and OCPDB scrapers do. The last three share `BaseScraper.sweepEvRows()`. See [EV charging sources](ev-sources.md).
 
 ### The result
 
@@ -159,7 +161,8 @@ The cleanup runs only when every station batch in step 3 succeeded. If a batch f
 | `stationsUpserted` | Stations sent in batches that succeeded, written or unchanged. |
 | `pricesUpserted` | Prices the run holds for this source after duplicates collapse, written or unchanged. The log line says how many rows were actually changed, new and removed. |
 | `durationMs` | Wall time of the whole run. |
-| `errors` | Every problem the run recorded. An empty list means a clean run. |
+| `incomplete` | The run received a partial response. The CLI warns and exits successfully if the data was saved without errors. |
+| `errors` | Failures that make the CLI exit with status 1. |
 
 ### What a failure leaves behind
 
@@ -232,7 +235,7 @@ Each key logs its schedule at start-up and one summary line per run. The scraper
 [scraper] SE: OK — 1200 stations, 3400 prices in 4.2s
 ```
 
-The numbers above are examples. A run with problems ends in `N error(s)` instead of `OK`. A fatal error, an aborted replace and a skipped cleanup are also logged under the source name. A failed station batch is not logged on its own: it shows only in that count and in the result's `errors`.
+The numbers above are examples. A saved incomplete run shows `PARTIAL`. A run with errors ends in `N error(s)` instead of `OK`. A fatal error, an aborted replace and a skipped cleanup are also logged under the source name. A failed station batch is not logged on its own: it shows only in that count and in the result's `errors`.
 
 ## Running a scraper by hand
 
