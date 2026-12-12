@@ -68,6 +68,32 @@ async function catchUpWithServer(client) {
   }
 }
 
+// The Helm chart rolls the database and the app at the same time, so this can
+// start while the old database pod still answers, and the catch-up above would
+// then miss the new image. The chart sets MIGRATE_WAIT_FOR_POSTGIS to the
+// PostGIS release of the image it runs (for example 3.6); wait until the server
+// offers that release.
+async function waitForPostgis(url, want) {
+  const deadline = Date.now() + 10 * 60 * 1000;
+  for (;;) {
+    const client = new pg.Client({ connectionString: url });
+    let have;
+    try {
+      await client.connect();
+      const { rows } = await client.query(`SELECT default_version FROM pg_available_extensions WHERE name = 'postgis'`);
+      have = rows[0]?.default_version ?? "none";
+    } catch (err) {
+      have = `unreachable (${err.message})`;
+    } finally {
+      await client.end().catch(() => {});
+    }
+    if (have === want || have.startsWith(`${want}.`)) return;
+    if (Date.now() > deadline) throw new Error(`the database offers PostGIS ${have}, not ${want}`);
+    log(`waiting for the database to offer PostGIS ${want}, it offers ${have}`);
+    await new Promise((done) => setTimeout(done, 5000));
+  }
+}
+
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set; copy .env.example to .env");
@@ -83,6 +109,7 @@ async function main() {
   const fileOf = (name) => readFileSync(join(dir, name, "migration.sql"));
   const record = (name) => [randomUUID(), sha256(fileOf(name)), name];
 
+  if (process.env.MIGRATE_WAIT_FOR_POSTGIS) await waitForPostgis(url, process.env.MIGRATE_WAIT_FOR_POSTGIS);
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {

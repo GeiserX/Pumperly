@@ -211,10 +211,13 @@ d("BaseScraper write-on-change (integration)", () => {
   });
 
   it("rebuilds the indexes and catches up the PostGIS functions after a database image switch", async () => {
-    // What a data directory from an image with another C library looks like.
+    // What a data directory from an older image looks like: another C library
+    // and the PostGIS functions of an older release.
     await client.query(`UPDATE pg_database SET datcollversion = '0.0' WHERE datname = current_database()`);
+    await client.query(`UPDATE pg_extension SET extversion = '3.5.0' WHERE extname = 'postgis'`);
     const log = migrate(MIGRATIONS);
     expect(log).toContain("collation version changed from 0.0 to");
+    expect(log).toMatch(/updating postgis 3\.5\.0 -> 3\.6\./);
     const coll = await client.query<{ same: boolean }>(
       `SELECT datcollversion = pg_database_collation_actual_version(oid) AS same
          FROM pg_database WHERE datname = current_database()`,

@@ -93,6 +93,15 @@ spec:
                 secretKeyRef:
                   name: {{ include "pumperly.secretName" . }}
                   key: DATABASE_URL
+            {{- /* The database and this pod roll at the same time. Wait for the
+                 PostGIS release of the bundled image, so the post-switch
+                 catch-up in migrate.mjs runs on the new database. */}}
+            {{- if and .Values.postgis.enabled (eq .Values.postgis.image.repository "postgis/postgis") }}
+            {{- with regexFind "-[0-9]+\\.[0-9]+" (toString .Values.postgis.image.tag) }}
+            - name: MIGRATE_WAIT_FOR_POSTGIS
+              value: {{ trimPrefix "-" . | quote }}
+            {{- end }}
+            {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
