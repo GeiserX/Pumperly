@@ -92,6 +92,7 @@ describe("SearchPanel — destination-first flow", () => {
     expect(slideWrapper).not.toBeNull();
     expect(slideWrapper!.className).toContain("max-h-0");
     expect(slideWrapper!.className).toContain("opacity-0");
+    expect(slideWrapper).toHaveAttribute("inert");
   });
 
   it("routes straight from userLocation when a destination is picked", async () => {
@@ -434,6 +435,32 @@ describe("SearchPanel — route sheet summary and retry", () => {
     expect(slider).toHaveValue("3");
     fireEvent.change(slider, { target: { value: "8" } });
     expect(onCorridorKmChange).toHaveBeenCalledWith(8);
+  });
+
+  it("makes collapsed fields inert and reopens them when the destination is cleared", async () => {
+    stubViewport(false);
+    const user = userEvent.setup();
+    renderPanel({ routes: [ROUTE], initialRoute: { ...INITIAL, via: [[1, 2]] } });
+    const origin = screen.getByPlaceholderText("search.origin");
+    await user.click(screen.getByText("8 min"));
+    expect(origin.closest("[inert]")).not.toBeNull();
+    expect(screen.getByPlaceholderText("search.waypoint...").closest("[inert]")).not.toBeNull();
+
+    await user.click(screen.getByLabelText("search.clearDestination"));
+    expect(origin.closest("[inert]")).toBeNull();
+    expect(screen.getByText("search.addWaypoint")).toBeInTheDocument();
+  });
+
+  it("reopens the fields when switching to mobile and back", async () => {
+    stubViewport(false);
+    const user = userEvent.setup();
+    const rerender = renderPanel({ routes: [ROUTE], initialRoute: INITIAL });
+    await user.click(screen.getByText("8 min"));
+    for (const mobile of [true, false]) {
+      stubViewport(mobile);
+      rerender({});
+      expect(screen.getByText("search.addWaypoint")).toBeInTheDocument();
+    }
   });
 
   it("says it is searching while stations load, never a count of 0", async () => {

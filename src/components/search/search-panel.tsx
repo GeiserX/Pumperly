@@ -751,18 +751,17 @@ export function SearchPanel({
     return t("stations.cheapestSummary").replace("{name}", p.brand || p.name).replace("{price}", price);
   })();
 
-  // Route content (alternatives + share + station list). Shared verbatim by the
-  // desktop side-card layout and the mobile bottom sheet. `collapsed` is a
-  // desktop-only control (its toggle is gated `!isMobile`), so on mobile we
-  // force it off — otherwise collapsing on desktop then resizing to mobile would
-  // render an empty sheet with no way to re-expand (the toggle is hidden there).
-  const routeCollapsed = collapsed && !isMobile;
+  // Never keep fields collapsed after the desktop toggle disappears.
+  const canCollapse = !isMobile && phase === "route" && !!primaryRoute;
+  if (collapsed && !canCollapse) setCollapsed(false);
+  const fieldsHidden = !showOrigin || collapsed;
+
   const loadingFirstRoute = isLoading && !primaryRoute;
   const loadingStations = stationsLoading && allCorridorStations.length === 0;
   const routeContent = (
     <>
       {/* Route info + alternatives — hidden when collapsed */}
-      {primaryRoute && !routeCollapsed && (
+      {primaryRoute && !collapsed && (
         <div className="mt-2 shrink-0 overflow-hidden rounded-2xl border border-black/[0.06] bg-white/90 shadow-xl shadow-black/[0.08] ring-1 ring-black/[0.03] backdrop-blur-xl dark:border-white/[0.07] dark:bg-gray-900/90 dark:shadow-black/40 dark:ring-white/[0.04]">
           {/* All routes — selected one shows preview metrics when active */}
           {routes && (
@@ -813,7 +812,7 @@ export function SearchPanel({
         </div>
       )}
 
-      {phase === "route" && (loadingFirstRoute || loadingStations) && !routeCollapsed && (
+      {phase === "route" && (loadingFirstRoute || loadingStations) && !collapsed && (
         <div role="status" className="mt-2 flex items-center justify-center rounded-2xl border border-black/[0.06] bg-white/90 px-4 py-6 shadow-xl shadow-black/[0.08] ring-1 ring-black/[0.03] backdrop-blur-xl dark:border-white/[0.07] dark:bg-gray-900/90 dark:shadow-black/40 dark:ring-white/[0.04]">
           <div className="flex flex-col items-center gap-2">
             <div className="h-6 w-6 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-500 dark:border-emerald-500/25 dark:border-t-emerald-400" />
@@ -823,7 +822,7 @@ export function SearchPanel({
       )}
 
       {/* Empty state when corridor loading finishes with zero stations */}
-      {phase === "route" && !stationsLoading && allCorridorStations.length === 0 && routes && !routeCollapsed && (
+      {phase === "route" && !stationsLoading && allCorridorStations.length === 0 && routes && !collapsed && (
         <div className="mt-2 rounded-2xl border border-black/[0.06] bg-white/90 px-4 py-4 text-center shadow-xl shadow-black/[0.08] ring-1 ring-black/[0.03] backdrop-blur-xl dark:border-white/[0.07] dark:bg-gray-900/90 dark:shadow-black/40 dark:ring-white/[0.04]">
           <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{t(stationsError ? (offline ? "route.offline" : "stations.loadError") : "stations.noStations")}</span>
           {!stationsError && (
@@ -851,7 +850,7 @@ export function SearchPanel({
         <RefuelPlanner
           key={selectedFuel === "EV" ? "ev" : "fuel"}
           mode={selectedFuel === "EV" ? "ev" : "fuel"}
-          hidden={routeCollapsed}
+          hidden={collapsed}
           stations={allCorridorStations}
           routeKm={primaryRoute.distance}
           detoursLoading={detoursLoading}
@@ -874,7 +873,7 @@ export function SearchPanel({
       )}
 
       {/* Station list along route — hidden when collapsed */}
-      {phase === "route" && allCorridorStations.length > 0 && !routeCollapsed && (
+      {phase === "route" && allCorridorStations.length > 0 && !collapsed && (
         <StationResults
           stationList={stationList}
           avgPrice={avgPrice}
@@ -918,8 +917,9 @@ export function SearchPanel({
         {/* Origin + waypoints — destination-first: hidden on open, slides in
             above the destination once planning starts. Hidden when collapsed. */}
         <div
+          inert={fieldsHidden}
           className={`transition-all duration-300 ease-out ${
-            showOrigin && !collapsed ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0"
+            !fieldsHidden ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0"
           } ${originVisible && !collapsed ? "overflow-visible" : "overflow-hidden"}`}
         >
           {/* Origin row */}
@@ -1084,7 +1084,7 @@ export function SearchPanel({
         </div>
 
         {/* Add waypoint button */}
-        {showOrigin && !collapsed && waypoints.length < MAX_WAYPOINTS && (
+        {!fieldsHidden && waypoints.length < MAX_WAYPOINTS && (
           <div className="mt-1 flex items-center border-t border-black/[0.05] pt-0.5 dark:border-white/[0.06]">
             <button
               onClick={addWaypoint}
@@ -1102,8 +1102,9 @@ export function SearchPanel({
 
         {/* Collapse toggle — desktop only. On mobile the bottom-sheet drag
             handle is the collapse/expand affordance, so this is hidden there. */}
-        {!isMobile && phase === "route" && primaryRoute && (
+        {canCollapse && (
           <button
+            aria-expanded={!collapsed}
             onClick={() => setCollapsed((v) => !v)}
             className="mt-1.5 flex w-full items-center justify-between rounded-xl bg-gray-100/80 px-3 py-2 transition-colors hover:bg-gray-200/70 dark:bg-white/[0.04] dark:hover:bg-white/[0.07]"
           >
