@@ -74,9 +74,15 @@ export function I18nProvider({ defaultLocale, dictionary, children }: ProviderPr
   useEffect(() => {
     if (dictionary) return;
     let active = true;
-    void loadDictionary(locale).then((strings) => {
-      if (active) setLoaded({ locale, strings });
-    });
+    void loadDictionary(locale)
+      .catch(() => {
+        // If Spanish is unavailable too, let t() show keys instead of a blank page.
+        if (!active || locale === "es") return {};
+        return loadDictionary("es").catch(() => ({}));
+      })
+      .then((strings) => {
+        if (active) setLoaded({ locale, strings });
+      });
     return () => { active = false; };
   }, [dictionary, locale]);
 
