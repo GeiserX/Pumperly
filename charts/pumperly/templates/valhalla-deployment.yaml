@@ -55,19 +55,24 @@ spec:
             - name: http
               containerPort: 8002
               protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /status
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: {{ .Values.valhalla.startupFailureThreshold | default 960 }}
           livenessProbe:
             httpGet:
               path: /status
               port: http
-            initialDelaySeconds: 120
             periodSeconds: 30
             timeoutSeconds: 10
-            failureThreshold: 10
+            failureThreshold: 3
           readinessProbe:
             httpGet:
               path: /status
               port: http
-            initialDelaySeconds: 60
             periodSeconds: 15
             timeoutSeconds: 10
             failureThreshold: 10

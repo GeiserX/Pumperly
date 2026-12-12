@@ -186,10 +186,7 @@ To use your own database, set `postgis.enabled: false` and fill `externalDatabas
 | `photon.persistence.size` | `300Gi` | The index volume, mounted at `/photon/photon_data`. |
 | `externalServices.valhallaUrl`, `externalServices.photonUrl` | `""` | Use a Valhalla or Photon that runs elsewhere. Ignored when the bundled one is on. |
 
-!!! warning "Valhalla's first tile build and its health checks"
-    The Valhalla liveness probe starts after 120 seconds and gives up after 10 failures 30 seconds apart. That is about 7 minutes, and these probe settings are fixed in the chart. A first tile build takes hours. If the pod restarts during the build, build the tiles outside the release and point `valhalla.persistence.existingClaim` at the volume that holds them. See [Routing with Valhalla](../configuration/routing-valhalla.md).
-
-[Geocoding with Photon](../configuration/geocoding-photon.md) covers the Photon image and import.
+Startup probes check [Valhalla](../configuration/routing-valhalla.md) and [Photon](../configuration/geocoding-photon.md#running-photon-with-helm) every 30 seconds. Valhalla gets about 8 hours to build tiles (`valhalla.startupFailureThreshold: 960`) and Photon gets about 24 hours to import addresses (`photon.startupFailureThreshold: 2880`). Increase the corresponding threshold for slower builds. After the first successful response, liveness checks restart a container after three consecutive failures 30 seconds apart.
 
 ### Health checks
 

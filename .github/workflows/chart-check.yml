@@ -1,0 +1,28 @@
+name: Check Helm chart
+
+on:
+  pull_request:
+    paths:
+      - 'charts/pumperly/**'
+      - '.github/workflows/chart-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Check startup probes for the optional services
+        run: |
+          helm lint charts/pumperly
+          for service in valhalla photon; do
+            helm template test charts/pumperly --show-only "templates/$service-deployment.yaml" \
+              --set valhalla.enabled=true,photon.enabled=true,photon.image.repository=eclipse-temurin,photon.image.tag=21-jre \
+              --set "$service.startupFailureThreshold=1234" |
+              yq -e '.spec.template.spec.containers[0].startupProbe.failureThreshold == 1234'
+          done
