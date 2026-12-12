@@ -65,7 +65,7 @@ postgis:
     kubernetes.io/arch: amd64
 ```
 
-On an arm64-only cluster, use a compatible arm64 PostGIS image or [an external database](<#the-database>). The selector above would leave the database pod pending.
+On an arm64-only cluster, use an arm64 PostGIS image or [an external database](<#the-database>). The selector above would leave the database pod pending. Pick an image with PostgreSQL 17 and PostGIS 3.4 or later. If the volume already holds data, keep the base system that created it: Alpine for the chart default, or Debian if you overrode the image with a Debian one. Debian and Alpine sort text differently, so switching between them leaves text indexes in the wrong order. The chart turns on WAL compression only for `postgis/postgis`. To keep it on another image, set `postgis.extraArgs` yourself, but only if that image’s PostgreSQL build includes lz4. Without lz4, PostgreSQL refuses to start.
 
 ### 3\. Install
 
