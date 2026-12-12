@@ -229,6 +229,69 @@ describe("NearbyCheapest", () => {
     expect(screen.getByText(/CHF/)).toBeInTheDocument();
   });
 
+  it("discards the old location while the next query and rates are pending", async () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem("pumperly-currency", "EUR");
+      const next = Promise.withResolvers<Response>();
+      const first = [station("a", "Station A", north(1), 1.75, "CHF")];
+      const second = [station("b", "Station B", north(2), 1.65, "CHF")];
+      const nearest = vi.fn().mockResolvedValueOnce(Response.json({ features: first })).mockReturnValue(next.promise);
+      fetchMock.mockImplementation((url: string) => url.includes("exchange-rates") ? new Promise(() => {}) : nearest());
+      const onLoaded = vi.fn();
+      const view = (location: [number, number]) => (
+        <CurrencyProvider>
+          <NearbyCheapest userLocation={location} selectedFuel="B7" onFlyTo={() => {}} onLoaded={onLoaded} />
+        </CurrencyProvider>
+      );
+      const { rerender } = render(view(ME));
+      await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+      expect(screen.getByText("Station A")).toBeInTheDocument();
+      rerender(view(north(0.1)));
+      expect(nearest).toHaveBeenCalledTimes(1);
+      rerender(view(north(2)));
+      await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+      expect(onLoaded).not.toHaveBeenCalled();
+      expect(screen.queryByText("Station A")).toBeNull();
+      await act(async () => { next.resolve(Response.json({ features: second })); });
+      expect(onLoaded).toHaveBeenCalledTimes(1);
+      expect(onLoaded.mock.calls[0][0]).toEqual(second);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reports the new winner when rates arrive after the provisional fit", async () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem("pumperly-currency", "EUR");
+      const rates = Promise.withResolvers<Response>();
+      const a = station("a", "Station A", north(1), 1.08);
+      const b = station("b", "Station B", north(2), 1.01, "CHF");
+      a.properties.priceEur = 1.08;
+      b.properties.priceEur = 1.01 / 0.93;
+      fetchMock.mockImplementation(async (url: string) => url.includes("exchange-rates")
+        ? rates.promise : Response.json({ features: [a, b] }));
+      const onLoaded = vi.fn();
+      render(<CurrencyProvider>
+        <NearbyCheapest userLocation={ME} selectedFuel="B7" onFlyTo={() => {}} onLoaded={onLoaded} />
+      </CurrencyProvider>);
+      await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+      expect(onLoaded).toHaveBeenCalledTimes(1);
+      expect(onLoaded.mock.calls[0][0][0].properties.id).toBe("a");
+      await act(async () => {
+        rates.resolve(Response.json({ base: "EUR", rates: { CHF: 0.94 }, date: "2026-01-02" }));
+      });
+      expect(screen.getAllByRole("button")[0]).toHaveTextContent("Station B");
+      expect(onLoaded).toHaveBeenCalledTimes(2);
+      expect(onLoaded.mock.calls[0][1]).toBe(true);
+      expect(onLoaded.mock.calls[1][0][0].properties.id).toBe("b");
+      expect(onLoaded.mock.calls[1][1]).toBeFalsy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reports fallback rows before the map deadline even if rates hang", async () => {
     vi.useFakeTimers();
     try {
@@ -243,7 +306,7 @@ describe("NearbyCheapest", () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(0); });
       expect(onLoaded).not.toHaveBeenCalled();
       await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
-      expect(onLoaded).toHaveBeenCalledWith(features);
+      expect(onLoaded).toHaveBeenCalledWith(features, true);
     } finally {
       vi.useRealTimers();
     }

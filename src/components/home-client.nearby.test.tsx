@@ -79,12 +79,16 @@ const NEARBY = [
   station("Station C", [-3.69, 40.42]),
 ];
 
-async function locateAndLoadNearby() {
+function reportNearby(stations: StationGeoJSON[], provisional = false) {
+  act(() => (searchPanelProps.onNearbyLoaded as (s: StationGeoJSON[], provisional: boolean) => void)(stations, provisional));
+}
+
+async function locateAndLoadNearby(provisional = false) {
   render(<HomeClient defaultFuel="B7" center={[-3.7, 40.4]} zoom={6} clusterStations={false} locale="es" />);
   await waitFor(() => expect(typeof navbarProps.onGeolocate).toBe("function"));
   act(() => (navbarProps.onGeolocate as () => void)());
   await waitFor(() => expect(flyTo).toHaveBeenCalled());
-  act(() => (searchPanelProps.onNearbyLoaded as (s: StationGeoJSON[]) => void)(NEARBY));
+  reportNearby(NEARBY, provisional);
   await waitFor(() => expect(fitBounds).toHaveBeenCalledTimes(1));
   const [bounds, options] = fitBounds.mock.calls[0] as [[[number, number], [number, number]], { padding: Box }];
   return { bounds, padding: options.padding };
@@ -133,6 +137,36 @@ describe("HomeClient — first-locate fit of the nearby stations", () => {
     expect(padding.bottom).toBeGreaterThanOrEqual(874 - 700 + 8);
     // The user and all three listed stations are framed.
     expect(bounds).toEqual([[-3.70, 40.411], [-3.69, 40.447]]);
+  });
+
+  it("corrects a provisional phone fit once when late rates change the winner", async () => {
+    boxes = {
+      map: { top: 44, right: 320, bottom: 568, left: 0 },
+      panel: { top: 52, right: 312, bottom: 299, left: 8 },
+      legend: { top: 394, right: 196, bottom: 544, left: 12 },
+    };
+    await locateAndLoadNearby(true);
+    reportNearby([NEARBY[1], NEARBY[0], NEARBY[2]]);
+    expect(fitBounds).toHaveBeenCalledTimes(2);
+    expect(fitBounds.mock.calls[1][0]).toEqual([[-3.70, 40.411], USER]);
+    reportNearby(NEARBY);
+    expect(fitBounds).toHaveBeenCalledTimes(2);
+  });
+
+  it("closes the window without repeating an unchanged provisional fit", async () => {
+    boxes = { map: { top: 0, right: 402, bottom: 874, left: 0 } };
+    await locateAndLoadNearby(true);
+    reportNearby(NEARBY);
+    reportNearby([NEARBY[1]]);
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not correct a provisional fit after the original location window", async () => {
+    boxes = { map: { top: 0, right: 402, bottom: 874, left: 0 } };
+    await locateAndLoadNearby(true);
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 16000);
+    reportNearby([NEARBY[1]]);
+    expect(fitBounds).toHaveBeenCalledTimes(1);
   });
 
   it("frames only the user and the cheapest station when a 320x568 phone leaves little map between the cards", async () => {

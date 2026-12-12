@@ -188,6 +188,7 @@ export function HomeClient({ defaultFuel, center, zoom, clusterStations, locale 
   // view of the user often holds no station at all).
   const locatedOnceRef = useRef(false);
   const fitNearbyUntilRef = useRef(0);
+  const provisionalIdsRef = useRef<string[]>([]);
   // The map area (map plus the cards drawn over it) and the nearby list waiting
   // to be framed. The fit runs in an effect after the list is on screen, so the
   // search card is measured at its real height.
@@ -487,12 +488,15 @@ export function HomeClient({ defaultFuel, center, zoom, clusterStations, locale 
     }
   }, []);
 
-  // First nearby list after the first locate: frame the user and those
-  // stations once the list is on screen (see the effect below).
-  const handleNearbyLoaded = useCallback((stations: StationGeoJSON[]) => {
+  // Keep the original location window open for late rates. Avoid moving
+  // the map again if the provisional list was already in the right order.
+  const handleNearbyLoaded = useCallback((stations: StationGeoJSON[], provisional = false) => {
     if (Date.now() > fitNearbyUntilRef.current) return;
-    fitNearbyUntilRef.current = 0;
+    if (!provisional) fitNearbyUntilRef.current = 0;
     if (stations.length === 0) return;
+    const previous = provisionalIdsRef.current;
+    if (previous.length === stations.length && stations.every((s, i) => s.properties.id === previous[i])) return;
+    if (provisional) provisionalIdsRef.current = stations.map((s) => s.properties.id);
     pendingNearbyFitRef.current = stations;
     setNearbyFitRequest((n) => n + 1);
   }, []);
