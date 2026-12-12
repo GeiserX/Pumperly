@@ -75,6 +75,7 @@ export async function POST(request: NextRequest) {
     console.log(`[route] ${routes.length} routes: ${routes.map((r, i) => `${i === 0 ? "primary" : `alt${i}`}=${r.distance.toFixed(1)}km/${Math.round(r.duration / 60)}min`).join(", ")}`);
     return NextResponse.json({ routes });
   } catch (err) {
+    if (request.signal.aborted) return new Response(null, { status: 499 });
     console.error("[route] Calculation failed:", err);
     return NextResponse.json({ error: "Route calculation failed" }, { status: 502 });
   }
