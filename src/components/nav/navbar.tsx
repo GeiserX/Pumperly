@@ -106,6 +106,7 @@ export function Navbar({ selectedFuel, onFuelChange, geoState, onGeolocate }: Na
   const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const [legalPage, setLegalPage] = useState<LegalPage>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const closeMenu = useCallback(() => setMenuOpen(false), []);
@@ -245,6 +246,7 @@ export function Navbar({ selectedFuel, onFuelChange, geoState, onGeolocate }: Na
           {/* Hamburger menu — always visible */}
           <div ref={menuRef} className="relative">
             <button
+              ref={menuButtonRef}
               onClick={() => setMenuOpen((v) => !v)}
               aria-label={t("menu.open")}
               aria-expanded={menuOpen}
@@ -356,7 +358,7 @@ export function Navbar({ selectedFuel, onFuelChange, geoState, onGeolocate }: Na
         </div>
       </nav>
 
-      {legalPage && <LegalModal page={legalPage} onClose={() => setLegalPage(null)} />}
+      {legalPage && <LegalModal returnFocusRef={menuButtonRef} page={legalPage} onClose={() => setLegalPage(null)} />}
     </>
   );
 }

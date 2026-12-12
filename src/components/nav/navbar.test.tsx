@@ -55,6 +55,18 @@ describe("Navbar", () => {
     expect(screen.getByRole("combobox", { name: "fuel.picker" })).toHaveClass("h-11");
   });
 
+  it("returns focus to the menu button after Escape dismisses a dialog", () => {
+    renderNavbar();
+    const menu = screen.getByRole("button", { name: "menu.open" });
+    fireEvent.click(menu);
+    fireEvent.click(screen.getByRole("button", { name: "menu.privacy" }));
+    const dialog = screen.getByRole("dialog", { name: "menu.privacy" });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(menu).toHaveFocus();
+  });
+
   it("renders the menu items through translation keys, not English literals", () => {
     renderNavbar();
     fireEvent.click(screen.getByRole("button", { name: "menu.open" }));

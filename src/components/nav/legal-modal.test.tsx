@@ -9,6 +9,19 @@ vi.mock("@/lib/i18n", () => ({
 import { LegalModal } from "./legal-modal";
 
 describe("LegalModal", () => {
+  it("labels the modal, focuses Close and wraps Tab in both directions", () => {
+    render(<LegalModal page="tools" onClose={() => {}} />);
+    const dialog = screen.getByRole("dialog", { name: "menu.tools" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    const close = screen.getByRole("button", { name: "common.close" });
+    const last = screen.getAllByRole("link").at(-1)!;
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
+    expect(last).toHaveFocus();
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(close).toHaveFocus();
+  });
+
   it.each([
     ["privacy", "menu.privacy"],
     ["terms", "menu.terms"],
