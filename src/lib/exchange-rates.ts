@@ -5,7 +5,10 @@ interface RateTable {
 }
 
 let cached: { data: RateTable; fetchedAt: number } | undefined;
-let pending: Promise<RateTable> | undefined;
+type RateResult = (RateTable & { stale?: true }) | null;
+let pending: Promise<RateResult> | undefined;
+let retryAt = 0;
+const RETRY_DELAY = 5 * 60 * 1000;
 const CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours
 
 const ECB_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml";
@@ -41,28 +44,52 @@ async function fetchRates(): Promise<RateTable> {
   return { rates, source, date };
 }
 
-/** Share a refresh across simultaneous requests and keep the last good table on failure. */
-export async function getExchangeRates(): Promise<(RateTable & { stale?: true }) | null> {
-  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL) return cached.data;
+function staleRates(): RateResult {
+  return cached ? { ...cached.data, stale: true } : null;
+}
+
+async function refreshRates(): Promise<RateResult> {
   try {
-    pending ??= fetchRates();
-    const data = await pending;
+    const data = await fetchRates();
     cached = { data, fetchedAt: Date.now() };
+    retryAt = 0;
     return data;
   } catch (err) {
+    retryAt = Date.now() + RETRY_DELAY;
     console.error("[exchange-rates] Failed to fetch ECB rates:", err);
-    return cached ? { ...cached.data, stale: true } : null;
+    return staleRates();
+  }
+}
+
+/** Share the refresh and its failure handling across all callers. */
+export async function getExchangeRates(): Promise<RateResult> {
+  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL) return cached.data;
+  if (Date.now() < retryAt) return staleRates();
+  if (pending) return pending;
+
+  const p = refreshRates();
+  pending = p;
+  try {
+    return await p;
   } finally {
-    pending = undefined;
+    if (pending === p) pending = undefined;
   }
 }
 
 const euroOnly = { EUR: 1 };
 
-/** For distance-ordered results, skip the feed if no price needs conversion. */
-export async function stationRates(rows?: { price: number | null; currency: string }[]): Promise<Record<string, number>> {
-  if (rows && !rows.some((row) => row.price != null && row.currency !== "EUR")) return euroOnly;
-  return (await getExchangeRates())?.rates ?? euroOnly;
+/** Use the last snapshot immediately and refresh in the background when needed. */
+export function stationRates(rows: { price: number | null; currency: string }[]): Record<string, number> {
+  if (!rows.some((row) => row.price != null && row.currency !== "EUR")) return euroOnly;
+  void getExchangeRates();
+  return cached?.data.rates ?? euroOnly;
+}
+
+/** Only a price sort with no snapshot needs to wait before querying the database. */
+export async function priceSortRates(): Promise<Record<string, number>> {
+  const refresh = getExchangeRates();
+  if (cached) return cached.data.rates;
+  return (await refresh)?.rates ?? euroOnly;
 }
 
 export function stationPrice(row: { price: number | null; currency: string }, rates: Record<string, number>) {
