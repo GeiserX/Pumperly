@@ -14,6 +14,33 @@ export function buildRouteIndex(coords: [number, number][]): { cum: number[]; to
   return { cum, total: cum[cum.length - 1] };
 }
 
+/** Convert PostGIS planar line fractions to distance fractions using one index per route. */
+export function buildRouteFractionConverter(coords: [number, number][]) {
+  const { cum, total } = buildRouteIndex(coords);
+  const planar = [0];
+  for (let i = 1; i < coords.length; i++) {
+    const [x, y] = coords[i];
+    const [prevX, prevY] = coords[i - 1];
+    planar.push(planar[i - 1] + Math.hypot(x - prevX, y - prevY));
+  }
+
+  return (fraction: number): number => {
+    if (total === 0 || fraction <= 0) return 0;
+    if (fraction >= 1) return 1;
+    let lo = 0;
+    let hi = planar.length - 1;
+    const target = fraction * planar[hi];
+    // Find the first vertex at or beyond the target, skipping repeated vertices.
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (planar[mid] < target) lo = mid;
+      else hi = mid;
+    }
+    const t = (target - planar[lo]) / (planar[hi] - planar[lo]);
+    return (cum[lo] + t * (cum[hi] - cum[lo])) / total;
+  };
+}
+
 /**
  * Given a distance fraction (0–1) along the route, return the interpolated
  * point and its cumulative on-route time (seconds) from the durations array.

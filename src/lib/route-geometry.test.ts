@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { lerpCoord, buildRouteIndex, sampleRoute, projectOntoRoute } from "./route-geometry";
+import { lerpCoord, buildRouteIndex, buildRouteFractionConverter, sampleRoute, projectOntoRoute } from "./route-geometry";
 
 describe("lerpCoord", () => {
   const a: [number, number] = [0, 0];
@@ -45,6 +45,24 @@ it("locates and samples a high-latitude turn by distance", () => {
   expect(sample.point[0]).toBeCloseTo(0, 5);
   expect(sample.point[1]).toBeCloseTo(60, 5);
   expect(sample.time).toBeCloseTo(100, 3);
+});
+
+describe("buildRouteFractionConverter", () => {
+  it("matches client projection at the endpoints, turn and inside each segment", () => {
+    const coords: [number, number][] = [[0, 59], [0, 60], [0, 60], [1, 60]];
+    const convert = buildRouteFractionConverter(coords);
+    expect(convert(0)).toBe(0);
+    expect(convert(0.25)).toBeCloseTo(projectOntoRoute([0, 59.5], coords), 12);
+    expect(convert(0.5)).toBeCloseTo(2 / 3, 5);
+    expect(convert(0.75)).toBeCloseTo(projectOntoRoute([0.5, 60], coords), 12);
+    expect(convert(1)).toBe(1);
+  });
+
+  it("returns zero anywhere on a zero-length line", () => {
+    const convert = buildRouteFractionConverter([[1, 60], [1, 60]]);
+    expect(convert(0.5)).toBe(0);
+    expect(convert(1)).toBe(0);
+  });
 });
 
 describe("sampleRoute", () => {
