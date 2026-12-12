@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef } from "react";
+import { FUEL_COOKIE } from "@/lib/fuel-preference";
 import { useI18n } from "@/lib/i18n";
 
 interface LegalModalProps {
@@ -87,15 +88,27 @@ export function LegalModal({ page, onClose, returnFocusRef }: LegalModalProps) {
   );
 }
 
-export function PrivacyContent() {
+function withCookieNames(text: string) {
+  return text.split(/(\{(?:fuel|locale)Cookie\})/).map((part) => {
+    if (part === "{fuelCookie}") return <code key={part}>{FUEL_COOKIE}</code>;
+    if (part === "{localeCookie}") return <code key={part}>pumperly-locale</code>;
+    return part;
+  });
+}
+
+export function PrivacyContent({ standalone = false }: { standalone?: boolean }) {
+  const { t } = useI18n();
   return (
     <>
+      {standalone && (
+        <h1 className="mt-4 mb-6 text-2xl font-bold text-gray-900 dark:text-gray-100">{t("menu.privacy")}</h1>
+      )}
       <p>Pumperly (&quot;we&quot;, &quot;us&quot;) is committed to protecting your privacy. This policy explains what data we collect and how we use it.</p>
 
       <h3>Data we collect</h3>
       <ul>
-        <li><strong>Location data</strong> &mdash; With your permission, your browser shares your location with the map. To find nearby stations, it sends your approximate position to our server. The app does not log these coordinates.</li>
-        <li><strong>Preferences</strong> &mdash; Your language, currency, and theme selections are saved in your browser&apos;s local storage. The fuel you pick is kept in the <code>pumperly-fuel</code> cookie, which the server reads to open the map on it.</li>
+        <li><strong>{t("privacy.locationTitle")}</strong> &mdash; {t("privacy.location")}</li>
+        <li><strong>{t("privacy.preferencesTitle")}</strong> &mdash; {withCookieNames(t("privacy.preferences"))}</li>
         <li><strong>Route queries</strong> &mdash; When you plan a route, origin/destination coordinates are sent to our server to compute the route and find nearby stations. We do not log these queries or associate them with any identity.</li>
         <li><strong>Mobile apps</strong> &mdash; The Pumperly apps for iPhone and Android show this website. With your permission they read your device location and pass it to the page, as a browser would. The iPhone home screen widget sends your location, rounded to about 110 m, to our stations API to find the stations near you, and keeps your chosen fuel and that rounded position on your device only. The apps have no accounts or ads. Their webview counts visits as described below.</li>
       </ul>
@@ -103,8 +116,8 @@ export function PrivacyContent() {
       <h3>Website analytics</h3>
       <p>The Pumperly-hosted site uses self-hosted Umami to count visits without cookies. It excludes URL query strings and fragments from page records. Umami processes the IP address that comes with the web request to count visits. Its analytics records do not store the raw address.</p>
 
-      <h3>Cookies</h3>
-      <p>We use two strictly functional cookies so the server can render the page the way you left it on future visits: <code>pumperly-locale</code> remembers your language and contains only a two-letter language code (e.g. &quot;en&quot;), and <code>pumperly-fuel</code> remembers the fuel you picked on the map and contains only a fuel code (e.g. &quot;E5&quot;). Each expires after one year and is never shared with third parties.</p>
+      <h3>{t("privacy.cookiesTitle")}</h3>
+      <p>{withCookieNames(t("privacy.cookies"))}</p>
 
       <h3>Data we do NOT collect</h3>
       <ul>
@@ -116,11 +129,11 @@ export function PrivacyContent() {
       <h3>Third-party services</h3>
       <ul>
         <li><strong>Map tiles</strong> &mdash; Served via OpenStreetMap-based tile servers. Your browser downloads tiles directly; the tile server may see your IP address per standard HTTP.</li>
-        <li><strong>Geocoding</strong> &mdash; For address suggestions, our server sends your search text and, when available, the map centre rounded to one decimal place to the Photon geocoder. The app does not log these coordinates.</li>
+        <li><strong>{t("privacy.geocodingTitle")}</strong> &mdash; {t("privacy.geocoding")}</li>
       </ul>
 
-      <h3>Data retention</h3>
-      <p>Umami stores visit and pageview records. Your browser stores your preferences locally and in two functional cookies. You can clear these preferences by clearing your browser data.</p>
+      <h3>{t("privacy.retentionTitle")}</h3>
+      <p>{t("privacy.retention")}</p>
 
       <h3>Your rights</h3>
       <p>Under GDPR and applicable law, you have the right to access, rectify, and delete your personal data. To ask about your data, contact us at support@pumperly.com.</p>
