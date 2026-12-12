@@ -632,7 +632,7 @@ Things to know:
 
 ### Serbia {#serbia}
 
-Serbia has no station-level price feed, and NIS does not publish its pump prices. The scraper combines two sources. It reads station locations and the fuels each station sells from the NIS Gazprom station map. Then it reads national prices from the free JSON API of CenaGoriva.com (`https://www.cenagoriva.com/api/prices`). For BMB 95 and Evro dizel that is the maximum retail price the Ministry of Internal and Foreign Trade sets every Friday, and the chains sell at that maximum.
+Serbia has no station-level price feed, and NIS does not publish its pump prices. The scraper combines two sources. It reads station locations and the fuels each station sells from the NIS Gazprom station map. Then it reads national prices from the free JSON API of CenaGoriva.com (`https://www.cenagoriva.com/api/prices`). It uses only BMB 95 and Evro dizel: the maximum retail price the Ministry of Internal and Foreign Trade sets every Friday. The chains sell at that maximum.
 
 | | |
 |---|---|
@@ -645,16 +645,14 @@ Serbia has no station-level price feed, and NIS does not publish its pump prices
 | NIS fuel | CenaGoriva.com price | Code |
 |---|---|---|
 | EVRO PREMIJUM BMB-95 | `bmb95`, the ministry maximum | `E5` |
-| EBMB100 GDRIVE100 | `bmb100`, the lowest chain price | `E5_98` |
 | EVRO DIZEL | `evrodizel`, the ministry maximum | `B7` |
-| AUTOGAS TNG | `tng`, the national average | `LPG` |
 
 Things to know:
 
 - **Only NIS Petrol and Gazprom Petrol stations appear.** The scraper reads locations from the NIS map only.
 - **Prices are national prices, not station prices.** Every NIS and Gazprom station that sells a fuel gets the same price for it.
-- **Some fuels have locations but no price.** NIS lists G-Drive diesel, CNG and AdBlue, but no source publishes a price for them, so they are not priced.
-- **Stale or failed price data is refused.** If the API fails, answers in another currency, or was last updated more than 10 days ago, the run saves the stations, keeps the stored prices, and logs an error.
+- **Some fuels have locations but no price.** NIS publishes no price for BMB 100, autogas, G-Drive, CNG or AdBlue. The API's BMB 100 (cheapest chain) and autogas (national average) figures are not NIS prices, so those fuels are not priced.
+- **Stale or failed price data is refused.** The run aborts and keeps the stored stations and prices when the API fails, answers in another currency, was last updated more than 10 days ago, or announced its next price change more than 3 days ago.
 - **cenagoriva.rs is not used any more.** It was the price source until its domain expired on 1 December 2026.
 
 ### Sweden {#sweden}

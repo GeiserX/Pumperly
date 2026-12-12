@@ -43,6 +43,7 @@ const NOW = new Date();
 function pricesJson(overrides: Record<string, unknown> = {}) {
   return {
     lastUpdated: NOW.toISOString(),
+    nextUpdate: new Date(NOW.getTime() + 6 * 86_400_000).toISOString().slice(0, 10),
     currency: "RSD",
     prices: {
       bmb95: { currentPrice: 195, maxPrice: 207 },
@@ -111,7 +112,8 @@ describe("SerbiaScraper", () => {
     const of = (id: string) =>
       Object.fromEntries(prices.filter((p) => p.stationExternalId === id).map((p) => [p.fuelType, p.price]));
     // G-Drive (B7_PREMIUM) has no published price, so it stays unpriced.
-    expect(of("nis-101")).toEqual({ E5: 195, B7: 232, LPG: 120 });
+    // BMB 100 and TNG from the API are not NIS prices, so TNG stays unpriced.
+    expect(of("nis-101")).toEqual({ E5: 195, B7: 232 });
     expect(of("nis-202")).toEqual({ E5: 195, B7: 232 });
     expect(prices.every((p) => p.currency === "RSD")).toBe(true);
   });
@@ -177,6 +179,19 @@ describe("SerbiaScraper", () => {
     expect(complete).toBe(false);
   });
 
+  it("refuses a ministry price whose announced next change is long past", async () => {
+    const { SerbiaScraper, MAX_DAYS_PAST_NEXT_UPDATE } = await import("./serbia");
+    const due = new Date(NOW.getTime() - (MAX_DAYS_PAST_NEXT_UPDATE + 1) * 86_400_000);
+    mockUpstream(
+      [station("405", "NIS Petrol", 44.8, 20.5, [BMB95])],
+      json(pricesJson({ nextUpdate: due.toISOString().slice(0, 10) })),
+    );
+
+    const { prices, complete } = await new SerbiaScraper().fetch();
+    expect(prices).toHaveLength(0);
+    expect(complete).toBe(false);
+  });
+
   it("refuses prices with a missing timestamp or a currency other than RSD", async () => {
     const { SerbiaScraper } = await import("./serbia");
     for (const bad of [{ lastUpdated: undefined }, { currency: "EUR" }]) {
@@ -187,13 +202,13 @@ describe("SerbiaScraper", () => {
     }
   });
 
-  it("skips non-numeric or non-positive prices and marks the run incomplete", async () => {
+  it("skips non-numeric prices and marks the run incomplete", async () => {
     const { SerbiaScraper } = await import("./serbia");
     mockUpstream(
       [station("404", "NIS Petrol", 44.8, 20.5, [BMB95, DIZEL])],
       json(
         pricesJson({
-          prices: { bmb95: { currentPrice: "195" }, evrodizel: { currentPrice: 232 }, tng: { currentPrice: 0 } },
+          prices: { bmb95: { currentPrice: "195" }, evrodizel: { currentPrice: 232 } },
         }),
       ),
     );
