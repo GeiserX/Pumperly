@@ -181,7 +181,7 @@ export async function POST(request: NextRequest) {
 
     // Planar fractions preserve route order, so only convert rows that survived LIMIT.
     const distanceFraction = buildRouteFractionConverter(coords);
-    const rates = await stationRates(rows);
+    const rates = stationRates(rows);
     const features: StationGeoJSON[] = rows.map((row) => ({
       type: "Feature",
       geometry: {

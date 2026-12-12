@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { stationPrice, stationRates } from "@/lib/exchange-rates";
+import { priceSortRates, stationPrice, stationRates } from "@/lib/exchange-rates";
 import { prisma } from "@/lib/db";
 import { fuelTypeEnum } from "@/types/fuel";
 import type { EvFees, StationsGeoJSONCollection, StationGeoJSON } from "@/types/station";
@@ -87,7 +87,7 @@ export async function GET(request: NextRequest) {
 
     // Sort the entire radius before LIMIT. Bind the rate table as data and
     // use the same snapshot for the returned priceEur. Missing keys yield NULL.
-    const sortRates = sort === "price" ? await stationRates() : undefined;
+    const sortRates = sort === "price" ? await priceSortRates() : undefined;
     const ratesParam = isEV ? "$5" : "$6";
     const orderBy = sortRates
       ? `fp.price::float / (${ratesParam}::jsonb ->> COALESCE(fp.currency, 'EUR'))::float ASC NULLS LAST, distance_km ASC`
@@ -183,7 +183,7 @@ export async function GET(request: NextRequest) {
           ...rateArgs,
         );
 
-    const rates = sortRates ?? await stationRates(rows);
+    const rates = sortRates ?? stationRates(rows);
     const features: StationGeoJSON[] = rows.map((row) => ({
       type: "Feature",
       geometry: {
