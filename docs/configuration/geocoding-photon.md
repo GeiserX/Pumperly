@@ -155,7 +155,44 @@ The chart can run Photon, but it ships no Photon image or start-up command. With
 - probes `/api?q=test` on port 2322;
 - sets `PHOTON_URL` on the app to its own Photon service.
 
-The Compose script above can serve as the command, with `/photon` as the working directory. Its `$$` escapes are for Compose only, so write `$` in a Helm value. To use a Photon server you already run, leave `photon.enabled` off and set `externalServices.photonUrl`. [Run on Kubernetes with Helm](../getting-started/kubernetes.md) covers the rest of the chart.
+Helm mounts only the index directory. Keep the completion marker inside that directory so a replacement pod reuses the index. The JAR lives outside the volume, so download it even when the index already exists. This example uses a dedicated Photon volume. **If the marker is missing, the command clears the contents of that volume before importing.** Back up an existing index before switching to this command.
+
+```yaml
+photon:
+  enabled: true
+  image:
+    repository: eclipse-temurin
+    tag: 21-jre
+  command:
+    - /bin/bash
+    - -c
+    - |
+      set -euo pipefail
+      cd /photon
+      REGIONS="spain portugal"
+      LANGS="es,pt,en"
+      BASE="https://download1.graphhopper.com/public/europe"
+      apt-get update -qq
+      apt-get install -y -qq --no-install-recommends wget zstd
+      wget -q -O photon.jar \
+        https://github.com/komoot/photon/releases/download/1.0.1/photon-1.0.1.jar
+      marker=/photon/photon_data/.import_complete
+      if [ ! -f "$marker" ]; then
+        find /photon/photon_data -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+        : > all.jsonl
+        for r in $REGIONS; do
+          wget -q -O "$r.jsonl.zst" "$BASE/$r/photon-dump-$r-1.0-latest.jsonl.zst"
+          zstd -dc "$r.jsonl.zst" >> all.jsonl
+          rm "$r.jsonl.zst"
+        done
+        java -Xmx4g -jar photon.jar import -import-file all.jsonl -languages "$LANGS"
+        rm all.jsonl
+        touch "$marker"
+      fi
+      exec java -jar photon.jar serve -languages "$LANGS" -listen-ip 0.0.0.0
+```
+
+Keep persistence enabled for this command. Allow room for the unpacked dumps in the pod's temporary storage. To use a Photon server you already run, leave `photon.enabled` off and set `externalServices.photonUrl`. [Run on Kubernetes with Helm](../getting-started/kubernetes.md) covers the rest of the chart.
 
 ## Checking that search works {#checking-that-search-works}
 

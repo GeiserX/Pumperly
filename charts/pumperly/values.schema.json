@@ -304,6 +304,10 @@
         "buildTimeZones": {
           "type": "string"
         },
+        "startupFailureThreshold": {
+          "type": "integer",
+          "minimum": 1
+        },
         "persistence": {
           "type": "object",
           "properties": {
@@ -384,6 +388,10 @@
           "items": {
             "type": "string"
           }
+        },
+        "startupFailureThreshold": {
+          "type": "integer",
+          "minimum": 1
         },
         "persistence": {
           "type": "object",
