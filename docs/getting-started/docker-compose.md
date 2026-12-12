@@ -7,7 +7,7 @@ This page takes you from an empty Docker host to a Pumperly map in your browser.
 You need:
 
 - A Linux or macOS host with Docker Engine and Docker Compose v2 (the `docker compose` command).
-- An amd64 or arm64 machine. The `drumsergio/pumperly` image ships for both.
+- An amd64 machine for the stack as shipped. The `drumsergio/pumperly` app image supports amd64 and arm64, but the bundled `postgis/postgis:17-3.4` image is amd64-only. On arm64, use amd64 emulation for the database or supply a compatible arm64 PostGIS image.
 - Git, to clone the repository. The compose file and the database migrations live in it.
 
 ### How much machine you need
