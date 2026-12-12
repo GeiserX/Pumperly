@@ -1028,7 +1028,8 @@ describe("OcpdbScraper cleanup", () => {
   it("deletes nothing when too few stations were refreshed", async () => {
     const { queries, scraper } = await setup({ results: [[{ count: BigInt(42) }]] });
 
-    await scraper.run();
+    const result = await scraper.run();
+    expect(result).toMatchObject({ errors: [], incomplete: true });
 
     expect(queries).toHaveLength(1);
     expect(queries[0].sql).not.toMatch(/DELETE/);
