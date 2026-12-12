@@ -159,7 +159,7 @@ Returns the stations inside a rectangle that sell one fuel, each with its latest
 
 | Name | Required | Validation |
 |---|---|---|
-| `bbox` | yes | Four comma-separated numbers: `minLon,minLat,maxLon,maxLat`. Longitudes must be within -180 to 180, latitudes within -90 to 90. Anything else fails with the message `bbox must be minLon,minLat,maxLon,maxLat with valid coordinates`. |
+| `bbox` | yes | Four comma-separated numbers in the order `minLon,minLat,maxLon,maxLat`. Longitudes must be within -180 to 180 and latitudes within -90 to 90. Both `minLon <= maxLon` and `minLat <= maxLat` must hold. Boxes that cross the antimeridian are unsupported. Invalid bounds return `400` with the message `bbox must be minLon,minLat,maxLon,maxLat with valid coordinates`. |
 | `fuel` | yes | A fuel code. |
 
 **What it selects:**
