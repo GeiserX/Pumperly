@@ -756,6 +756,51 @@ d("BaseScraper write-on-change (integration)", () => {
     }
   });
 
+  it("keeps only nearby OCPDB chargers and prices when an isolated location fails to parse", async () => {
+    vi.stubEnv("PUMPERLY_OCPDB_MIN_STATIONS", "1");
+    vi.resetModules();
+    try {
+      const { OcpdbScraper, stationKey } = await import("./ocpdb");
+      const scraper = new OcpdbScraper();
+      const seeded = [50.0001, 49.9998, 50.0003].map((latitude, i) =>
+        station(stationKey(latitude, 9), i, { latitude, longitude: 9, stationType: "ev_charger" }),
+      );
+      vi.spyOn(scraper, "fetch").mockResolvedValueOnce({
+        stations: seeded,
+        prices: seeded.map(({ externalId }) => ({
+          stationExternalId: externalId, fuelType: "EV", price: 0.45, currency: "EUR",
+          reportedAt: new Date("2026-01-01T00:00:00Z"),
+        })),
+      });
+      expect((await scraper.run()).errors).toEqual([]);
+      const before = await shown(scraper.source);
+      expect(before).toHaveLength(3);
+      await client.query("UPDATE stations SET updated_at = now() - interval '1 hour' WHERE country = 'DE'");
+      vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+        const page = (items: unknown[]) => Response.json({ items, total_count: items.length });
+        if (url.endsWith("/sources")) return page([{ uid: "test" }]);
+        if (url.includes("/tariffs?")) return page([{ id: "a", source: "test", currency: "EUR", elements: [] }]);
+        if (url.includes("/tariff-associations?")) return page([{ tariff_id: "a" }]);
+        return page([
+          { coordinates: { latitude: 50, longitude: 9 } },
+          ...Array(199).fill({
+            source: "test", country: "DEU", coordinates: { latitude: 51, longitude: 9 },
+            charging_pool: [{ evses: [{ uid: "a" }] }],
+          }),
+        ]);
+      }));
+      expect(await scraper.run()).toMatchObject({ errors: [], incomplete: false });
+      expect(await shown(scraper.source)).toEqual(before.slice(0, 2));
+      const rows = await client.query("SELECT external_id FROM stations WHERE country = 'DE' ORDER BY external_id");
+      expect(rows.rows.map((r) => r.external_id)).toEqual([
+        seeded[1].externalId, seeded[0].externalId, stationKey(51, 9),
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("survives a rollback to the previous release's delete-and-insert, and a return to this one", async () => {
     const scraper = new FakeScraper("rollback");
     const data = fuelSet(10);

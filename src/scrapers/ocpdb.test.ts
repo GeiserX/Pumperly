@@ -604,7 +604,8 @@ describe("OcpdbScraper.fetch", () => {
       emptyAssociations?: boolean;
       failOnce?: string;
       failAlways?: string;
-      broken?: boolean;
+      broken?: unknown;
+      associations?: unknown[];
       /** Extra valid locations on the first page, ~111 m apart so none merge. */
       extra?: number;
     } = {},
@@ -634,6 +635,7 @@ describe("OcpdbScraper.fetch", () => {
         if (url.includes("/tariffs?")) return page(opts.tariffs ?? [ENBW, CHARGECLOUD]);
         if (url.includes("/tariff-associations?")) {
           if (opts.emptyAssociations) return page([]);
+          if (opts.associations) return page(opts.associations);
           return page([
             { tariff_id: ENBW.id, audience: "AD_HOC_PAYMENT", evses: [{ evse_uid: "enbw" }] },
             { tariff_id: CHARGECLOUD.id, audience: "AD_HOC_PAYMENT", evses: [{ evse_uid: "cc" }] },
@@ -643,7 +645,7 @@ describe("OcpdbScraper.fetch", () => {
         // One distinct location per page, a degree of latitude apart so none merge.
         // With `broken`, the first page also carries one record the schema rejects.
         const items: unknown[] = [location({ lat: 48 + offset / 1000, evses: [offset === 0 ? "enbw" : "cc"] })];
-        if (offset === 0 && opts.broken) items.push({ source: "broken" });
+        if (offset === 0 && opts.broken) items.push(opts.broken);
         if (offset === 0) for (let i = 0; i < (opts.extra ?? 0); i++) items.push(location({ lat: 50 + i / 1000, evses: ["cc"] }));
         const total = opts.locationsTotal ?? items.length;
         // Repeated locations merge into the same pin.
@@ -688,13 +690,45 @@ describe("OcpdbScraper.fetch", () => {
     expect(stations).toHaveLength(3);
   });
 
-  it("skips a lone record that does not parse, so one bad location cannot freeze the country", async () => {
-    stubApi({ broken: true, extra: 300 });
+  it("saves good rows but blocks cleanup when a malformed record cannot be located", async () => {
+    stubApi({ broken: { source: "broken" }, extra: 300 });
     const { OcpdbScraper } = await import("./ocpdb");
-
-    const { stations, complete } = await new OcpdbScraper().fetch();
-    expect(complete).toBe(true);
+    const { stations, complete, failedStationIds } = await new OcpdbScraper().fetch();
+    expect(complete).toBe(false);
+    expect(failedStationIds).toBeUndefined();
     expect(stations).toHaveLength(301);
+  });
+
+  it.each(["location", "tariff", "association"])("protects nearby rows after a malformed %s", async (kind) => {
+    const { PrismaClient } = await import("../generated/prisma/client");
+    const { OcpdbScraper } = await import("./ocpdb");
+    const coordinates = { latitude: 48, longitude: 9.1829 };
+    const ids = [stationKey(48.0001, 9.1829), stationKey(47.9999, 9.1829)];
+    const query = vi.fn().mockResolvedValue(ids.map((external_id) => ({ external_id })));
+    vi.mocked(PrismaClient).mockImplementation(function () {
+      return { $queryRawUnsafe: query, $disconnect: vi.fn() };
+    } as never);
+    stubApi({
+      broken: kind === "location" ? { coordinates } : undefined,
+      extra: 200,
+      tariffs: kind === "tariff" ? [{ id: ENBW.id }, ...Array(199).fill(CHARGECLOUD)] : undefined,
+      associations: kind === "association" ? [
+        { evses: [{ evse_uid: "enbw" }] },
+        ...Array(199).fill({ tariff_id: CHARGECLOUD.id, audience: "AD_HOC_PAYMENT", evses: [{ evse_uid: "cc" }] }),
+      ] : undefined,
+    });
+    const result = await new OcpdbScraper().fetch();
+    expect(result).toMatchObject({ complete: true, keepExternalIds: ids, failedStationIds: ids });
+    expect(JSON.parse(query.mock.calls[0][1])).toEqual([coordinates]);
+    expect(query.mock.calls[0][2]).toBe(25);
+  });
+
+  it("does not enable price deletion for identified failures during paging drift", async () => {
+    stubApi({ broken: { coordinates: { latitude: 48, longitude: 9 } }, locationsTotal: 1001, drift: true });
+    const { OcpdbScraper } = await import("./ocpdb");
+    const result = await new OcpdbScraper().fetch();
+    expect(result.complete).toBe(false);
+    expect(result.failedStationIds).toBeUndefined();
   });
 
   it("fails the run when many records do not parse, so the current prices stay", async () => {
