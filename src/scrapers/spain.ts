@@ -4,13 +4,15 @@ import type { FuelType } from "../types/station";
 // ---------------------------------------------------------------------------
 // Spain MITECO REST API scraper
 // ---------------------------------------------------------------------------
-// Endpoint: https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/
+// Endpoint: https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/
+// The old host sedeaplicaciones.minetur.gob.es answers HTTP 503 for this API
+// since 2 Dec 2026; the same service and JSON now live on serviciosmin.gob.es.
 // Returns ~12 000 fuel stations with embedded prices.
 // IMPORTANT: The API uses comma as decimal separator for coords AND prices.
 // ---------------------------------------------------------------------------
 
-const MITECO_URL =
-  "https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/";
+export const MITECO_URL =
+  "https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/";
 
 /**
  * Map from Spanish MITECO price field names to EU harmonized fuel codes.
