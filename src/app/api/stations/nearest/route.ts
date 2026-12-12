@@ -216,9 +216,16 @@ export async function GET(request: NextRequest) {
     const withPrice = features.filter((f) => f.properties.price != null).length;
     console.log(`[stations/nearest] lat=${lat.toFixed(2)} lon=${lon.toFixed(2)} radius=${radius_km}km fuel=${fuel} → ${features.length} stations (${withPrice} with price)`);
 
+    // A foreign price without a euro value means the rates were not loaded yet.
+    // Do not let a shared cache keep those nulls after the rates arrive.
+    const missingEur = features.some(
+      (f) => f.properties.price != null && f.properties.priceEur == null,
+    );
     return NextResponse.json(collection, {
       headers: {
-        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+        "Cache-Control": missingEur
+          ? "no-store"
+          : "public, s-maxage=60, stale-while-revalidate=300",
       },
     });
   } catch (err) {

@@ -72,6 +72,8 @@ describe("stations/nearest API", () => {
       { properties: { price: 1.75, currency: "CHF", priceEur: 1.75 / 0.93 } },
       { properties: { price: 1, priceEur: null } },
     ] } });
+    // A price without a euro value must not stay in a shared cache.
+    expect((response as unknown as { headers: Record<string, string> }).headers["Cache-Control"]).toBe("no-store");
   });
 
   it("rejects an unknown sort", async () => {
