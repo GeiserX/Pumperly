@@ -11,10 +11,14 @@ afterEach(() => {
 // real LOCALES table so the language selects render like production.
 vi.mock("@/lib/i18n", async () => {
   const actual = await vi.importActual<typeof import("@/lib/i18n")>("@/lib/i18n");
+  const { loadDictionary } = await import("@/lib/dictionaries");
+  const translations = {
+    es: await loadDictionary("es"), fr: await loadDictionary("fr"), de: await loadDictionary("de"),
+  };
   return {
     LOCALES: actual.LOCALES,
     useI18n: () => ({
-      t: (k: string) => language.locale ? actual.translations[language.locale][k] : k,
+      t: (k: string) => language.locale ? translations[language.locale][k] : k,
       locale: language.locale ?? "es",
       setLocale: () => {},
     }),

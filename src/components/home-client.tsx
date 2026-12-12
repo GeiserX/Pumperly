@@ -5,6 +5,7 @@ import type { FuelType, StationGeoJSON, StationsGeoJSONCollection } from "@/type
 import type { MapRef } from "react-map-gl/maplibre";
 import type { Route } from "@/components/map/route-layer";
 import type { RouteState, DetourBasis } from "@/types/route";
+import type { Dictionary } from "@/lib/dictionaries";
 import { I18nProvider, useI18n, type Locale } from "@/lib/i18n";
 import { CurrencyProvider } from "@/lib/currency";
 import { ThemeProvider } from "@/lib/theme";
@@ -23,6 +24,7 @@ interface Props {
   zoom: number;
   clusterStations: boolean;
   locale?: Locale;
+  dictionary?: Dictionary;
 }
 
 type GeoState = "idle" | "loading" | "active" | "denied";
@@ -125,7 +127,7 @@ function overlayBox(el: HTMLElement): ScreenBox {
   };
 }
 
-export function HomeClient({ defaultFuel, center, zoom, clusterStations, locale }: Props) {
+export function HomeClient({ defaultFuel, center, zoom, clusterStations, locale, dictionary }: Props) {
   // One-shot deep-link parse (mount only). Lazy initializer keeps it off re-renders.
   const [deepLink] = useState(readDeepLink);
   const [selectedFuel, setSelectedFuel] = useState<FuelType>(deepLink.fuel ?? deepLink.bareFuel ?? (defaultFuel as FuelType));
@@ -655,7 +657,7 @@ export function HomeClient({ defaultFuel, center, zoom, clusterStations, locale 
 
   return (
     <ThemeProvider>
-    <I18nProvider defaultLocale={locale}>
+    <I18nProvider defaultLocale={locale} dictionary={dictionary}>
     <CurrencyProvider>
     <main className="flex h-dvh w-screen flex-col overflow-hidden">
       <Navbar
