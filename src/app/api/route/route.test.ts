@@ -25,6 +25,7 @@ function nextIp(): string {
 
 function makeRequest(body: unknown, ip = nextIp()) {
   return {
+    signal: new AbortController().signal,
     json: async () => body,
     headers: new Headers({ "x-forwarded-for": ip }),
   };
@@ -61,7 +62,7 @@ describe("route API", () => {
     expect(response.data.routes[0].distance).toBe(350);
     expect(getRoutes).toHaveBeenCalledWith(
       [{ lon: -3.7, lat: 40.4 }, { lon: -0.37, lat: 39.47 }],
-      2,
+      2, "auto", expect.any(AbortSignal),
     );
   });
 
@@ -90,7 +91,7 @@ describe("route API", () => {
       { lon: -3.7, lat: 40.4 },
       { lon: -2.0, lat: 40.0 },
       { lon: -0.37, lat: 39.47 },
-    ]);
+    ], "auto", expect.any(AbortSignal));
   });
 
   it("returns 400 for invalid JSON body", async () => {

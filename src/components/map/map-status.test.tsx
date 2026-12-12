@@ -86,7 +86,12 @@ describe("MapView station status", () => {
     bbox: [-3.7, 40.41, -3.6, 40.5],
   } as Route;
 
-  function mapView(routes: Route[] | null, priceFilterTarget?: HTMLDivElement | null, fuel: "B7" | "E5" = "B7", initialStationMove = false) {
+  function mapView(
+    routes: Route[] | null,
+    priceFilterTarget?: HTMLDivElement | null,
+    fuel: "B7" | "E5" = "B7",
+    { initialStationMove = false, primaryRouteIndex = 0, corridorKm = 5 } = {},
+  ) {
     return (
       <MapView
         priceFilterTarget={priceFilterTarget}
@@ -95,9 +100,9 @@ describe("MapView station status", () => {
         center={[-3.7, 40.415]}
         zoom={14}
         clusterStations={false}
-        corridorKm={5}
+        corridorKm={corridorKm}
         routes={routes}
-        primaryRouteIndex={0}
+        primaryRouteIndex={primaryRouteIndex}
         maxPrice={null}
         onMaxPriceChange={() => {}}
         maxDetour={null}
@@ -124,13 +129,52 @@ describe("MapView station status", () => {
     vi.useFakeTimers();
     const request = vi.fn<typeof fetch>(pending);
     vi.stubGlobal("fetch", request);
-    render(mapView(null, null, "B7", true));
+    render(mapView(null, null, "B7", { initialStationMove: true }));
     vi.spyOn(fakeMap, "getBounds").mockReturnValue({
       getWest: () => 1, getSouth: () => 2, getEast: () => 3, getNorth: () => 4,
     });
     fireEvent.click(screen.getByTestId("map"));
     act(() => { vi.advanceTimersByTime(150); });
     expect(request.mock.calls.map(([url]) => url)).toEqual(["/api/stations?bbox=1,2,3,4&fuel=B7"]);
+  });
+
+  const routes = [0, 1, 2].map((i): Route => ({
+    ...route, geometry: { type: "LineString", coordinates: [[0, 0], [i + 1, 1]] },
+  }));
+
+  it("loads only the selected corridor, reuses it and invalidates it on width and fuel changes", async () => {
+    vi.useFakeTimers();
+    const request = vi.fn<typeof fetch>(empty);
+    vi.stubGlobal("fetch", request);
+    const view = (index: number, width = 5, fuel: "B7" | "E5" = "B7") =>
+      mapView(routes, null, fuel, { primaryRouteIndex: index, corridorKm: width });
+    const { rerender } = render(view(1));
+    await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(request.mock.calls[0][1]?.body)).geometry).toEqual(routes[1].geometry);
+    await act(async () => { rerender(view(2)); });
+    expect(request).toHaveBeenCalledTimes(2);
+    await act(async () => { rerender(view(1)); });
+    expect(request).toHaveBeenCalledTimes(2);
+    rerender(view(1, 6));
+    rerender(view(1, 7));
+    expect(request).toHaveBeenCalledTimes(2);
+    await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(JSON.parse(String(request.mock.lastCall![1]?.body)).corridorKm).toBe(7);
+    await act(async () => { rerender(view(1, 7, "E5")); });
+    expect(request).toHaveBeenCalledTimes(4);
+  });
+
+  it("aborts a deselected corridor and ignores a late response", async () => {
+    let finish!: (r: Response) => void;
+    const request = vi.fn<typeof fetch>(pending).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    vi.stubGlobal("fetch", request);
+    const { rerender } = render(mapView(routes));
+    rerender(mapView(routes, null, "B7", { primaryRouteIndex: 1 }));
+    expect(request.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    await act(async () => { finish(diesel()); });
+    expect(screen.getByTestId("stations")).toBeEmptyDOMElement();
   });
 
   it("drops the previous fuel's markers when switching at country zoom", async () => {

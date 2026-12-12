@@ -22,6 +22,30 @@ describe("valhalla module", () => {
   });
 
   describe("concurrency semaphore", () => {
+    it.each(["single", "alternatives"])("cancels queued and active %s searches", async (kind) => {
+      process.env.VALHALLA_MAX_INFLIGHT = "1";
+      const { getRoute, getRoutes, __semaphore } = await import("./valhalla");
+      const search = (signal: AbortSignal) => kind === "single"
+        ? getRoute([], "auto", signal)
+        : getRoutes([], 2, "auto", signal);
+      vi.mocked(fetch).mockImplementation((_, init) => new Promise((_, reject) => {
+        init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason));
+      }));
+      const active = new AbortController();
+      const queued = new AbortController();
+      const first = search(active.signal);
+      const second = search(queued.signal);
+      await Promise.resolve();
+      expect(__semaphore.waiterCount()).toBe(1);
+      queued.abort();
+      expect(__semaphore.waiterCount()).toBe(0);
+      await expect(second).rejects.toMatchObject({ name: "AbortError" });
+      active.abort();
+      await expect(first).rejects.toMatchObject({ name: "AbortError" });
+      expect(__semaphore.inflight()).toBe(0);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
     it.each(["", "0", "x", "-1", "1.5", "Infinity"])("uses six slots for an invalid limit %j", async (value) => {
       process.env.VALHALLA_MAX_INFLIGHT = value;
       const { __semaphore } = await import("./valhalla");
