@@ -96,7 +96,7 @@ docker run --rm --network <network of your database> \
   drumsergio/pumperly:<release> node migrate.mjs
 ```
 
-It applies every migration the history does not list yet, oldest first, one transaction each, and records each one in `_prisma_migrations` with the checksum Prisma uses. On a database whose schema was built by hand, with no history, it first checks that `0_init` is complete (both tables and the `geom` column) and records it as applied, the same as `prisma migrate resolve --applied 0_init`. It refuses a partial schema with no history and a history row Prisma left unfinished, and when a migration fails it rolls that one back and exits with an error, so the history never lists a migration that did not run.
+Before the migrations, it brings the database up to date with the server it runs on, as described in [A new database image](<#database-image>). It applies every migration the history does not list yet, oldest first, one transaction each, and records each one in `_prisma_migrations` with the checksum Prisma uses. On a database whose schema was built by hand, with no history, it first checks that `0_init` is complete (both tables and the `geom` column) and records it as applied, the same as `prisma migrate resolve --applied 0_init`. It refuses a partial schema with no history and a history row Prisma left unfinished, and when a migration fails it rolls that one back and exits with an error, so the history never lists a migration that did not run.
 
 The rest of this section applies the migrations by hand instead. The commands follow the layout of [Run with Docker Compose](<https://geiserx.github.io/Pumperly/getting-started/docker-compose/index.md>), run from the repository root: the database service is `db` and the Pumperly service is `app`.
 
@@ -172,6 +172,31 @@ What to know when you upgrade:
 > - On ZFS, a dataset for the data directory with `recordsize=16K` (or `8K`), `compression=lz4` and `atime=off`.
 > - `synchronous_commit = off`: a crash can lose the last second of writes. Scraped data comes back with the next run, but decide for yourself.
 
+## A new database image
+
+The shipped Compose file and the Helm chart pin the PostGIS image. Since v1.24.4 the pin is `postgis/postgis:17-3.6` for Compose and `17-3.6-alpine` for the chart, which run PostgreSQL 17.11 and PostGIS 3.6. The earlier pin, `17-3.4`, ran PostgreSQL 17.0, with none of the 17.x security and bug fixes. A minor PostgreSQL release keeps the data directory format, so the new image starts on the old volume with no dump and restore.
+
+Two things in the database still date from the old image. `migrate.mjs` fixes both before it applies the migrations, and logs what it did:
+
+- **Text sort order.** The Debian image moved from Debian 11 to Debian 13, whose C library sorts some text differently. PostgreSQL records the C library's collation version for each database. When it no longer matches, the script rebuilds the indexes with `REINDEX DATABASE` and records the new version with `ALTER DATABASE ... REFRESH COLLATION VERSION`. On a database of a few hundred MB this takes seconds, and the app is not running yet. The Alpine image of the chart does not record a collation version, so nothing is rebuilt there.
+- **PostGIS functions.** The new image carries the PostGIS 3.6 library, but the functions in the database still describe 3.4. The script runs `SELECT postgis_extensions_upgrade();`, which updates `postgis` and the `postgis_topology` and `postgis_tiger_geocoder` extensions the image installs.
+
+With the Helm chart, the database and the web pod roll at the same time. The chart's `migrate` init container therefore waits until the database offers the PostGIS release of the bundled image, for up to 10 minutes, before it does anything. Both steps run only when something changed, so later runs do nothing. They need the database owner, as the bundled database has. With another user the script logs a warning with the commands to run, and the app still starts. Without `migrate.mjs`, run them yourself in the `pumperly` database after the new image starts:
+
+```
+SELECT datcollversion, pg_database_collation_actual_version(oid) FROM pg_database WHERE datname = 'pumperly';
+-- only if the two versions differ:
+REINDEX DATABASE pumperly;
+ALTER DATABASE pumperly REFRESH COLLATION VERSION;
+
+SELECT postgis_extensions_upgrade();
+SELECT postgis_full_version();
+```
+
+`postgis_full_version()` should report PostGIS 3.6 with no "need upgrade" note.
+
+There is no way back to the old image on the same volume once the new one has run: the PostGIS functions in the database then need the 3.6 library. Back up the database first, and restore that backup if you return to an older release.
+
 ## Upgrade a Docker Compose install
 
 The shipped file now binds database port 5433 to loopback. Before recreating the stack, check for remote backups, pgAdmin or Grafana clients. If they need direct LAN access, follow [Remote database clients](<https://geiserx.github.io/Pumperly/getting-started/docker-compose/index.md#remote-database-clients>) to secure the database and add `ports: !override ["<lan-ip>:5433:5432"]` under `services.db` in a second file (Compose 2.24.4 or later). Substitute the host's private LAN address and include `-f docker/db-lan.yml` after the base file in each command below. Appending a plain port mapping can leave port 5433 allocated twice.
@@ -192,7 +217,7 @@ The shipped file now binds database port 5433 to loopback. Before recreating the
    docker compose -f docker/docker-compose.yml up -d
    ```
 
-   `migrate` runs first and applies any new migration; the app restarts on the new image only if that succeeds. `docker compose -f docker/docker-compose.yml logs migrate` shows what it applied.
+   `up -d` also pulls a new `db` image when the pin changed and restarts the database on it. `migrate` runs first and applies any new migration; the app restarts on the new image only if that succeeds. `docker compose -f docker/docker-compose.yml logs migrate` shows what it applied.
 5. Run the [checks after an upgrade](<#after-an-upgrade>).
 
 If you changed `docker/docker-compose.yml` yourself, `git pull` may stop on a conflict. Keep your changes in a second compose file passed with another `-f`, so the shipped file stays as released.

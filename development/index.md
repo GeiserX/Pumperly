@@ -53,7 +53,7 @@ x-app-image: &app-image
 
 services:
   db:
-    image: postgis/postgis:17-3.4
+    image: postgis/postgis:17-3.6
     container_name: pumperly-db
     restart: unless-stopped
     # Compress full-page images in the WAL (Postgres 15+). It cuts WAL volume
@@ -465,7 +465,7 @@ npx vitest run src/scrapers/spain.test.ts
 npm run test:integration
 ```
 
-This uses [`vitest.integration.config.ts`](<https://github.com/GeiserX/Pumperly/blob/main/vitest.integration.config.ts>). It runs `src/**/*.integration.test.ts`. The suite there starts a real `postgis/postgis:17-3.4` container through [Testcontainers](<https://testcontainers.com>), imports the real `/api/route-stations` handler and runs its queries against PostGIS.
+This uses [`vitest.integration.config.ts`](<https://github.com/GeiserX/Pumperly/blob/main/vitest.integration.config.ts>). It runs `src/**/*.integration.test.ts`. The suite there starts a real `postgis/postgis:17-3.6` container through [Testcontainers](<https://testcontainers.com>), imports the real `/api/route-stations` handler and runs its queries against PostGIS.
 
 - Docker must be running.
 - The suites run one at a time in a single worker. Startup can take a while: hooks may take up to 180 seconds, tests up to 60.

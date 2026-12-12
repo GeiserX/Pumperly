@@ -2294,7 +2294,7 @@
 <td>PostGIS</td>
 <td>StatefulSet, Service</td>
 <td>yes</td>
-<td><code>postgis/postgis:17-3.4-alpine</code>, 5 GiB volume.</td>
+<td><code>postgis/postgis:17-3.6-alpine</code>, 5 GiB volume.</td>
 </tr>
 <tr>
 <td>Credentials</td>
@@ -2362,12 +2362,12 @@
 <li>Every value under <code>config</code> is a string. The chart's schema rejects numbers and booleans there. With <code>--set</code>, use <code>--set-string</code>, for example <code>--set-string config.evEnabled=0</code>.</li>
 <li>The database password is generated on first install, 24 random characters, and kept across upgrades. Set <code>postgis.auth.password</code> only if you want to choose it.</li>
 </ul>
-<p>The bundled <code>postgis/postgis:17-3.4-alpine</code> image is amd64-only. On a cluster with both arm64 and amd64 nodes, add this to <code>my-values.yaml</code> to schedule the database on an amd64 node.</p>
+<p>The bundled <code>postgis/postgis:17-3.6-alpine</code> image is amd64-only. On a cluster with both arm64 and amd64 nodes, add this to <code>my-values.yaml</code> to schedule the database on an amd64 node.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">postgis</span><span class="p">:</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">nodeSelector</span><span class="p">:</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nt">kubernetes.io/arch</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">amd64</span>
 </code></pre></div>
-<p>On an arm64-only cluster, use an arm64 PostGIS image or <a href="#the-database">an external database</a>. The selector above would leave the database pod pending. Pick an image with PostgreSQL 17 and PostGIS 3.4 or later. If the volume already holds data, keep the base system that created it: Alpine for the chart default, or Debian if you overrode the image with a Debian one. Debian and Alpine sort text differently, so switching between them leaves text indexes in the wrong order. The chart turns on WAL compression only for <code>postgis/postgis</code>. To keep it on another image, set <code>postgis.extraArgs</code> yourself, but only if that image’s PostgreSQL build includes lz4. Without lz4, PostgreSQL refuses to start.</p>
+<p>On an arm64-only cluster, use an arm64 PostGIS image or <a href="#the-database">an external database</a>. The selector above would leave the database pod pending. Pick an image with PostgreSQL 17 and PostGIS 3.6 or later. If the volume already holds data, keep the base system that created it: Alpine for the chart default, or Debian if you overrode the image with a Debian one. Debian and Alpine sort text differently, so switching between them leaves text indexes in the wrong order. The chart turns on WAL compression only for <code>postgis/postgis</code>. To keep it on another image, set <code>postgis.extraArgs</code> yourself, but only if that image’s PostgreSQL build includes lz4. Without lz4, PostgreSQL refuses to start.</p>
 <h3 id="3-install">3. Install<a class="headerlink" href="#3-install" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>helm<span class="w"> </span>install<span class="w"> </span>pumperly<span class="w"> </span>pumperly/pumperly<span class="w"> </span>-f<span class="w"> </span>my-values.yaml
 </code></pre></div>
@@ -2732,7 +2732,7 @@
 <a id="__codelineno-11-52" name="__codelineno-11-52" href="#__codelineno-11-52"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <a id="__codelineno-11-53" name="__codelineno-11-53" href="#__codelineno-11-53"></a><span class="w">  </span><span class="nt">image</span><span class="p">:</span>
 <a id="__codelineno-11-54" name="__codelineno-11-54" href="#__codelineno-11-54"></a><span class="w">    </span><span class="nt">repository</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">postgis/postgis</span>
-<a id="__codelineno-11-55" name="__codelineno-11-55" href="#__codelineno-11-55"></a><span class="w">    </span><span class="nt">tag</span><span class="p">:</span><span class="w"> </span><span class="s">"17-3.4-alpine"</span>
+<a id="__codelineno-11-55" name="__codelineno-11-55" href="#__codelineno-11-55"></a><span class="w">    </span><span class="nt">tag</span><span class="p">:</span><span class="w"> </span><span class="s">"17-3.6-alpine"</span>
 <a id="__codelineno-11-56" name="__codelineno-11-56" href="#__codelineno-11-56"></a><span class="w">  </span><span class="c1"># Extra arguments for the postgres server. Left unset, the chart adds</span>
 <a id="__codelineno-11-57" name="__codelineno-11-57" href="#__codelineno-11-57"></a><span class="w">  </span><span class="c1"># ["-c", "wal_compression=lz4"] for the postgis/postgis image at major 15 or</span>
 <a id="__codelineno-11-58" name="__codelineno-11-58" href="#__codelineno-11-58"></a><span class="w">  </span><span class="c1"># later: less WAL on any storage, a little CPU. Another image or an older tag</span>

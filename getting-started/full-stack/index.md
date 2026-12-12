@@ -10,7 +10,7 @@ Pumperly is designed to be self-hosted. Four services stay up after a one-shot m
 │                                                         │
 │   ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌────────┐  │
 │   │   App    │  │ PostGIS  │  │ Valhalla │  │ Photon │  │
-│   │ Next.js  │  │  17-3.4  │  │  3.5.1   │  │  1.0.1 │  │
+│   │ Next.js  │  │  17-3.6  │  │  3.5.1   │  │  1.0.1 │  │
 │   │  :3000   │  │  :5432   │  │  :8002   │  │ :2322  │  │
 │   └──────────┘  └──────────┘  └──────────┘  └────────┘  │
 │         ▲             ▲             ▲            ▲      │

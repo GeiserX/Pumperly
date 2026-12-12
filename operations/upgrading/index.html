@@ -1383,6 +1383,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#database-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A new database image
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#upgrade-a-docker-compose-install" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2057,6 +2068,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#database-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A new database image
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#upgrade-a-docker-compose-install" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2285,7 +2307,7 @@
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>-e<span class="w"> </span><span class="nv">DATABASE_URL</span><span class="o">=</span>postgresql://pumperly:&lt;password&gt;@&lt;database<span class="w"> </span>host&gt;:5432/pumperly<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>drumsergio/pumperly:&lt;release&gt;<span class="w"> </span>node<span class="w"> </span>migrate.mjs
 </code></pre></div>
-<p>It applies every migration the history does not list yet, oldest first, one transaction each, and records each one in <code>_prisma_migrations</code> with the checksum Prisma uses. On a database whose schema was built by hand, with no history, it first checks that <code>0_init</code> is complete (both tables and the <code>geom</code> column) and records it as applied, the same as <code>prisma migrate resolve --applied 0_init</code>. It refuses a partial schema with no history and a history row Prisma left unfinished, and when a migration fails it rolls that one back and exits with an error, so the history never lists a migration that did not run.</p>
+<p>Before the migrations, it brings the database up to date with the server it runs on, as described in <a href="#database-image">A new database image</a>. It applies every migration the history does not list yet, oldest first, one transaction each, and records each one in <code>_prisma_migrations</code> with the checksum Prisma uses. On a database whose schema was built by hand, with no history, it first checks that <code>0_init</code> is complete (both tables and the <code>geom</code> column) and records it as applied, the same as <code>prisma migrate resolve --applied 0_init</code>. It refuses a partial schema with no history and a history row Prisma left unfinished, and when a migration fails it rolls that one back and exits with an error, so the history never lists a migration that did not run.</p>
 <p>The rest of this section applies the migrations by hand instead. The commands follow the layout of <a href="../../getting-started/docker-compose/">Run with Docker Compose</a>, run from the repository root: the database service is <code>db</code> and the Pumperly service is <code>app</code>.</p>
 <p>First check whether your database keeps a migration history. Prisma records applied migrations in a table called <code>_prisma_migrations</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker/docker-compose.yml<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>db<span class="w"> </span><span class="se">\</span>
@@ -2345,6 +2367,24 @@
 <li><code>synchronous_commit = off</code>: a crash can lose the last second of writes. Scraped data comes back with the next run, but decide for yourself.</li>
 </ul>
 </div>
+<h2 id="database-image">A new database image<a class="headerlink" href="#database-image" title="Permanent link">&para;</a></h2>
+<p>The shipped Compose file and the Helm chart pin the PostGIS image. Since v1.24.4 the pin is <code>postgis/postgis:17-3.6</code> for Compose and <code>17-3.6-alpine</code> for the chart, which run PostgreSQL 17.11 and PostGIS 3.6. The earlier pin, <code>17-3.4</code>, ran PostgreSQL 17.0, with none of the 17.x security and bug fixes. A minor PostgreSQL release keeps the data directory format, so the new image starts on the old volume with no dump and restore.</p>
+<p>Two things in the database still date from the old image. <code>migrate.mjs</code> fixes both before it applies the migrations, and logs what it did:</p>
+<ul>
+<li><strong>Text sort order.</strong> The Debian image moved from Debian 11 to Debian 13, whose C library sorts some text differently. PostgreSQL records the C library's collation version for each database. When it no longer matches, the script rebuilds the indexes with <code>REINDEX DATABASE</code> and records the new version with <code>ALTER DATABASE ... REFRESH COLLATION VERSION</code>. On a database of a few hundred MB this takes seconds, and the app is not running yet. The Alpine image of the chart does not record a collation version, so nothing is rebuilt there.</li>
+<li><strong>PostGIS functions.</strong> The new image carries the PostGIS 3.6 library, but the functions in the database still describe 3.4. The script runs <code>SELECT postgis_extensions_upgrade();</code>, which updates <code>postgis</code> and the <code>postgis_topology</code> and <code>postgis_tiger_geocoder</code> extensions the image installs.</li>
+</ul>
+<p>With the Helm chart, the database and the web pod roll at the same time. The chart's <code>migrate</code> init container therefore waits until the database offers the PostGIS release of the bundled image, for up to 10 minutes, before it does anything. Both steps run only when something changed, so later runs do nothing. They need the database owner, as the bundled database has. With another user the script logs a warning with the commands to run, and the app still starts. Without <code>migrate.mjs</code>, run them yourself in the <code>pumperly</code> database after the new image starts:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">datcollversion</span><span class="p">,</span><span class="w"> </span><span class="n">pg_database_collation_actual_version</span><span class="p">(</span><span class="n">oid</span><span class="p">)</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">pg_database</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">datname</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'pumperly'</span><span class="p">;</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="c1">-- only if the two versions differ:</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="k">REINDEX</span><span class="w"> </span><span class="k">DATABASE</span><span class="w"> </span><span class="n">pumperly</span><span class="p">;</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="k">ALTER</span><span class="w"> </span><span class="k">DATABASE</span><span class="w"> </span><span class="n">pumperly</span><span class="w"> </span><span class="n">REFRESH</span><span class="w"> </span><span class="k">COLLATION</span><span class="w"> </span><span class="k">VERSION</span><span class="p">;</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">postgis_extensions_upgrade</span><span class="p">();</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">postgis_full_version</span><span class="p">();</span>
+</code></pre></div>
+<p><code>postgis_full_version()</code> should report PostGIS 3.6 with no "need upgrade" note.</p>
+<p>There is no way back to the old image on the same volume once the new one has run: the PostGIS functions in the database then need the 3.6 library. Back up the database first, and restore that backup if you return to an older release.</p>
 <h2 id="upgrade-a-docker-compose-install">Upgrade a Docker Compose install<a class="headerlink" href="#upgrade-a-docker-compose-install" title="Permanent link">&para;</a></h2>
 <p>The shipped file now binds database port 5433 to loopback. Before recreating the stack, check for remote backups, pgAdmin or Grafana clients. If they need direct LAN access, follow <a href="../../getting-started/docker-compose/#remote-database-clients">Remote database clients</a> to secure the database and add <code>ports: !override ["&lt;lan-ip&gt;:5433:5432"]</code> under <code>services.db</code> in a second file (Compose 2.24.4 or later). Substitute the host's private LAN address and include <code>-f docker/db-lan.yml</code> after the base file in each command below. Appending a plain port mapping can leave port 5433 allocated twice.</p>
 <ol>
@@ -2352,16 +2392,16 @@
 <li>Back up the database. See <a href="../backup-and-restore/">Backing up the database</a>.</li>
 <li>
 <p>Update the checkout. During a release the Compose pin on <code>main</code> can point to an image that is still being built. Check that Docker Publish succeeded for that version before continuing.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>git<span class="w"> </span>pull
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>git<span class="w"> </span>pull
 </code></pre></div>
 <p>To move to a release other than the newest, check out its tag (for example <code>git checkout v1.18.0</code>) and set the image pin at the top of <code>docker/docker-compose.yml</code> to the same version. Both <code>migrate</code> and <code>app</code> use that one pin, so the migrations applied are always the ones of the image that runs.</p>
 </li>
 <li>
 <p>Pull the new image and recreate the stack:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker/docker-compose.yml<span class="w"> </span>pull<span class="w"> </span>app
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker/docker-compose.yml<span class="w"> </span>up<span class="w"> </span>-d
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker/docker-compose.yml<span class="w"> </span>pull<span class="w"> </span>app
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker/docker-compose.yml<span class="w"> </span>up<span class="w"> </span>-d
 </code></pre></div>
-<p><code>migrate</code> runs first and applies any new migration; the app restarts on the new image only if that succeeds. <code>docker compose -f docker/docker-compose.yml logs migrate</code> shows what it applied.</p>
+<p><code>up -d</code> also pulls a new <code>db</code> image when the pin changed and restarts the database on it. <code>migrate</code> runs first and applies any new migration; the app restarts on the new image only if that succeeds. <code>docker compose -f docker/docker-compose.yml logs migrate</code> shows what it applied.</p>
 </li>
 <li>
 <p>Run the <a href="#after-an-upgrade">checks after an upgrade</a>.</p>
@@ -2370,16 +2410,16 @@
 <p>If you changed <code>docker/docker-compose.yml</code> yourself, <code>git pull</code> may stop on a conflict. Keep your changes in a second compose file passed with another <code>-f</code>, so the shipped file stays as released.</p>
 <h2 id="helm">Upgrade a Helm install<a class="headerlink" href="#helm" title="Permanent link">&para;</a></h2>
 <p>The chart installs from the Helm repository published with this project:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>pumperly<span class="w"> </span>https://geiserx.github.io/Pumperly
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>helm<span class="w"> </span>repo<span class="w"> </span>update
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>helm<span class="w"> </span>search<span class="w"> </span>repo<span class="w"> </span>pumperly/pumperly<span class="w"> </span>--versions
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>pumperly<span class="w"> </span>https://geiserx.github.io/Pumperly
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>helm<span class="w"> </span>repo<span class="w"> </span>update
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>helm<span class="w"> </span>search<span class="w"> </span>repo<span class="w"> </span>pumperly/pumperly<span class="w"> </span>--versions
 </code></pre></div>
 <p>The chart sets <code>image.tag</code> to match its app version. Remove an old override from your values file to follow the chart default. To pin a specific release, set it explicitly in your values file.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nt">image</span><span class="p">:</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="nt">tag</span><span class="p">:</span><span class="w"> </span><span class="s">"1.18.0"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nt">image</span><span class="p">:</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span><span class="nt">tag</span><span class="p">:</span><span class="w"> </span><span class="s">"1.18.0"</span>
 </code></pre></div>
 <p>Before upgrading, move any settings you want to keep from earlier <code>--set</code> flags into <code>my-values.yaml</code> or pass them again. <code>--reset-values</code> discards stored overrides and applies your file over the new chart defaults. This clears an old image pin even if the file is now empty.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>helm<span class="w"> </span>upgrade<span class="w"> </span>pumperly<span class="w"> </span>pumperly/pumperly<span class="w"> </span>--reset-values<span class="w"> </span>-f<span class="w"> </span>my-values.yaml
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>helm<span class="w"> </span>upgrade<span class="w"> </span>pumperly<span class="w"> </span>pumperly/pumperly<span class="w"> </span>--reset-values<span class="w"> </span>-f<span class="w"> </span>my-values.yaml
 </code></pre></div>
 <p>What the chart does during an upgrade:</p>
 <ul>
@@ -2399,10 +2439,10 @@
 <p>A running container and passing health probes do not prove the site works. The Helm probes call <code>/api/config</code>, which answers from configuration alone and never touches the database. Work through these checks after every upgrade.</p>
 <h3 id="1-the-scrapers-started">1. The scrapers started<a class="headerlink" href="#1-the-scrapers-started" title="Permanent link">&para;</a></h3>
 <p>Read the app's logs. At start, the scheduler prints one line per enabled source:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>[scraper] ES: scraping every 12h
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>[scraper] ES: scraping every 12h
 </code></pre></div>
 <p>The first runs start 10 seconds after boot and are spaced 5 seconds apart. Each one ends with a summary line:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>[scraper] ES: OK — &lt;n&gt; stations, &lt;n&gt; prices in &lt;s&gt;s
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>[scraper] ES: OK — &lt;n&gt; stations, &lt;n&gt; prices in &lt;s&gt;s
 </code></pre></div>
 <p>A line with <code>error(s)</code> instead of <code>OK</code> points to a problem with that source. See <a href="../troubleshooting/">Monitoring and troubleshooting</a>.</p>
 <h3 id="map-check">2. The map shows stations<a class="headerlink" href="#map-check" title="Permanent link">&para;</a></h3>
@@ -2416,8 +2456,8 @@
 <li>Open the <strong>Network</strong> panel in the browser's developer tools, reload the map and filter for <code>maplibre-gl-worker.mjs</code>. Copy the full request URL. Its path is <code>/maplibre/&lt;version&gt;/maplibre-gl-worker.mjs</code>, where <code>&lt;version&gt;</code> is the MapLibre version shipped with the app.</li>
 <li>
 <p>Paste the URL at the prompt and check for HTTP 200 and a JavaScript content type:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nb">read</span><span class="w"> </span>-r<span class="w"> </span>-p<span class="w"> </span><span class="s2">"Worker URL: "</span><span class="w"> </span>worker_url
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>curl<span class="w"> </span>-sI<span class="w"> </span><span class="s2">"</span><span class="nv">$worker_url</span><span class="s2">"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nb">read</span><span class="w"> </span>-r<span class="w"> </span>-p<span class="w"> </span><span class="s2">"Worker URL: "</span><span class="w"> </span>worker_url
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>curl<span class="w"> </span>-sI<span class="w"> </span><span class="s2">"</span><span class="nv">$worker_url</span><span class="s2">"</span>
 </code></pre></div>
 <p>A 404, or an HTML content type, means the worker cannot start. Check whether a reverse proxy or cache in front of Pumperly rewrites or blocks <code>/maplibre/</code>.</p>
 </li>
@@ -2427,11 +2467,11 @@
 </ul>
 <h3 id="3-the-data-is-fresh">3. The data is fresh<a class="headerlink" href="#3-the-data-is-fresh" title="Permanent link">&para;</a></h3>
 <p><code>/api/stats</code> queries the database and returns, per country, the station count, the price count and the time of the newest price:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>https://pumperly.example.com/api/stats
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>https://pumperly.example.com/api/stats
 </code></pre></div>
 <p>After the first scrape cycle, <code>lastUpdate</code> for each country with fuel prices should be later than the time of the upgrade. A country with only charging stations has no prices, so its <code>lastUpdate</code> is <code>null</code>. An answer of HTTP 500 means the app cannot query the database. The response lets shared caches keep it for 5 minutes and serve it stale for 10 more while they refresh it, so a caching proxy may show an answer up to 15 minutes old.</p>
 <p>To test the endpoint the map uses, ask for the stations in a small box. The box is <code>minLon,minLat,maxLon,maxLat</code>, and <code>fuel</code> is a fuel code such as <code>B7</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>curl<span class="w"> </span>-s<span class="w"> </span><span class="s1">'https://pumperly.example.com/api/stations?bbox=-3.75,40.38,-3.65,40.45&amp;fuel=B7'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>curl<span class="w"> </span>-s<span class="w"> </span><span class="s1">'https://pumperly.example.com/api/stations?bbox=-3.75,40.38,-3.65,40.45&amp;fuel=B7'</span>
 </code></pre></div>
 <p>The answer is a GeoJSON <code>FeatureCollection</code>. Its <code>features</code> list must not be empty for an area with stations. See <a href="../../reference/api/">HTTP API</a> for the parameters.</p>
 <h3 id="4-routing-and-search-work">4. Routing and search work<a class="headerlink" href="#4-routing-and-search-work" title="Permanent link">&para;</a></h3>

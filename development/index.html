@@ -2696,7 +2696,7 @@
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="nt">services</span><span class="p">:</span>
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">  </span><span class="nt">db</span><span class="p">:</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">postgis/postgis:17-3.4</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">postgis/postgis:17-3.6</span>
 <a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="nt">container_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pumperly-db</span>
 <a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="nt">restart</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">unless-stopped</span>
 <a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="c1"># Compress full-page images in the WAL (Postgres 15+). It cuts WAL volume</span>
@@ -3137,7 +3137,7 @@
 <h4 id="integration-tests">Integration tests<a class="headerlink" href="#integration-tests" title="Permanent link">&para;</a></h4>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>npm<span class="w"> </span>run<span class="w"> </span>test:integration
 </code></pre></div>
-<p>This uses <a href="https://github.com/GeiserX/Pumperly/blob/main/vitest.integration.config.ts"><code>vitest.integration.config.ts</code></a>. It runs <code>src/**/*.integration.test.ts</code>. The suite there starts a real <code>postgis/postgis:17-3.4</code> container through <a href="https://testcontainers.com">Testcontainers</a>, imports the real <code>/api/route-stations</code> handler and runs its queries against PostGIS.</p>
+<p>This uses <a href="https://github.com/GeiserX/Pumperly/blob/main/vitest.integration.config.ts"><code>vitest.integration.config.ts</code></a>. It runs <code>src/**/*.integration.test.ts</code>. The suite there starts a real <code>postgis/postgis:17-3.6</code> container through <a href="https://testcontainers.com">Testcontainers</a>, imports the real <code>/api/route-stations</code> handler and runs its queries against PostGIS.</p>
 <ul>
 <li>Docker must be running.</li>
 <li>The suites run one at a time in a single worker. Startup can take a while: hooks may take up to 180 seconds, tests up to 60.</li>
