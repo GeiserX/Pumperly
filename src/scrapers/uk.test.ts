@@ -6,6 +6,7 @@ vi.mock("../generated/prisma/client", () => ({ PrismaClient: vi.fn() }));
 describe("UKScraper", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-01T00:00:00Z"));
   });
 
   afterEach(() => {
@@ -95,12 +96,19 @@ describe("UKScraper", () => {
         .mockResolvedValueOnce(feed("a", "24/11/2026 10:15:30"))
         .mockResolvedValueOnce(feed("b", "01/05/2026 10:15:30"))
         .mockResolvedValueOnce(feed("d", "01/05/2026"))
-        .mockImplementation(async () => feed("c", "29/03/2026 01:30:00")); // skipped spring hour
+        .mockResolvedValueOnce(feed("e", "2026-05-01"))
+        .mockResolvedValueOnce(feed("f", "2027-01-01T10:30:00Z"))
+        .mockResolvedValueOnce(feed("c", "29/03/2026 01:30:00")) // skipped spring hour
+        .mockResolvedValueOnce(feed("g", "2026-11-24 10:15:30"))
+        .mockImplementation(async () => new Response(null, { status: 503 }));
       const { prices, complete } = await scraper.fetch();
       expect(prices.map((p) => p.reportedAt?.toISOString())).toEqual([
         "2026-11-24T10:15:30.000Z", "2026-11-24T10:15:30.000Z",
         "2026-05-01T09:15:30.000Z", "2026-05-01T09:15:30.000Z",
         "2026-04-30T23:00:00.000Z", "2026-04-30T23:00:00.000Z",
+        "2026-04-30T23:00:00.000Z", "2026-04-30T23:00:00.000Z",
+        "2026-12-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z",
+        undefined, undefined, undefined, undefined,
       ]);
       expect(complete).toBe(false);
     }
@@ -168,7 +176,9 @@ describe("UKScraper", () => {
       return { ok: false, status: 500, statusText: "Error" } as Response;
     });
 
-    const { stations, complete } = await scraper.fetch();
+    const { stations, prices, complete, answeredPartitions } = await scraper.fetch();
+    expect(answeredPartitions).toEqual(["Asda"]);
+    expect(prices[0].partition).toBe("Asda");
     expect(complete).toBe(false);
     expect(stations.length).toBeGreaterThanOrEqual(1);
   });

@@ -132,6 +132,15 @@ describe("FinlandScraper", () => {
     const shell98 = shellPrices.find((p) => p.fuelType === "E5_98");
     expect(shell98).toBeDefined();
     expect(shell98!.price).toBeCloseTo(2.189, 3);
+
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (String(input).includes("id=3001")) throw new Error("timeout");
+      return new Response(String(input).includes("cmd=map") ? mapPage2429 : cityPageHtml);
+    });
+    const partial = await scraper.fetch();
+    expect(partial.complete).toBe(false);
+    expect(partial.failedStationIds).toEqual(["fi-3001"]);
+    expect(partial.stations).toHaveLength(1);
   });
 
   it("skips stations without map link (no coordinates possible)", async () => {

@@ -151,7 +151,12 @@ export class FinlandScraper extends BaseScraper {
     }
 
     console.log(`[${this.source}] Final: ${stations.length} stations, ${prices.length} prices`);
-    return { stations, prices, complete: allCities && coordMap.size === stationMap.size };
+    const failedStationIds = Array.from(stationMap.keys())
+      .filter((id) => !coordMap.has(id)).map((id) => `fi-${id}`);
+    return {
+      stations, prices, complete: allCities && !failedStationIds.length,
+      failedStationIds: allCities ? failedStationIds : undefined,
+    };
   }
 
   /**

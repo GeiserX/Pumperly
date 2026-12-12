@@ -50,6 +50,7 @@ d("stations GET handler with a non-UTC database TimeZone (integration)", () => {
         fuel_type VARCHAR NOT NULL,
         price DECIMAL(6,3) NOT NULL,
         currency VARCHAR(3) NOT NULL DEFAULT 'EUR',
+        use_source_time BOOLEAN NOT NULL DEFAULT true,
         reported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         source VARCHAR(50) NOT NULL DEFAULT 'test',
         ev_fees JSONB
@@ -125,6 +126,11 @@ d("stations GET handler with a non-UTC database TimeZone (integration)", () => {
       );
       expect(await reportedAt({ fuel: "E5" })).toBe(CONFIRMED);
       expect(await reportedAt({ fuel: "EV" })).toBe(CONFIRMED);
+
+      await client.query("UPDATE fuel_prices SET use_source_time = false WHERE fuel_type = 'E5'");
+      expect(await reportedAt({ fuel: "E5" })).toBe(REPORTED_AT);
+      expect(await reportedAt({ fuel: "EV" })).toBe(CONFIRMED);
+      await client.query("UPDATE fuel_prices SET use_source_time = true");
 
       // NULL: the source dates its own rows (OCPDB), so the row's time stands.
       await client.query(`UPDATE price_sources SET confirmed_at = NULL`);
