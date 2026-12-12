@@ -47,6 +47,25 @@ describe("exchange rate refresh", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it("only caches a price-limited EUR result when a sorting snapshot exists", async () => {
+    const { prisma } = await import("@/lib/db");
+    const { GET } = await import("@/app/api/stations/nearest/route");
+    const searchParams = new URLSearchParams({
+      lat: "0", lon: "0", fuel: "B7", radius_km: "1", sort: "price", limit: "1",
+    });
+    const request = async () => {
+      vi.mocked(prisma.$queryRawUnsafe).mockResolvedValueOnce([
+        { currency: "EUR", price: 2, distance_km: 1, longitude: 0, latitude: 0 },
+      ]);
+      const response = await GET({ nextUrl: { searchParams } } as Parameters<typeof GET>[0]);
+      return response.headers.get("Cache-Control");
+    };
+    vi.mocked(fetch).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(feed(0.93));
+    expect(await request()).toBe("no-store");
+    vi.advanceTimersByTime(300_000);
+    expect(await request()).toContain("public");
+  });
+
   it.each([true, false])("only a cold price sort waits for the shared feed (cached: %s)", async (cached) => {
     const { getExchangeRates } = await import("./exchange-rates");
     const { GET } = await import("@/app/api/stations/nearest/route");
