@@ -79,16 +79,16 @@ export class GermanyScraper extends BaseScraper {
       const url = `${BASE_URL}?lat=${lat}&lng=${lon}&rad=25&apikey=${apiKey}`;
 
       try {
-        const res = await fetch(url, {
+        const request = () => fetch(url, {
           headers: { Accept: "application/json", "User-Agent": "Pumperly/1.0" },
           signal: AbortSignal.timeout(15_000),
         });
 
+        let res = await request();
         if (res.status === 503) {
-          complete = false;
           console.warn(`[${this.source}] Rate limited at grid ${i}/${grid.length}, waiting 10s...`);
           await new Promise((r) => setTimeout(r, 10_000));
-          continue;
+          res = await request();
         }
 
         if (!res.ok) {

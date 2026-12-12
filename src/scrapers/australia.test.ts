@@ -16,6 +16,12 @@ describe("AustraliaScraper", () => {
     vi.unstubAllGlobals();
   });
 
+  it("accepts an empty product in a finished RSS response", async () => {
+    const { AustraliaScraper } = await import("./australia");
+    vi.mocked(fetch).mockImplementation(async () => new Response("<rss><channel></channel></rss>"));
+    expect((await new AustraliaScraper().fetch()).complete).toBe(true);
+  });
+
   it("has correct country and source", async () => {
     const { AustraliaScraper } = await import("./australia");
     const scraper = new AustraliaScraper();
