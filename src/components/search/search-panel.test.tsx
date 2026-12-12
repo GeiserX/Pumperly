@@ -413,6 +413,16 @@ describe("SearchPanel — route sheet summary and retry", () => {
     expect(screen.getByRole("region", { name: "sheet.routeAndStations" })).toBeInTheDocument();
   });
 
+  it.each([true, false])("shows progress before the first route arrives (mobile %s)", (mobile) => {
+    stubViewport(mobile);
+    const rerender = renderPanel({ isLoading: true, initialRoute: INITIAL });
+    const panel = mobile ? within(screen.getByRole("region", { name: "sheet.routeAndStations" })) : screen;
+    expect(panel.getByRole("status")).toHaveTextContent("route.loading");
+    rerender({ isLoading: false, routes: [ROUTE] });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByText("share.shareRoute")).toBeInTheDocument();
+  });
+
   it("says it is searching while stations load, never a count of 0", async () => {
     stubViewport(true);
     renderPanel({ routes: [ROUTE], initialRoute: INITIAL, primaryStations: EMPTY, stationsLoading: true });

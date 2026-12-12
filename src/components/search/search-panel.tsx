@@ -756,6 +756,8 @@ export function SearchPanel({
   // force it off — otherwise collapsing on desktop then resizing to mobile would
   // render an empty sheet with no way to re-expand (the toggle is hidden there).
   const routeCollapsed = collapsed && !isMobile;
+  const loadingFirstRoute = isLoading && !primaryRoute;
+  const loadingStations = stationsLoading && allCorridorStations.length === 0;
   const routeContent = (
     <>
       {/* Route info + alternatives — hidden when collapsed */}
@@ -810,12 +812,11 @@ export function SearchPanel({
         </div>
       )}
 
-      {/* Loading spinner while stations are being fetched */}
-      {phase === "route" && stationsLoading && allCorridorStations.length === 0 && !routeCollapsed && (
-        <div className="mt-2 flex items-center justify-center rounded-2xl border border-black/[0.06] bg-white/90 px-4 py-6 shadow-xl shadow-black/[0.08] ring-1 ring-black/[0.03] backdrop-blur-xl dark:border-white/[0.07] dark:bg-gray-900/90 dark:shadow-black/40 dark:ring-white/[0.04]">
+      {phase === "route" && (loadingFirstRoute || loadingStations) && !routeCollapsed && (
+        <div role="status" className="mt-2 flex items-center justify-center rounded-2xl border border-black/[0.06] bg-white/90 px-4 py-6 shadow-xl shadow-black/[0.08] ring-1 ring-black/[0.03] backdrop-blur-xl dark:border-white/[0.07] dark:bg-gray-900/90 dark:shadow-black/40 dark:ring-white/[0.04]">
           <div className="flex flex-col items-center gap-2">
             <div className="h-6 w-6 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-500 dark:border-emerald-500/25 dark:border-t-emerald-400" />
-            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{t("stations.loading")}</span>
+            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{t(loadingFirstRoute ? "route.loading" : "stations.loading")}</span>
           </div>
         </div>
       )}
@@ -1168,11 +1169,11 @@ export function SearchPanel({
   return (
     <>
       {desktopPanel}
-      {phase === "route" && primaryRoute && (
+      {phase === "route" && (primaryRoute || loadingFirstRoute) && (
         <BottomSheet
           snap={sheetSnap}
           onSnapChange={setSheetSnap}
-          summary={
+          summary={loadingFirstRoute ? t("route.loading") : (
             <div className="text-xs font-semibold text-gray-700 dark:text-gray-200">
               <div className="flex items-center gap-2">
                 <div className="h-2 w-2 rounded-full bg-blue-500 ring-2 ring-blue-500/25" />
@@ -1187,7 +1188,7 @@ export function SearchPanel({
                 </p>
               )}
             </div>
-          }
+          )}
         >
           {routeContent}
         </BottomSheet>
