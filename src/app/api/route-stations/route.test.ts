@@ -126,6 +126,24 @@ describe("route-stations API", () => {
     expect(sql).not.toContain("ST_GeomFromText($1, 4326)::geography");
   });
 
+  it("retains native prices when the feed is unavailable", async () => {
+    const { prisma } = await import("@/lib/db");
+    vi.mocked(prisma.$queryRawUnsafe).mockResolvedValueOnce([
+      mockStationRow, { ...mockStationRow, currency: "CHF" },
+    ]);
+    const { POST } = await import("./route");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    try {
+      const res = await POST(makeRequest(validBody) as Parameters<typeof POST>[0]);
+      expect(res).toMatchObject({ status: 200, data: { features: [
+        { properties: { priceEur: 1.459 } },
+        { properties: { currency: "CHF", price: 1.459, priceEur: null } },
+      ] } });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps unpriced EV chargers along the route", async () => {
     const { prisma } = await import("@/lib/db");
     const evRow = { ...mockStationRow, price: null, reported_at: null, max_power_kw: 150 };
@@ -144,10 +162,12 @@ describe("route-stations API", () => {
     expect(response.data.features).toHaveLength(3);
     // Unpriced charger rows (price NULL) carry no price
     expect(response.data.features[0].properties.price).toBeUndefined();
+    expect(response.data.features[0].properties).not.toHaveProperty("priceEur");
     expect(response.data.features[0].properties).not.toHaveProperty("evFees");
     // Priced chargers carry the €/kWh and the fee note.
     expect(response.data.features[2].properties).toMatchObject({
       price: 0.79,
+      priceEur: 0.79,
       evFees: { perMinute: 0.24, afterMin: 30 },
     });
     // Charger power passes through; unknown power is omitted, not null.

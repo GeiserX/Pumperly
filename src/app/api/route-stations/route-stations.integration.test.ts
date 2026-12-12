@@ -235,6 +235,40 @@ d("route-stations POST handler against PostGIS (integration)", () => {
     }
   });
 
+  it("ranks the whole radius in euros before applying the nearest limit", async () => {
+    // Reuse this PostGIS fixture. Station 60 is farthest and cheapest in EUR.
+    await client.query(`
+      WITH nearby AS (
+        INSERT INTO stations (external_id, country, name, address, city, geom)
+        SELECT i::text, 'XX', 'Station ' || i, 'Street A', 'City A',
+               ST_SetSRID(ST_MakePoint(0, i * 0.001), 4326)
+        FROM generate_series(1, 60) AS i RETURNING id, external_id
+      )
+      INSERT INTO fuel_prices (station_id, fuel_type, price, currency)
+      SELECT id, 'B7',
+             CASE external_id WHEN '60' THEN 1.80 WHEN '1' THEN 1.75 ELSE 2 END,
+             CASE WHEN external_id = '1' THEN 'CHF' ELSE 'EUR' END
+      FROM nearby
+    `);
+    const { GET } = await import("../stations/nearest/route");
+    const searchParams = new URLSearchParams({ lat: "0", lon: "0", radius_km: "10", fuel: "B7", limit: "50" });
+    const request = { nextUrl: { searchParams } } as Parameters<typeof GET>[0];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<Cube time='2026-01-02'><Cube currency='CHF' rate='0.93'/></Cube>")));
+    try {
+      const nearest = await (await GET(request)).json();
+      expect(nearest.features[0].properties.externalId).toBe("1");
+      expect(nearest.features[49].properties.externalId).toBe("50");
+      searchParams.set("sort", "price");
+      const cheapest = await (await GET(request)).json();
+      expect(cheapest.features).toHaveLength(50);
+      expect(cheapest.features[0].properties).toMatchObject({ externalId: "60", priceEur: 1.8 });
+      expect(cheapest.features[1].properties).toMatchObject({ externalId: "1", priceEur: 1.75 / 0.93 });
+      expect(cheapest.features[2].properties.externalId).toBe("2");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("DEG_PAD stays in lockstep with the corridor constant", () => {
     // Guards against the test silently diverging from route.ts's bbox-pad math.
     expect(DEG_PAD).toBeCloseTo((CORRIDOR_METERS / 1000 / 111.32) * 1.2, 12);

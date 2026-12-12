@@ -27,10 +27,16 @@ export function cheapestNearby(
   from: [number, number],
   n = 3,
 ): NearbyStation[] {
-  return features
-    .filter((f) => f.properties.price != null)
+  const priced = features.filter((f) => f.properties.price != null);
+  // Older servers lack priceEur. Compare only prices in the first priced
+  // station’s display currency if no server conversions are available.
+  const useEur = priced.some((f) => f.properties.priceEur != null);
+  const currency = priced[0]?.properties.currency;
+  const price = (f: StationGeoJSON) => useEur ? f.properties.priceEur! : f.properties.price!;
+  return priced
+    .filter((f) => useEur ? f.properties.priceEur != null : f.properties.currency === currency)
     .map((station) => ({ station, distanceKm: distanceKm(from, station.geometry.coordinates) }))
-    .sort((a, b) => a.station.properties.price! - b.station.properties.price! || a.distanceKm - b.distanceKm)
+    .sort((a, b) => price(a.station) - price(b.station) || a.distanceKm - b.distanceKm)
     .slice(0, n);
 }
 

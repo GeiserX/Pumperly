@@ -30,7 +30,7 @@ Each section gives the method, the parameters and how they are checked, the resp
 
 **Fuel codes.** Every endpoint that takes a `fuel` accepts exactly one code from [Fuel types](fuel-types.md), such as `B7`, `E10` or `EV`. Any other value is rejected with `400`.
 
-**Prices are in the station's own currency.** The API never converts. Each station carries a `currency` code. The web app converts on the client with the rates from [`/api/exchange-rates`](#exchange-rates). See [Currencies and exchange rates](currencies.md).
+**Prices are in the station's own currency.** Each station carries a `currency` code. Nearest and route searches also give a separate `priceEur` for comparison. The web app converts on the client with the rates from [`/api/exchange-rates`](#exchange-rates). See [Currencies and exchange rates](currencies.md).
 
 **Examples.** The GET examples call the public instance at `https://pumperly.com`. The POST examples call `http://localhost:3000`, the port the Docker image listens on. Replace it with the address of your own instance.
 
@@ -179,7 +179,7 @@ The response is a `FeatureCollection` of [station features](#the-station-feature
 
 ## GET /api/stations/nearest {#stations-nearest}
 
-Returns the stations closest to a point, nearest first. The web app does not call this endpoint. It is there for scripts and [integrations](../related.md).
+Returns stations within a radius, nearest first by default. The web app requests `sort=price` for its cheapest nearby list.
 
 **Query parameters:**
 
@@ -190,13 +190,13 @@ Returns the stations closest to a point, nearest first. The web app does not cal
 | `radius_km` | yes | A number from 0.5 to 100. |
 | `fuel` | yes | A fuel code. |
 | `limit` | no | An integer from 1 to 50. Defaults to `5`. |
+| `sort` | no | `distance` (default) or `price`. |
 
 The same selection rules as [`/api/stations`](#stations) apply: stations must have a price for the fuel, or be chargers when `fuel=EV`.
 
-Each feature carries an extra `distanceKm`, rounded to three decimals.
+Each feature carries `distanceKm`, the geographic distance from the query point rounded to three decimals. The server applies `sort=price` across the whole radius before `limit`. Lower `priceEur` comes first. Prices without a conversion and unpriced chargers come last. Ties use the unrounded distance, nearest first.
 
-!!! note "Distances are approximate"
-    The search and the distance are computed in degrees and multiplied by 111.32 km. A degree of latitude is always about 111.32 km, so north-south distances are right. A degree of longitude shrinks towards the poles. So an east-west `distanceKm` is larger than the real distance, and the search area reaches less far east and west than `radius_km`. The error grows with latitude.
+For both this endpoint and [route stations](#route-stations), `priceEur` is the native unit price divided by the currency’s [exchange rate](#exchange-rates), without rounding or additional EV fees. The server uses the same fixed estimates and stale rates as the rates endpoint. Euro prices always keep their value. Without a rate, `priceEur` is `null`. On older servers that omit this field, compare prices only within a single currency.
 
 ```bash
 curl -s "https://pumperly.com/api/stations/nearest?lat=40.4168&lon=-3.7038&radius_km=5&fuel=E5&limit=3"
@@ -453,6 +453,7 @@ curl -sN -X POST http://localhost:3000/api/route-detour \
 | `fuelType` | yes | The fuel code you asked for. |
 | `currency` | yes | ISO 4217 code of `price`. `EUR` on unpriced EV chargers, where it carries no meaning. |
 | `price` | no | Latest price for `fuelType`, in `currency`. Per kWh for `EV`. Absent on unpriced EV chargers. |
+| `priceEur` | priced features on nearest and route searches | Number in euros per unit, or `null` if conversion is unavailable. |
 | `reportedAt` | no | ISO 8601 time Pumperly's scraper last confirmed the price: the later of when the value was stored and when its source's last successful run saw it unchanged. It is not a time the source published. For OCPDB prices it is when the operator feed last refreshed. Absent on unpriced EV chargers. |
 | `powerKw` | no | EV chargers only: highest single-connector power in kW. Absent when the source publishes none. |
 | `evFees` | no | EV chargers only: fees on top of `price`, in the price's currency. Shaped like the [`ev_fees`](data-model.md#ev_fees) column. Absent when there are none. |

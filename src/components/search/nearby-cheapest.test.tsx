@@ -48,10 +48,23 @@ describe("NearbyCheapest", () => {
     render(<NearbyCheapest userLocation={ME} selectedFuel="B7" onFlyTo={() => {}} />);
     await screen.findByText(/Station B/);
     const url = new URL(String(fetchMock.mock.calls[0][0]), "http://localhost");
+    expect(url.searchParams.get("sort")).toBe("price");
     expect(url.pathname).toBe("/api/stations/nearest");
     expect(url.searchParams.get("fuel")).toBe("B7");
     expect(Number(url.searchParams.get("lat"))).toBeCloseTo(ME[1], 1);
     expect(Number(url.searchParams.get("lon"))).toBeCloseTo(ME[0], 1);
+  });
+
+  it("uses server EUR prices even before display conversion", async () => {
+    const a = station("a", "Station A", north(1), 1.8);
+    const b = station("b", "Station B", north(2), 1.75, "CHF");
+    a.properties.priceEur = 1.8;
+    b.properties.priceEur = 1.75 / 0.93;
+    fetchMock.mockResolvedValue(Response.json({ type: "FeatureCollection", features: [a, b] }));
+    render(<NearbyCheapest userLocation={ME} selectedFuel="B7" onFlyTo={() => {}} />);
+    const rows = await screen.findAllByRole("button");
+    expect(rows[0]).toHaveTextContent("Station A");
+    expect(rows[1]).toHaveTextContent("Station B");
   });
 
   it("lists the cheapest first, ties broken by distance, and tags the first row", async () => {
@@ -135,14 +148,14 @@ describe("NearbyCheapest", () => {
         <NearbyCheapest userLocation={ME} selectedFuel="B7" onFlyTo={() => {}} onLoaded={onLoaded} />
       </CurrencyProvider>,
     );
-    await screen.findByText(/Station B/);
+    await screen.findByText(/Station A/);
     expect(onLoaded).not.toHaveBeenCalled();
     await waitFor(() => expect(onLoaded).toHaveBeenCalled());
     expect(onLoaded).toHaveBeenCalledTimes(1);
     expect(onLoaded.mock.calls[0][0].map((s: StationGeoJSON) => s.properties.id)).toEqual(["a", "b"]);
   });
 
-  it("still reports when the exchange rates fail", async () => {
+  it("compares only like currencies on older servers when exchange rates fail", async () => {
     localStorage.setItem("pumperly-currency", "EUR");
     const mixed: StationsGeoJSONCollection = {
       type: "FeatureCollection",
@@ -162,6 +175,6 @@ describe("NearbyCheapest", () => {
       </CurrencyProvider>,
     );
     await waitFor(() => expect(onLoaded).toHaveBeenCalledTimes(1));
-    expect(onLoaded.mock.calls[0][0].map((s: StationGeoJSON) => s.properties.id)).toEqual(["b", "a"]);
+    expect(onLoaded.mock.calls[0][0].map((s: StationGeoJSON) => s.properties.id)).toEqual(["a"]);
   });
 });
