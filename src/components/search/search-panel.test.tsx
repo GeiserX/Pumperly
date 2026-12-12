@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SearchPanel } from "./search-panel";
 import type { PhotonResult } from "@/lib/photon";
@@ -421,6 +421,19 @@ describe("SearchPanel — route sheet summary and retry", () => {
     rerender({ isLoading: false, routes: [ROUTE] });
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.getByText("share.shareRoute")).toBeInTheDocument();
+  });
+
+  it("lets users widen an empty corridor", () => {
+    stubViewport(true);
+    const onCorridorKmChange = vi.fn();
+    renderPanel({
+      routes: [ROUTE], initialRoute: INITIAL, primaryStations: EMPTY, corridorKm: 3, onCorridorKmChange,
+    });
+    expect(screen.getByText("stations.noStations")).toBeInTheDocument();
+    const slider = screen.getByRole("slider", { name: "stations.corridor" });
+    expect(slider).toHaveValue("3");
+    fireEvent.change(slider, { target: { value: "8" } });
+    expect(onCorridorKmChange).toHaveBeenCalledWith(8);
   });
 
   it("says it is searching while stations load, never a count of 0", async () => {
