@@ -67,7 +67,7 @@ The closest analog is **A Better Route Planner (ABRP)** for EVs — Pumperly doe
 | Tailwind CSS | Styling (custom components, no component library) |
 | MapLibre GL JS | GPU-accelerated vector tile map rendering |
 | react-map-gl | React wrapper for MapLibre (`react-map-gl/maplibre`) |
-| Custom i18n | `src/lib/i18n.tsx` — React Context + inline translations, 16 locales |
+| Custom i18n | React Context in `src/lib/i18n.tsx`; per-locale TypeScript dictionaries in `src/lib/dictionaries/`, 17 locales |
 
 ### Backend
 | Technology | Purpose |
@@ -269,7 +269,7 @@ These env vars allow self-hosters to scope the app to their country/region. For 
 - **Search panel**: Always expanded by default. Users can collapse and re-expand.
 - **Fuel dropdown**: Uses explicit dark backgrounds on `<option>` elements to prevent unreadable text on light OS themes.
 - **Route z-order**: Route line renders below station points (`beforeId="unclustered-point"`) so stations are always clickable.
-- **Docker Publish workflow**: Must include a `type=raw,value=latest,enable={{is_default_branch}}` tag rule — without it, main-branch pushes produce zero tags and the build fails.
+- **Docker Publish workflow**: Per-architecture builds use semver or `run-<id>` tags with `latest=false`; the manifest job creates the multi-arch tags and adds `latest` only for default-branch dispatches.
 
 ---
 
@@ -309,14 +309,14 @@ See **ROADMAP.md** for the full feature breakdown and phase plan.
 
 ## Internationalization (i18n)
 
-### Library: Custom (`src/lib/i18n.tsx`)
+### Library: Custom (`src/lib/i18n.tsx` + `src/lib/dictionaries/`)
 
 - React Context-based `I18nProvider` with `useI18n()` hook returning `t(key)` translator
-- All translations inline in TypeScript (no external JSON files)
+- Per-locale TypeScript dictionaries in `src/lib/dictionaries/`, lazily loaded by `index.ts` with Spanish fallback
 - URL routing: `[locale]` dynamic route prefix (`/es/`, `/fr/`, `/de/`)
 - Middleware detects locale from URL → cookie → `Accept-Language` header
 - Default locale: `es` (Spanish)
-- 16 supported locales: `es`, `en`, `fr`, `de`, `it`, `pt`, `pl`, `cs`, `hu`, `bg`, `sk`, `da`, `sv`, `no`, `sr`, `fi`
+- 17 supported locales: `es`, `en`, `fr`, `de`, `it`, `pt`, `pl`, `cs`, `hu`, `bg`, `sk`, `da`, `sv`, `no`, `sr`, `fi`, `ca`
 
 ### Auto-Detection
 - Browser language detection via `navigator.languages`
