@@ -1,4 +1,4 @@
-import { BaseScraper, type RawFuelPrice, type RawStation } from "./base";
+import { BaseScraper, type FetchResult, type RawFuelPrice, type RawStation } from "./base";
 import type { FuelType } from "../types/station";
 
 // ---------------------------------------------------------------------------
@@ -77,7 +77,8 @@ export class AustriaScraper extends BaseScraper {
   readonly source = "econtrol";
   protected readonly keepListedStations = true;
 
-  async fetch(): Promise<{ stations: RawStation[]; prices: RawFuelPrice[] }> {
+  async fetch(): Promise<FetchResult> {
+    let complete = true;
     const stationMap = new Map<number, RawStation>();
     // Track best price per station+fuelType (keep cheapest from overlapping grid queries)
     const priceKey = (stationId: string, fuel: string) =>
@@ -99,7 +100,10 @@ export class AustriaScraper extends BaseScraper {
             signal: AbortSignal.timeout(15_000),
           });
 
-          if (!res.ok) continue;
+          if (!res.ok) {
+            complete = false;
+            continue;
+          }
 
           const data: EControlStation[] = await res.json();
 
@@ -141,7 +145,7 @@ export class AustriaScraper extends BaseScraper {
             }
           }
         } catch {
-          // skip failed grid points silently
+          complete = false;
         }
 
         queryCount++;
@@ -156,6 +160,7 @@ export class AustriaScraper extends BaseScraper {
     }
 
     return {
+      complete,
       stations: Array.from(stationMap.values()),
       prices: Array.from(priceMap.values()),
     };

@@ -90,10 +90,11 @@ class TestScraper extends BaseScraper {
   mockStations: RawStation[] = [];
   mockPrices: RawFuelPrice[] = [];
   shouldThrow = false;
+  complete = true;
 
-  async fetch(): Promise<{ stations: RawStation[]; prices: RawFuelPrice[] }> {
+  async fetch(): Promise<{ stations: RawStation[]; prices: RawFuelPrice[]; complete: boolean }> {
     if (this.shouldThrow) throw new Error("Upstream API failed");
-    return { stations: this.mockStations, prices: this.mockPrices };
+    return { stations: this.mockStations, prices: this.mockPrices, complete: this.complete };
   }
 }
 
@@ -187,6 +188,21 @@ describe("BaseScraper.run()", () => {
     expect(mockDisconnect).toHaveBeenCalled();
   });
 
+  it("upserts only returned prices without confirming or deleting missing rows on partial fetches", async () => {
+    scraper.complete = false;
+    scraper.mockStations = [makeStation("s1")];
+    scraper.mockPrices = [makePrice("s1", "B7", 1.5)];
+    mockQueryRawUnsafe.mockResolvedValueOnce([{ id: "uuid-1", external_id: "s1" }]);
+
+    const result = await scraper.run();
+    expect(result.errors.join()).toMatch(/incomplete/i);
+    expect(syncPayload()[0].price).toBe(1.5);
+    expect(mockTxQueryRawUnsafe.mock.calls[0][5]).toBe(false);
+    expect(PRICE_SYNC_SQL).toContain("WHERE $5::boolean AND f.id = c.id");
+    expect(mockExecuteRawUnsafe.mock.calls.some(([sql]) => sql === PRICE_SOURCE_MARK_SQL)).toBe(false);
+    expect(mockQueryRawUnsafe.mock.calls.some(([sql]) => sql.includes("DELETE FROM stations"))).toBe(false);
+  });
+
   it("writes max_power_kw for charger batches", async () => {
     scraper.mockStations = [
       { ...makeStation("s1"), stationType: "ev_charger" },
@@ -259,8 +275,8 @@ describe("BaseScraper.run()", () => {
     const lock = mockExecuteRawUnsafe.mock.calls.find(([sql]) => sql === PRICE_LOCK_SQL);
     expect(lock!.slice(1)).toEqual(["XX", "test_source"]);
     const sync = mockTxQueryRawUnsafe.mock.calls.find(([sql]) => sql === PRICE_SYNC_SQL);
-    // One string bind for every row, then source, country and the mixed flag.
-    expect(sync!.slice(2)).toEqual(["test_source", "XX", false]);
+    // One string bind for every row, then source, country and the timestamp and deletion flags.
+    expect(sync!.slice(2)).toEqual(["test_source", "XX", false, true]);
     expect(syncPayload()).toEqual([
       { station_id: "uuid-1", fuel_type: "B7", price: 1.45, currency: "EUR", ev_fees: null, reported_at: null },
       { station_id: "uuid-2", fuel_type: "E5", price: 1.6, currency: "EUR", ev_fees: null, reported_at: null },

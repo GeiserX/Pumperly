@@ -95,7 +95,7 @@ describe("AustriaScraper", () => {
     expect(stations.find((s) => s.externalId === "999")).toBeUndefined();
   }, 30_000);
 
-  it("skips failed grid point requests silently", async () => {
+  it("marks failed grid point requests incomplete", async () => {
     const { AustriaScraper } = await import("./austria");
     const scraper = new AustriaScraper();
 
@@ -104,7 +104,8 @@ describe("AustriaScraper", () => {
       status: 500,
     } as Response);
 
-    const { stations, prices } = await scraper.fetch();
+    const { stations, prices, complete } = await scraper.fetch();
+    expect(complete).toBe(false);
     expect(stations).toHaveLength(0);
     expect(prices).toHaveLength(0);
   }, 30_000);

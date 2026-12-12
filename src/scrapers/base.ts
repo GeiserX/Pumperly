@@ -28,6 +28,13 @@ export interface ScraperResult {
 // Normalised intermediate types (what scrapers produce before DB writes)
 // ---------------------------------------------------------------------------
 
+export interface FetchResult {
+  stations: RawStation[];
+  prices: RawFuelPrice[];
+  /** False when a missing row may just be part of a failed upstream request. */
+  complete?: boolean;
+}
+
 export interface RawStation {
   externalId: string;
   name: string;
@@ -184,9 +191,9 @@ export const PRICE_WORK_MEM_SQL = `SET LOCAL work_mem = '32MB'`;
 
 /**
  * Bring one source's prices in one country to the run's set, writing only
- * what changed ($1 rows as jsonb, $2 source, $3 country, $4 true when the run
- * mixes dated and undated rows). Returns how many rows it deleted, updated
- * and inserted.
+ * what changed ($1 rows as jsonb, $2 source, $3 country, $4 whether to
+ * timestamp undated rows, $5 whether the snapshot permits deletions).
+ * Returns how many rows it deleted, updated and inserted.
  *
  * - del: keys the source no longer lists, and legacy duplicate rows of a key.
  * - upd: rows whose price, currency or fees changed, or whose upstream time
@@ -219,7 +226,7 @@ export const PRICE_SYNC_SQL = `
   del AS (
     DELETE FROM fuel_prices f
     USING cur c
-    WHERE f.id = c.id
+    WHERE $5::boolean AND f.id = c.id
       AND (c.rn > 1 OR NOT EXISTS (
         SELECT 1 FROM inc i WHERE i.station_id = c.station_id AND i.fuel_type = c.fuel_type))
     RETURNING 1
@@ -350,17 +357,14 @@ export abstract class BaseScraper {
    * Each implementation must normalise the raw API response into
    * `RawStation[]` and `RawFuelPrice[]`.
    */
-  abstract fetch(): Promise<{
-    stations: RawStation[];
-    prices: RawFuelPrice[];
-  }>;
+  abstract fetch(): Promise<FetchResult>;
 
   // ---------------------------------------------------------------------------
   // Common persistence logic
   // ---------------------------------------------------------------------------
 
   /**
-   * External ids of the stations the last run() listed, set only when every
+   * External ids of the stations the last complete run() listed, set only when every
    * station batch succeeded. The EV sweeps use it to tell a charger that left
    * the upstream from one that is simply unchanged: an unchanged station is
    * no longer rewritten, so its updated_at says nothing about this run.
@@ -403,7 +407,10 @@ export abstract class BaseScraper {
         `[${this.source}] Fetching data for ${this.country} ...`,
       );
 
-      const { stations, prices } = await this.fetch();
+      const { stations, prices, complete = true } = await this.fetch();
+      if (!complete) {
+        errors.push("Incomplete fetch: keeping missing prices and stations");
+      }
 
       // ------------------------------------------------------------------
       // 0a. Reject obviously bad prices (placeholders, wrong units) using
@@ -494,7 +501,8 @@ export abstract class BaseScraper {
           stationBatchFailed = true;
         }
       }
-      if (!stationBatchFailed) this.lastRunExternalIds = filteredStations.map((s) => s.externalId);
+      const canDelete = complete && !stationBatchFailed;
+      if (canDelete) this.lastRunExternalIds = filteredStations.map((s) => s.externalId);
 
       console.log(
         `[${this.source}] Stations: ${stationsUpserted} listed, ${stationsWritten} inserted or changed`,
@@ -552,8 +560,14 @@ export abstract class BaseScraper {
           await tx.$executeRawUnsafe(PRICE_WORK_MEM_SQL);
           await tx.$executeRawUnsafe(PRICE_LOCK_SQL, this.country, this.source);
           const rows: Array<{ deleted: bigint; updated: bigint; inserted: bigint }> =
-            await tx.$queryRawUnsafe(PRICE_SYNC_SQL, JSON.stringify(payload), this.source, this.country, mixed);
-          await tx.$executeRawUnsafe(PRICE_SOURCE_MARK_SQL, this.country, this.source, dated);
+            await tx.$queryRawUnsafe(
+              PRICE_SYNC_SQL, JSON.stringify(payload), this.source, this.country, mixed || !canDelete, canDelete,
+            );
+          // A partial run can confirm only the rows it saw. Dated rows still
+          // need to clear any old source marker that would mask their age.
+          if (canDelete || dated) {
+            await tx.$executeRawUnsafe(PRICE_SOURCE_MARK_SQL, this.country, this.source, dated);
+          }
           return rows[0];
         },
         { timeout: 120_000 },
@@ -577,7 +591,7 @@ export abstract class BaseScraper {
           "Skipped orphan cleanup: one or more station batches failed (would have deleted unwritten stations)";
         errors.push(msg);
         console.error(`[${this.source}] ${msg}`);
-      } else {
+      } else if (complete) {
         const keep = this.keepListedStations;
         const cleaned: Array<{ count: bigint }> = await prisma.$queryRawUnsafe(
           `WITH deleted AS (

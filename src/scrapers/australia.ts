@@ -1,4 +1,4 @@
-import { BaseScraper, type RawFuelPrice, type RawStation } from "./base";
+import { BaseScraper, type FetchResult, type RawFuelPrice, type RawStation } from "./base";
 import type { FuelType } from "../types/station";
 
 // ---------------------------------------------------------------------------
@@ -75,7 +75,8 @@ export class AustraliaScraper extends BaseScraper {
   readonly country = "AU";
   readonly source = "fuelwatch_wa";
 
-  async fetch(): Promise<{ stations: RawStation[]; prices: RawFuelPrice[] }> {
+  async fetch(): Promise<FetchResult> {
+    let complete = true;
     const stationMap = new Map<string, RawStation>();
     const prices: RawFuelPrice[] = [];
 
@@ -91,6 +92,7 @@ export class AustraliaScraper extends BaseScraper {
         });
 
         if (!res.ok) {
+          complete = false;
           console.log(`[${this.source}] Product ${productId} HTTP ${res.status}, skipping`);
           continue;
         }
@@ -99,6 +101,7 @@ export class AustraliaScraper extends BaseScraper {
         const entries = parseFuelWatchRSS(xml);
         console.log(`[${this.source}] Product ${productId} (${fuelType}): ${entries.length} stations`);
 
+        const before = prices.length;
         for (const s of entries) {
           // Australia WA bounding box
           if (s.latitude < -36 || s.latitude > -13 || s.longitude < 112 || s.longitude > 129) continue;
@@ -128,13 +131,16 @@ export class AustraliaScraper extends BaseScraper {
           });
         }
 
+        if (prices.length === before || !/<\/rss>\s*$/i.test(xml)) complete = false;
+
         // Small delay between fuel type requests
         await new Promise((r) => setTimeout(r, 500));
       } catch (err) {
+        complete = false;
         console.error(`[${this.source}] Product ${productId} error:`, err);
       }
     }
 
-    return { stations: Array.from(stationMap.values()), prices };
+    return { complete, stations: Array.from(stationMap.values()), prices };
   }
 }

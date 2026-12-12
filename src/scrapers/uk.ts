@@ -1,4 +1,4 @@
-import { BaseScraper, type RawFuelPrice, type RawStation } from "./base";
+import { BaseScraper, type FetchResult, type RawFuelPrice, type RawStation } from "./base";
 import type { FuelType } from "../types/station";
 
 // ---------------------------------------------------------------------------
@@ -54,7 +54,8 @@ export class UKScraper extends BaseScraper {
   readonly country = "GB";
   readonly source = "cma";
 
-  async fetch(): Promise<{ stations: RawStation[]; prices: RawFuelPrice[] }> {
+  async fetch(): Promise<FetchResult> {
+    let complete = true;
     const stationMap = new Map<string, RawStation>();
     const prices: RawFuelPrice[] = [];
     let totalFetched = 0;
@@ -67,16 +68,19 @@ export class UKScraper extends BaseScraper {
         });
 
         if (!res.ok) {
+          complete = false;
           console.warn(`[${this.source}] ${retailer.name}: HTTP ${res.status}`);
           continue;
         }
 
         const data: CMAResponse = await res.json();
         if (!data.stations?.length) {
+          complete = false;
           console.warn(`[${this.source}] ${retailer.name}: no stations`);
           continue;
         }
 
+        const before = prices.length;
         for (const s of data.stations) {
           const lat = typeof s.location.latitude === "string"
             ? parseFloat(s.location.latitude)
@@ -119,14 +123,16 @@ export class UKScraper extends BaseScraper {
           }
         }
 
+        if (prices.length === before) complete = false;
         totalFetched += data.stations.length;
         console.log(`[${this.source}] ${retailer.name}: ${data.stations.length} stations`);
       } catch (err) {
+        complete = false;
         console.warn(`[${this.source}] ${retailer.name}: error —`, err instanceof Error ? err.message : err);
       }
     }
 
     console.log(`[${this.source}] Total fetched: ${totalFetched}, unique: ${stationMap.size}`);
-    return { stations: Array.from(stationMap.values()), prices };
+    return { complete, stations: Array.from(stationMap.values()), prices };
   }
 }

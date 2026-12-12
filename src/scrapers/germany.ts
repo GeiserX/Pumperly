@@ -1,4 +1,4 @@
-import { BaseScraper, type RawFuelPrice, type RawStation } from "./base";
+import { BaseScraper, type FetchResult, type RawFuelPrice, type RawStation } from "./base";
 import type { FuelType } from "../types/station";
 
 // ---------------------------------------------------------------------------
@@ -63,13 +63,14 @@ export class GermanyScraper extends BaseScraper {
   readonly country = "DE";
   readonly source = "tankerkoenig";
 
-  async fetch(): Promise<{ stations: RawStation[]; prices: RawFuelPrice[] }> {
+  async fetch(): Promise<FetchResult> {
     const apiKey = process.env.TANKERKOENIG_API_KEY;
     if (!apiKey) {
       throw new Error("TANKERKOENIG_API_KEY env var required. Register at https://onboarding.tankerkoenig.de");
     }
 
     const grid = generateGrid();
+    let complete = true;
     const stationMap = new Map<string, RawStation>();
     const priceMap = new Map<string, RawFuelPrice>();
 
@@ -84,12 +85,14 @@ export class GermanyScraper extends BaseScraper {
         });
 
         if (res.status === 503) {
+          complete = false;
           console.warn(`[${this.source}] Rate limited at grid ${i}/${grid.length}, waiting 10s...`);
           await new Promise((r) => setTimeout(r, 10_000));
           continue;
         }
 
         if (!res.ok) {
+          complete = false;
           console.warn(`[${this.source}] HTTP ${res.status} for grid ${i} (${lat},${lon})`);
           continue;
         }
@@ -132,6 +135,7 @@ export class GermanyScraper extends BaseScraper {
           }
         }
       } catch (err) {
+        complete = false;
         console.warn(`[${this.source}] Error for grid ${i} (${lat},${lon}):`, err);
       }
 
@@ -144,6 +148,7 @@ export class GermanyScraper extends BaseScraper {
 
     console.log(`[${this.source}] Completed ${grid.length} grid queries, ${stationMap.size} unique stations`);
     return {
+      complete,
       stations: Array.from(stationMap.values()),
       prices: Array.from(priceMap.values()),
     };
