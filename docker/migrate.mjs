@@ -30,26 +30,46 @@ const RECORD = `INSERT INTO "_prisma_migrations" (id, checksum, migration_name, 
 const log = (msg) => console.log(`migrate: ${msg}`);
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
+// DATABASE_URL pointed at another database on the same server.
+function urlFor(url, name) {
+  const u = new URL(url);
+  u.pathname = `/${encodeURIComponent(name)}`;
+  return u.toString();
+}
+
 // A new database image can bring a new C library and a new PostGIS to an old
 // data directory. Text indexes sorted by the old C library are then in the
 // wrong order, and the PostGIS functions in the catalog are the old release's.
 // Both are fixed here, before the migrations write anything. A failure is only
 // logged: the database keeps working as it did before the switch.
-async function catchUpWithServer(client) {
+async function catchUpWithServer(client, url) {
   const one = async (sql) => (await client.query(sql)).rows[0];
-  const db = client.escapeIdentifier((await one(`SELECT current_database() AS name`)).name);
+  const current = (await one(`SELECT current_database() AS name`)).name;
 
-  const coll = await one(
-    `SELECT datcollversion AS recorded, pg_database_collation_actual_version(oid) AS actual
-       FROM pg_database WHERE datname = current_database()`,
+  // Every database that takes connections: this one, and the postgres,
+  // template1 and template_postgis databases the image creates. A stale
+  // template also makes CREATE DATABASE fail with "collation version mismatch".
+  const { rows: staleDbs } = await client.query(
+    `SELECT datname AS name, datcollversion AS recorded, pg_database_collation_actual_version(oid) AS actual
+       FROM pg_database
+      WHERE datallowconn AND datcollversion IS NOT NULL
+        AND datcollversion IS DISTINCT FROM pg_database_collation_actual_version(oid)
+      ORDER BY datname = current_database() DESC, datname`,
   );
-  if (coll.recorded && coll.actual && coll.recorded !== coll.actual) {
-    log(`collation version changed from ${coll.recorded} to ${coll.actual}, rebuilding the indexes`);
+  for (const coll of staleDbs) {
+    if (!coll.actual) continue;
+    const db = client.escapeIdentifier(coll.name);
+    log(`${coll.name}: collation version changed from ${coll.recorded} to ${coll.actual}, rebuilding the indexes`);
+    // REINDEX DATABASE works only on the database the session is connected to.
+    const other = coll.name === current ? null : new pg.Client({ connectionString: urlFor(url, coll.name) });
     try {
-      await client.query(`REINDEX DATABASE ${db}`);
+      if (other) await other.connect();
+      await (other ?? client).query(`REINDEX DATABASE ${db}`);
       await client.query(`ALTER DATABASE ${db} REFRESH COLLATION VERSION`);
     } catch (err) {
-      log(`warning: ${err.message}. As the database owner, run REINDEX DATABASE ${db}; then ALTER DATABASE ${db} REFRESH COLLATION VERSION;`);
+      log(`warning: ${err.message}. As the database owner, connect to ${coll.name} and run REINDEX DATABASE ${db}; then ALTER DATABASE ${db} REFRESH COLLATION VERSION;`);
+    } finally {
+      await other?.end().catch(() => {});
     }
   }
 
@@ -114,7 +134,7 @@ async function main() {
   await client.connect();
   try {
     const one = async (sql, params) => (await client.query(sql, params)).rows[0];
-    await catchUpWithServer(client);
+    await catchUpWithServer(client, url);
 
     const { exists } = await one(`SELECT to_regclass('public._prisma_migrations') IS NOT NULL AS exists`);
     if (!exists) {
