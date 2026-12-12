@@ -175,10 +175,24 @@ Two things in the database still date from the old image. `migrate.mjs` fixes bo
 
 With the Helm chart, the database and the web pod roll at the same time. The chart's `migrate` init container therefore waits until the database offers the PostGIS release of the bundled image, for up to 10 minutes, before it does anything. Both steps run only when something changed, so later runs do nothing. They need the database owner, as the bundled database has. With another user the script logs a warning with the commands to run, and the app still starts. Without `migrate.mjs`, run them yourself after the new image starts. The collation commands run in each database that needs them; `postgis_extensions_upgrade()` runs in the `pumperly` database:
 
+In `psql`, run only the blocks whose database shows two different versions in the first query. `REINDEX DATABASE` works only on the database you are connected to, so each block connects first:
+
 ```sql
 SELECT datname, datcollversion, pg_database_collation_actual_version(oid) FROM pg_database WHERE datallowconn;
--- for each database whose two versions differ, connected to that database
--- (repeat for postgres, template1 and template_postgis when they are listed):
+
+\c postgres
+REINDEX DATABASE postgres;
+ALTER DATABASE postgres REFRESH COLLATION VERSION;
+
+\c template1
+REINDEX DATABASE template1;
+ALTER DATABASE template1 REFRESH COLLATION VERSION;
+
+\c template_postgis
+REINDEX DATABASE template_postgis;
+ALTER DATABASE template_postgis REFRESH COLLATION VERSION;
+
+\c pumperly
 REINDEX DATABASE pumperly;
 ALTER DATABASE pumperly REFRESH COLLATION VERSION;
 
