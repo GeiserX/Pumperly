@@ -110,6 +110,20 @@ describe("SearchPanel — destination-first flow", () => {
     expect(onRoute).toHaveBeenCalledWith([-3.70, 40.42], [-3.7, 40.4], undefined, undefined);
   });
 
+  it("routes once when the first location arrives after destination selection", async () => {
+    const user = userEvent.setup();
+    const onRoute = vi.fn();
+    const rerender = renderPanel({ onRoute });
+    await user.type(screen.getByPlaceholderText("search.whereTo"), "Mad");
+    await user.click(await screen.findByText("Madrid"));
+    expect(onRoute).not.toHaveBeenCalled();
+
+    rerender({ userLocation: [1, 2] });
+    expect(onRoute).toHaveBeenCalledWith([1, 2], MADRID.coordinates, undefined, undefined);
+    rerender({ userLocation: [2, 3] });
+    expect(onRoute).toHaveBeenCalledTimes(1);
+  });
+
   it("reveals the origin box (no route yet) when location is unavailable", async () => {
     const user = userEvent.setup();
     const onRoute = vi.fn();

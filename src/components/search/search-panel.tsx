@@ -261,13 +261,17 @@ export function SearchPanel({
     if (!userLocation) return;
     originSeededRef.current = true;
     const label = t("geo.myLocation");
-    setOrigin({ label, coordinates: userLocation });
+    const originLoc = { label, coordinates: userLocation };
+    setOrigin(originLoc);
     // Set the text too so the origin box shows "My location" when it slides in
     // (the box is hidden in the single-box "dest" phase, so this is invisible
     // until the user picks a destination and the origin row appears).
     setOriginText(label);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot seed on first location
-  }, [userLocation]);
+    if (destination) {
+      setPhase("route");
+      calculateRoute(originLoc, destination, waypoints);
+    }
+  }, [userLocation, initialRoute, destination, waypoints, calculateRoute, t]);
 
   // Origin selected (manual) — the user took control of the start point.
   const handleOriginSelect = useCallback(
