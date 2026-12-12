@@ -9,11 +9,12 @@ const RESULT_LIMIT = 20000;
 const querySchema = z.object({
   bbox: z
     .string()
-    .transform((val) => val.split(",").map(Number))
+    .transform((val) => val.split(",").map((part) => part.trim() === "" ? NaN : Number(part)))
     .refine(
       (arr) =>
         arr.length === 4 &&
-        arr.every((n) => !Number.isNaN(n)) &&
+        arr[0] <= arr[2] &&
+        arr[1] <= arr[3] &&
         arr[0] >= -180 &&
         arr[0] <= 180 &&
         arr[1] >= -90 &&

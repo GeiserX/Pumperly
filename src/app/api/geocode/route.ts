@@ -13,8 +13,8 @@ export async function GET(request: NextRequest) {
 
   const parseResult = querySchema.safeParse({
     q: searchParams.get("q"),
-    lat: searchParams.get("lat") ?? undefined,
-    lon: searchParams.get("lon") ?? undefined,
+    lat: searchParams.get("lat")?.trim() || undefined,
+    lon: searchParams.get("lon")?.trim() || undefined,
   });
 
   if (!parseResult.success) {
