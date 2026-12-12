@@ -4,6 +4,33 @@ entries:
   - annotations:
       category: Maps
     apiVersion: v2
+    appVersion: 1.24.4
+    created: "2026-12-12T12:11:27.008498826Z"
+    description: A Helm chart for Pumperly - Open-source fuel and EV route planner
+    digest: 1feb72ec8e49f30c40937602e1a61796bbd9f325d917101fd5ad1fcae316b768
+    home: https://pumperly.com
+    keywords:
+    - pumperly
+    - fuel
+    - ev
+    - route-planner
+    - maps
+    - postgis
+    - self-hosted
+    kubeVersion: '>=1.21.0-0'
+    maintainers:
+    - email: acsdesk@protonmail.com
+      name: Sergio Fernandez
+    name: pumperly
+    sources:
+    - https://github.com/GeiserX/Pumperly
+    type: application
+    urls:
+    - https://github.com/GeiserX/Pumperly/releases/download/pumperly-0.4.4/pumperly-0.4.4.tgz
+    version: 0.4.4
+  - annotations:
+      category: Maps
+    apiVersion: v2
     appVersion: 1.24.3
     created: "2026-12-12T08:07:46.687069491Z"
     description: A Helm chart for Pumperly - Open-source fuel and EV route planner
@@ -190,4 +217,4 @@ entries:
     urls:
     - https://github.com/GeiserX/Pumperly/releases/download/pumperly-0.1.2/pumperly-0.1.2.tgz
     version: 0.1.2
-generated: "2026-12-12T08:07:46.687098105Z"
+generated: "2026-12-12T12:11:27.008529962Z"
