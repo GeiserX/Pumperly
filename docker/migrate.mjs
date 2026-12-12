@@ -30,6 +30,44 @@ const RECORD = `INSERT INTO "_prisma_migrations" (id, checksum, migration_name, 
 const log = (msg) => console.log(`migrate: ${msg}`);
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
+// A new database image can bring a new C library and a new PostGIS to an old
+// data directory. Text indexes sorted by the old C library are then in the
+// wrong order, and the PostGIS functions in the catalog are the old release's.
+// Both are fixed here, before the migrations write anything. A failure is only
+// logged: the database keeps working as it did before the switch.
+async function catchUpWithServer(client) {
+  const one = async (sql) => (await client.query(sql)).rows[0];
+  const db = client.escapeIdentifier((await one(`SELECT current_database() AS name`)).name);
+
+  const coll = await one(
+    `SELECT datcollversion AS recorded, pg_database_collation_actual_version(oid) AS actual
+       FROM pg_database WHERE datname = current_database()`,
+  );
+  if (coll.recorded && coll.actual && coll.recorded !== coll.actual) {
+    log(`collation version changed from ${coll.recorded} to ${coll.actual}, rebuilding the indexes`);
+    try {
+      await client.query(`REINDEX DATABASE ${db}`);
+      await client.query(`ALTER DATABASE ${db} REFRESH COLLATION VERSION`);
+    } catch (err) {
+      log(`warning: ${err.message}. As the database owner, run REINDEX DATABASE ${db}; then ALTER DATABASE ${db} REFRESH COLLATION VERSION;`);
+    }
+  }
+
+  const stale = await one(
+    `SELECT string_agg(e.extname || ' ' || e.extversion || ' -> ' || a.default_version, ', ') AS list
+       FROM pg_extension e JOIN pg_available_extensions a ON a.name = e.extname
+      WHERE e.extname LIKE 'postgis%' AND e.extversion <> a.default_version`,
+  );
+  if (stale.list) {
+    log(`updating ${stale.list}`);
+    try {
+      await client.query(`SELECT postgis_extensions_upgrade()`);
+    } catch (err) {
+      log(`warning: ${err.message}. As the extension owner, run SELECT postgis_extensions_upgrade();`);
+    }
+  }
+}
+
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set; copy .env.example to .env");
@@ -49,6 +87,7 @@ async function main() {
   await client.connect();
   try {
     const one = async (sql, params) => (await client.query(sql, params)).rows[0];
+    await catchUpWithServer(client);
 
     const { exists } = await one(`SELECT to_regclass('public._prisma_migrations') IS NOT NULL AS exists`);
     if (!exists) {

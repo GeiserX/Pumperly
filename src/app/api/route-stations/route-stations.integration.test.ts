@@ -61,7 +61,7 @@ d("route-stations POST handler against PostGIS (integration)", () => {
   let POST: (req: unknown) => Promise<Response>;
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer("postgis/postgis:17-3.4").start();
+    container = await new PostgreSqlContainer("postgis/postgis:17-3.6").start();
     client = new Client({ connectionString: container.getConnectionUri() });
     await client.connect();
 

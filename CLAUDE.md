@@ -79,7 +79,7 @@ The closest analog is **A Better Route Planner (ABRP)** for EVs — Pumperly doe
 ### Infrastructure
 | Component | Details |
 |---|---|
-| PostGIS 17 | Spatial database for stations + prices (`postgis/postgis:17-3.4`) |
+| PostGIS 17 | Spatial database for stations + prices (`postgis/postgis:17-3.6`) |
 | Valhalla 3.5.1 | Self-hosted routing engine (`ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1`). 31-country merged PBF (~25GB) built with osmium-tool. Multiple PBFs cause SIGABRT — always merge first. Needs 24GB RAM limit for tile build. Tile count TBD after rebuild. |
 | Protomaps PMTiles | Self-hosted vector map tiles on NVMe |
 | OpenFreeMap | Primary tile provider (free, no API key, no rate limits) |
@@ -405,7 +405,7 @@ pumperly/
 | Service | Image | RAM | Port | Notes |
 |---|---|---|---|---|
 | app | `drumsergio/pumperly:x.y.z` | 512 MB | 3200 | Next.js app |
-| db | `postgis/postgis:17-3.4` | 2 GB | 5432 | PostGIS spatial DB |
+| db | `postgis/postgis:17-3.6` | 2 GB | 5432 | PostGIS spatial DB |
 | valhalla | `ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1` | 24 GB (build), ~2 GB (serve) | 8002 | Uses local ~25GB merged PBF (31 European countries). No `tile_urls`. First build ~3-6 hours. Steady-state ~2GB. Non-European countries (AR, AU, MX) would need separate PBFs added. |
 | photon | `eclipse-temurin:21-jre` | 12 GB limit, 4GB heap (import+serve) | 2322 | Single-pass: parallel download of 31 country dumps → concatenate → single import. Uses `.import_complete` sentinel. Full import ~12-20 hours. 132.7M documents. Steady-state ~4-6GB. |
 | scraper | Built into the app via `instrumentation.ts` | — | — | Runs on startup + `PUMPERLY_SCRAPE_INTERVAL_HOURS` interval. No separate container needed. |

@@ -7,7 +7,7 @@ This page takes you from an empty Docker host to a Pumperly map in your browser.
 You need:
 
 - A Linux or macOS host with Docker Engine and Docker Compose v2 (the `docker compose` command).
-- An amd64 machine, or an arm64 machine that can run amd64 containers. The `drumsergio/pumperly` app image supports amd64 and arm64. The bundled `postgis/postgis:17-3.4` image is amd64-only. See [On an arm64 host](#on-an-arm64-host).
+- An amd64 machine, or an arm64 machine that can run amd64 containers. The `drumsergio/pumperly` app image supports amd64 and arm64. The bundled `postgis/postgis:17-3.6` image is amd64-only. See [On an arm64 host](#on-an-arm64-host).
 - Git, to clone the repository. The compose file and the database migrations live in it.
 
 ### On an arm64 host
@@ -26,9 +26,9 @@ The PostGIS project publishes its images for amd64 only, so on arm64 the databas
 
 You can use an arm64 PostGIS image instead. Remove the `platform` line if you added it. The image needs:
 
-- PostgreSQL 17 and PostGIS 3.4 or later. With a later PostGIS, run `ALTER EXTENSION postgis UPDATE;` in the `pumperly` database once after the switch.
+- PostgreSQL 17 and PostGIS 3.6 or later. The `migrate` service updates the PostGIS functions in the database to the image's PostGIS on its next run. See [A new database image](../operations/upgrading.md#database-image).
 - PostgreSQL built with lz4, because the compose file starts the database with `wal_compression=lz4`. If it lacks lz4, remove that setting from the compose file, after a clean shutdown of the old database only: WAL written with lz4 needs an lz4 build to replay.
-- On an existing volume, the base system of the image that created it: `postgis/postgis:17-3.4` is Debian. Debian and Alpine sort text differently, so an Alpine image on a Debian volume leaves text indexes in the wrong order. A newer Debian release can change the sort order too. After the switch, run `SELECT datcollversion, pg_database_collation_actual_version(oid) FROM pg_database WHERE datname = 'pumperly';`. If the two versions differ, run `REINDEX DATABASE pumperly;` and then `ALTER DATABASE pumperly REFRESH COLLATION VERSION;`.
+- On an existing volume, the base system of the image that created it: `postgis/postgis:17-3.6` is Debian. Debian and Alpine sort text differently, so an Alpine image on a Debian volume leaves text indexes in the wrong order. A newer Debian release can change the sort order too. The `migrate` service detects that and rebuilds the indexes. See [A new database image](../operations/upgrading.md#database-image).
 
 ### How much machine you need
 
@@ -52,7 +52,7 @@ The repository ships one compose file, [`docker/docker-compose.yml`](https://git
 --8<-- "docker/docker-compose.yml"
 ```
 
-- `db` is PostGIS: the container is `pumperly-db` and runs the `postgis/postgis:17-3.4` image. The user, password and database are all `pumperly`. Compose publishes PostgreSQL only on the host’s loopback interface at `127.0.0.1:5433`. Services on the Compose network still use port 5432. Data lives in the named volume `pumperly-pgdata`. The healthcheck runs `pg_isready` over TCP every 5 seconds.
+- `db` is PostGIS: the container is `pumperly-db` and runs the `postgis/postgis:17-3.6` image. The user, password and database are all `pumperly`. Compose publishes PostgreSQL only on the host’s loopback interface at `127.0.0.1:5433`. Services on the Compose network still use port 5432. Data lives in the named volume `pumperly-pgdata`. The healthcheck runs `pg_isready` over TCP every 5 seconds.
 - `migrate` runs once per `up` and exits. It applies the SQL migrations under `prisma/migrations` that the database has not recorded yet. See [step 4](#4-create-the-database-schema).
 - `app` is Pumperly: the container is `pumperly` and runs the `drumsergio/pumperly` image, pinned to a release. It starts only after `migrate` has finished without an error, reads its settings from `.env` at the repository root, and listens on port 3000.
 
