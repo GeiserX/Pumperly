@@ -213,10 +213,11 @@ export function StationResults({
                 </div>
                 {code && avgPrice != null && station.properties.price != null && (() => {
                   const diff = station.properties.price - avgPrice;
-                  if (Math.abs(diff) < 0.001) return null;
+                  const magnitude = formatAverage(Math.abs(diff));
+                  if (Number(magnitude) === 0) return null;
                   // "−0.243 €/L vs avg": the unit and what it compares to. On its
                   // own line so the right column stays narrow and the name readable.
-                  const label = `${formatAverage(Math.abs(diff))} ${currencySymbol}${fuelUnit(station.properties.fuelType)} ${t("stations.vsAvg")}`;
+                  const label = `${magnitude} ${currencySymbol}${fuelUnit(station.properties.fuelType)} ${t("stations.vsAvg")}`;
                   return diff < 0
                     ? <div className="text-[10px] font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{"\u2212"}{label}</div>
                     : <div className="text-[10px] tabular-nums text-gray-500 dark:text-gray-400">+{label}</div>;
