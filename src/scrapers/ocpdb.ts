@@ -622,7 +622,7 @@ export function mergeLocations(
     const offer = top ?? ((station.maxPowerKw ?? 0) >= FAST_KW ? anyFast : anySlow);
     if (!offer) continue;
     const { tariff, operator } = offer;
-    if (operator && operator !== station.brand) {
+    if (operator !== station.brand) {
       station.brand = operator;
       station.name = pinName(operator, site, station.externalId);
     }

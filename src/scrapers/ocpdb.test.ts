@@ -457,6 +457,18 @@ describe("mergeLocations", () => {
     expect(prices[0]).toMatchObject({ price: 0.79 });
   });
 
+  it("clears the anchor operator when the fast fallback has none", () => {
+    const { stations, prices } = mergeLocations(
+      [
+        site({ unpriced: 150 }, { name: "Station A", operator: { name: "Operator A" } }),
+        site({ ac: 22, dc: 50 }, { operator: null }),
+      ],
+      hpc,
+    );
+    expect(prices[0]).toMatchObject({ price: 0.79 });
+    expect(stations[0]).toMatchObject({ maxPowerKw: 150, brand: null, name: "Station A" });
+  });
+
   // Like ocpdb-52.65288_9.21849 (Mer): 150 kW unpriced, 22 kW priced. An AC
   // rate next to "150 kW" would undersell the fast charge.
   it("leaves a DC pin unpriced rather than show an AC rate", () => {
