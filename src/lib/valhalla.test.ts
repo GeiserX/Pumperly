@@ -21,6 +21,23 @@ describe("valhalla module", () => {
     vi.resetModules();
   });
 
+  it.each(["single", "alternatives"])("propagates cancellation while reading the %s route body", async (kind) => {
+    const { getRoute, getRoutes, __semaphore } = await import("./valhalla");
+    const controller = new AbortController();
+    const response = new Response();
+    vi.spyOn(response, "json").mockImplementation(async () => {
+      controller.abort();
+      throw controller.signal.reason;
+    });
+    vi.mocked(fetch).mockResolvedValue(response);
+
+    const search = kind === "single"
+      ? getRoute([], "auto", controller.signal)
+      : getRoutes([], 2, "auto", controller.signal);
+    await expect(search).rejects.toMatchObject({ name: "AbortError" });
+    expect(__semaphore.inflight()).toBe(0);
+  });
+
   describe("concurrency semaphore", () => {
     it.each(["single", "alternatives"])("cancels queued and active %s searches", async (kind) => {
       process.env.VALHALLA_MAX_INFLIGHT = "1";
