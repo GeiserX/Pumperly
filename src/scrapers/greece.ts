@@ -1,4 +1,4 @@
-import { BaseScraper, type RawFuelPrice, type RawStation } from "./base";
+import { BaseScraper, type FetchResult, type RawFuelPrice, type RawStation } from "./base";
 import type { FuelType } from "../types/station";
 
 // ---------------------------------------------------------------------------
@@ -102,10 +102,11 @@ export class GreeceScraper extends BaseScraper {
   readonly country = "GR";
   readonly source = "fuelgr";
 
-  async fetch(): Promise<{ stations: RawStation[]; prices: RawFuelPrice[] }> {
+  async fetch(): Promise<FetchResult> {
     const grid = generateGrid();
     const stationMap = new Map<string, RawStation>();
     const priceMap = new Map<string, RawFuelPrice>();
+    let complete = true;
     let totalQueries = 0;
 
     for (const fuelQuery of FUEL_QUERIES) {
@@ -120,6 +121,7 @@ export class GreeceScraper extends BaseScraper {
           });
 
           if (!res.ok) {
+            complete = false;
             if (res.status === 429) {
               await new Promise((r) => setTimeout(r, 5_000));
               continue;
@@ -159,7 +161,7 @@ export class GreeceScraper extends BaseScraper {
             }
           }
         } catch {
-          // Skip failed queries silently
+          complete = false;
         }
 
         totalQueries++;
@@ -174,6 +176,7 @@ export class GreeceScraper extends BaseScraper {
 
     console.log(`[${this.source}] Completed ${totalQueries} queries, ${stationMap.size} stations`);
     return {
+      complete,
       stations: Array.from(stationMap.values()),
       prices: Array.from(priceMap.values()),
     };

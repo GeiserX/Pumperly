@@ -16,6 +16,15 @@ describe("GreeceScraper", () => {
     vi.unstubAllGlobals();
   });
 
+  it("flags a missing grid response even when other cells answer", async () => {
+    const { GreeceScraper } = await import("./greece");
+    vi.mocked(fetch)
+      .mockRejectedValueOnce(new Error("timeout"))
+      .mockResolvedValueOnce(new Response(null, { status: 429 }))
+      .mockImplementation(async () => new Response("<data/>"));
+    expect((await new GreeceScraper().fetch()).complete).toBe(false);
+  });
+
   it("has correct country and source", async () => {
     const { GreeceScraper } = await import("./greece");
     const scraper = new GreeceScraper();
