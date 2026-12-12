@@ -265,9 +265,9 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
   );
 
   const debouncedFetch = useCallback(
-    (fuel: FuelType) => {
+    () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => fetchStations(fuel), DEBOUNCE_MS);
+      debounceRef.current = setTimeout(() => fetchStations(selectedFuelRef.current), DEBOUNCE_MS);
     },
     [fetchStations],
   );
@@ -281,26 +281,25 @@ export const MapView = forwardRef<MapRef, MapViewProps>(function MapView(
         onMapMove?.([c.lng, c.lat]);
       }
       if (!routes) {
-        debouncedFetch(selectedFuel);
+        debouncedFetch();
       }
     },
-    [debouncedFetch, selectedFuel, routes, onMapMove],
+    [debouncedFetch, routes, onMapMove],
   );
 
   const handleLoad = useCallback(() => {
     if (typeof ref === "function") ref(mapRef.current);
     else if (ref) (ref as React.MutableRefObject<MapRef | null>).current = mapRef.current;
 
-    fetchStations(selectedFuel);
+    fetchStations(selectedFuelRef.current);
     onMapReady?.();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchStations, ref, onMapReady]);
 
   // When routes change, fetch corridor stations; when cleared, fetch bbox
   useEffect(() => {
+    // A fuel or route change supersedes any pan still waiting to fetch.
+    if (debounceRef.current) { clearTimeout(debounceRef.current); debounceRef.current = null; }
     if (routes && routes.length > 0) {
-      // Cancel any pending bbox debounce so it can't fire after we switch modes
-      if (debounceRef.current) { clearTimeout(debounceRef.current); debounceRef.current = null; }
       // Abort any in-flight bbox fetch so its late completion can't mutate stationsError
       if (bboxAbortRef.current) { bboxAbortRef.current.abort(); bboxAbortRef.current = null; }
       if (loadingCueRef.current) { clearTimeout(loadingCueRef.current); loadingCueRef.current = null; }

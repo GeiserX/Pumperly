@@ -44,6 +44,18 @@ afterEach(() => {
 });
 
 describe("NearbyCheapest", () => {
+  it("drops the previous fuel while fetching and reports a failed refresh", async () => {
+    const onLoaded = vi.fn();
+    const props = { userLocation: ME, onFlyTo: vi.fn(), onLoaded };
+    const { rerender } = render(<NearbyCheapest {...props} selectedFuel="B7" />);
+    await screen.findByText("Station A");
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    rerender(<NearbyCheapest {...props} selectedFuel="E5" />);
+    expect(screen.queryByText("Station A")).toBeNull();
+    expect(await screen.findByRole("alert")).toHaveTextContent("map.loadError");
+    expect(onLoaded).toHaveBeenLastCalledWith([]);
+  });
+
   it("asks the nearest-stations API around the user for the chosen fuel", async () => {
     render(<NearbyCheapest userLocation={ME} selectedFuel="B7" onFlyTo={() => {}} />);
     await screen.findByText(/Station B/);
