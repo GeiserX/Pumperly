@@ -81,10 +81,21 @@ export function LegalModal({ page, onClose, returnFocusRef }: LegalModalProps) {
         </div>
 
         <p className="mt-4 text-[11px] text-gray-400">
-          Last updated: October 2026 &middot; Contact: <a href="mailto:support@pumperly.com" className="underline">support@pumperly.com</a>
+          <LegalFooter privacy={page === "privacy"} />
         </p>
       </div>
     </dialog>
+  );
+}
+
+export function LegalFooter({ privacy }: { privacy: boolean }) {
+  const { t } = useI18n();
+  return (
+    <>
+      {privacy ? t("privacy.updated") : "Last updated: October 2026"} &middot;{" "}
+      {privacy ? t("privacy.contact") : "Contact:"}{" "}
+      <a href="mailto:support@pumperly.com" className="underline">support@pumperly.com</a>
+    </>
   );
 }
 
@@ -103,40 +114,40 @@ export function PrivacyContent({ standalone = false }: { standalone?: boolean })
       {standalone && (
         <h1 className="mt-4 mb-6 text-2xl font-bold text-gray-900 dark:text-gray-100">{t("menu.privacy")}</h1>
       )}
-      <p>Pumperly (&quot;we&quot;, &quot;us&quot;) is committed to protecting your privacy. This policy explains what data we collect and how we use it.</p>
+      <p>{t("privacy.intro")}</p>
 
-      <h3>Data we collect</h3>
+      <h3>{t("privacy.collectTitle")}</h3>
       <ul>
         <li><strong>{t("privacy.locationTitle")}</strong> &mdash; {t("privacy.location")}</li>
         <li><strong>{t("privacy.preferencesTitle")}</strong> &mdash; {withCookieNames(t("privacy.preferences"))}</li>
-        <li><strong>Route queries</strong> &mdash; When you plan a route, origin/destination coordinates are sent to our server to compute the route and find nearby stations. We do not log these queries or associate them with any identity.</li>
-        <li><strong>Mobile apps</strong> &mdash; The Pumperly apps for iPhone and Android show this website. With your permission they read your device location and pass it to the page, as a browser would. The iPhone home screen widget sends your location, rounded to about 110 m, to our stations API to find the stations near you, and keeps your chosen fuel and that rounded position on your device only. The apps have no accounts or ads. Their webview counts visits as described below.</li>
+        <li><strong>{t("privacy.routesTitle")}</strong> &mdash; {t("privacy.routes")}</li>
+        <li><strong>{t("privacy.mobileTitle")}</strong> &mdash; {t("privacy.mobile")}</li>
       </ul>
 
-      <h3>Website analytics</h3>
-      <p>The Pumperly-hosted site uses self-hosted Umami to count visits without cookies. It excludes URL query strings and fragments from page records. Umami processes the IP address that comes with the web request to count visits. Its analytics records do not store the raw address.</p>
+      <h3>{t("privacy.analyticsTitle")}</h3>
+      <p>{t("privacy.analytics")}</p>
 
       <h3>{t("privacy.cookiesTitle")}</h3>
       <p>{withCookieNames(t("privacy.cookies"))}</p>
 
-      <h3>Data we do NOT collect</h3>
+      <h3>{t("privacy.excludedTitle")}</h3>
       <ul>
-        <li>We do not use tracking cookies, analytics cookies, or third-party cookies.</li>
-        <li>We do not require accounts, logins, or registration.</li>
-        <li>The visit counter does not collect names or email addresses.</li>
+        <li>{t("privacy.tracking")}</li>
+        <li>{t("privacy.accounts")}</li>
+        <li>{t("privacy.names")}</li>
       </ul>
 
-      <h3>Third-party services</h3>
+      <h3>{t("privacy.servicesTitle")}</h3>
       <ul>
-        <li><strong>Map tiles</strong> &mdash; Served via OpenStreetMap-based tile servers. Your browser downloads tiles directly; the tile server may see your IP address per standard HTTP.</li>
+        <li><strong>{t("privacy.tilesTitle")}</strong> &mdash; {t("privacy.tiles")}</li>
         <li><strong>{t("privacy.geocodingTitle")}</strong> &mdash; {t("privacy.geocoding")}</li>
       </ul>
 
       <h3>{t("privacy.retentionTitle")}</h3>
       <p>{t("privacy.retention")}</p>
 
-      <h3>Your rights</h3>
-      <p>Under GDPR and applicable law, you have the right to access, rectify, and delete your personal data. To ask about your data, contact us at support@pumperly.com.</p>
+      <h3>{t("privacy.rightsTitle")}</h3>
+      <p>{t("privacy.rights")}</p>
     </>
   );
 }
