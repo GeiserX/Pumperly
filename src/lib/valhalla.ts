@@ -140,11 +140,12 @@ interface ValhallaTrip {
   summary: { length: number; time: number };
 }
 
-/** Safely parse a fetch Response body as JSON, returning null on any failure. */
+/** Treat unreadable JSON as a missing result, but preserve cancellation. */
 async function parseJsonSafe(res: Response): Promise<unknown> {
   try {
     return await res.json();
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") throw error;
     // Non-JSON body (e.g. HTML error page during Valhalla warmup)
     return null;
   }
