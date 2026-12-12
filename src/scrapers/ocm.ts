@@ -1,3 +1,5 @@
+import { PrismaPg } from "@prisma/adapter-pg";
+import type { PoolClient } from "pg";
 import { z } from "zod";
 import { BaseScraper, maxSanePowerKw, type FetchResult, type RawStation, type ScraperResult } from "./base";
 
@@ -343,6 +345,30 @@ export class OCMScraper extends BaseScraper {
   }
 
   async run(): Promise<ScraperResult> {
+    // The CLI and scheduler can overlap across processes. A confirmation of
+    // an unchanged charger leaves no timestamp for an older sweep to see.
+    // Hold a session lock through cleanup without keeping a transaction open
+    // during the fetch. Sweep on that session so a lost lock cannot delete.
+    const start = Date.now();
+    const adapter = await new PrismaPg({ connectionString: process.env.DATABASE_URL! }).connect();
+    let session: PoolClient | undefined;
+    try {
+      session = await adapter.underlyingDriver().connect();
+      session.on("error", (err) => console.error(`[ocm] ${this.country}: lost refresh session`, err.message));
+      await session.query("SELECT pg_advisory_lock(hashtext('pumperly:ocm'), hashtext($1))", [this.country]);
+      return await this.runLocked(session);
+    } catch (err) {
+      return {
+        country: this.country, source: this.source, stationsUpserted: 0, pricesUpserted: 0,
+        durationMs: Date.now() - start, errors: [`Refresh: ${err instanceof Error ? err.message : String(err)}`],
+      };
+    } finally {
+      session?.release(true); // Closing the connection releases its advisory lock.
+      await adapter.dispose();
+    }
+  }
+
+  private async runLocked(session: PoolClient): Promise<ScraperResult> {
     const result = await super.run();
     if (result.incomplete || result.errors.length) return result;
 
@@ -355,7 +381,7 @@ export class OCMScraper extends BaseScraper {
         maxRemovalShare: 0.05,
         runDurationMs: result.durationMs,
         label: "OpenChargeMap",
-      });
+      }, session);
       result.incomplete = !swept;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

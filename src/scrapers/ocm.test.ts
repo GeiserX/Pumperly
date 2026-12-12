@@ -312,6 +312,7 @@ describe("OCMScraper", () => {
     });
 
     async function pipeline(total: number, removed = 1, listed?: number) {
+      const { PrismaPg } = await import("@prisma/adapter-pg");
       const { PrismaClient } = await import("../generated/prisma/client");
       const { OCMScraper } = await import("./ocm");
       const query = vi.fn(async (sql: string, ...params: unknown[]) => {
@@ -319,6 +320,19 @@ describe("OCMScraper", () => {
         if (sql.includes("DELETE FROM stations")) return [{ count: BigInt(removed) }];
         return [{ count: BigInt(listed ?? (params[2] as string[]).length), total: BigInt(total) }];
       });
+      const release = vi.fn();
+      const sessionQuery = vi.fn(async (sql: string, params: unknown[]) => {
+        if (sql.includes("pg_advisory_lock")) return { rows: [] };
+        return { rows: await query(sql, ...params) };
+      });
+      vi.mocked(PrismaPg).mockImplementation(function () {
+        return {
+          connect: async () => ({
+            underlyingDriver: () => ({ connect: async () => ({ query: sessionQuery, release, on: vi.fn() }) }),
+            dispose: vi.fn(),
+          }),
+        };
+      } as never);
       vi.mocked(PrismaClient).mockImplementation(function () {
         return {
           $executeRawUnsafe: vi.fn(),
@@ -330,8 +344,18 @@ describe("OCMScraper", () => {
       } as never);
       const result = await new OCMScraper("XX").run();
       const deletes = query.mock.calls.filter(([sql]) => sql.includes("DELETE FROM stations"));
-      return { result, deletes };
+      return { result, deletes, sessionQuery, release };
     }
+
+    it("holds the country lock from before fetch through the delete on the same session", async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json(cappedPois.slice(0, 2)));
+      const { sessionQuery, release } = await pipeline(3);
+      expect(sessionQuery).toHaveBeenNthCalledWith(1, expect.stringMatching(/pg_advisory_lock.*ocm/i), ["XX"]);
+      expect(sessionQuery).toHaveBeenCalledBefore(vi.mocked(fetch));
+      expect(sessionQuery).toHaveBeenLastCalledWith(expect.stringContaining("DELETE FROM stations"), expect.any(Array));
+      expect(sessionQuery.mock.invocationCallOrder.at(-1)).toBeLessThan(release.mock.invocationCallOrder[0]);
+      expect(release).toHaveBeenCalledWith(true);
+    });
 
     it("sweeps only this country's missing OCM chargers after a complete refresh", async () => {
       vi.mocked(fetch).mockResolvedValueOnce(Response.json(cappedPois.slice(0, 4)));
@@ -372,7 +396,8 @@ describe("OCMScraper", () => {
     it.each(["truncated", "failed"])("never sweeps after a %s traversal", async (mode) => {
       vi.stubEnv("PUMPERLY_OCM_MAX_REQUESTS", mode === "truncated" ? "1" : "2");
       vi.mocked(fetch).mockResolvedValueOnce(Response.json(cappedPois)).mockRejectedValueOnce(new Error("tile failed"));
-      const { result, deletes } = await pipeline(5001);
+      const { result, deletes, release } = await pipeline(5001);
+      expect(release).toHaveBeenCalledWith(true);
       if (mode === "truncated") expect(result.incomplete).toBe(true);
       else expect(result.errors.join()).toMatch(/tile failed/i);
       expect(deletes).toHaveLength(0);
