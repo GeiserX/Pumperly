@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { Client } from "pg";
+import { AustriaScraper } from "./austria";
+import { OCMScraper } from "./ocm";
 import { UKScraper } from "./uk";
 import { OcpdbScraper } from "./ocpdb";
 import { BaseScraper, stationUpsertSql, type RawFuelPrice, type RawStation } from "./base";
@@ -442,6 +444,30 @@ d("BaseScraper write-on-change (integration)", () => {
       `SELECT external_id FROM stations WHERE external_id LIKE 'kp-%' ORDER BY 1`,
     );
     expect(after.rows.map((r) => r.external_id)).toEqual(["kp-st-0", "kp-st-2"]);
+  });
+
+  it("retains the UUID of an unpriced Austrian fuel station through an EV refresh", async () => {
+    const fuel = new AustriaScraper();
+    const stations = [station("at-a", 1), station("at-b", 2)];
+    const prices: RawFuelPrice[] = stations.map((s) => ({
+      stationExternalId: s.externalId, fuelType: "B7", price: 1.5, currency: "EUR",
+    }));
+    vi.spyOn(fuel, "fetch")
+      .mockResolvedValueOnce({ stations, prices })
+      .mockResolvedValueOnce({ stations, prices: prices.slice(1) });
+    const lookup = () => client.query("SELECT id FROM stations WHERE country = 'AT' AND external_id = 'at-a'");
+    expect((await fuel.run()).errors).toEqual([]);
+    const before = await lookup();
+    expect(before.rows).toHaveLength(1);
+    expect((await fuel.run()).errors).toEqual([]);
+    expect((await shown(fuel.source)).map((row) => row.key)).toEqual(["at-b/B7"]);
+
+    const ev = new OCMScraper("AT");
+    vi.spyOn(ev, "fetch").mockResolvedValueOnce({
+      stations: [station("ocm-1", 3, { stationType: "ev_charger" })], prices: [],
+    });
+    expect((await ev.run()).errors).toEqual([]);
+    expect((await lookup()).rows).toEqual(before.rows);
   });
 
   it("rewrites a station only when its content or position changed", async () => {
