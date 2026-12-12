@@ -29,10 +29,15 @@ interface NearbyCheapestProps {
  * The cheapest stations around the user for the chosen fuel, without a route.
  * Each row names the station, its town, how far it is and its price.
  */
-export function NearbyCheapest({ userLocation, selectedFuel, onFlyTo, onLoaded }: NearbyCheapestProps) {
+export function NearbyCheapest(props: NearbyCheapestProps) {
+  // A new fuel starts with no rows, error or pending map report.
+  return <NearbyResults key={props.selectedFuel} {...props} />;
+}
+
+function NearbyResults({ userLocation, selectedFuel, onFlyTo, onLoaded }: NearbyCheapestProps) {
   const { t } = useI18n();
   const { formatPrice, currency, rates, ratesSettled } = useCurrency();
-  const [loaded, setLoaded] = useState<StationsGeoJSONCollection | null>(null);
+  const [loaded, setLoaded] = useState<StationsGeoJSONCollection | null>();
   // Latest callback for the fetch callback and the report below, without
   // making it a dependency of either.
   const onLoadedRef = useRef(onLoaded);
@@ -52,9 +57,11 @@ export function NearbyCheapest({ userLocation, selectedFuel, onFlyTo, onLoaded }
     const params = new URLSearchParams({ lat, lon, radius_km: String(RADIUS_KM), fuel: selectedFuel, sort: "price", limit: String(FETCH_LIMIT) });
     fetch(`/api/stations/nearest?${params}`, { signal: controller.signal })
       .then((res) => (res.ok ? (res.json() as Promise<StationsGeoJSONCollection>) : Promise.reject(new Error(`HTTP ${res.status}`))))
-      .then((data) => setLoaded(data))
-      .catch((err) => {
-        if (err instanceof DOMException && err.name === "AbortError") return;
+      .then((data) => {
+        if (!controller.signal.aborted) setLoaded(data);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
         setLoaded(null);
         onLoadedRef.current?.([]);
       });
@@ -88,6 +95,9 @@ export function NearbyCheapest({ userLocation, selectedFuel, onFlyTo, onLoaded }
     report();
   }, [loaded, rows, needsRates, ratesSettled]);
 
+  if (loaded === null) {
+    return <p role="alert" className="mt-2 rounded-xl bg-white px-4 py-2 text-xs text-red-700 dark:bg-gray-900 dark:text-red-300">{t("map.loadError")}</p>;
+  }
   if (!loaded) return null;
 
   return (

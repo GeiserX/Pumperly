@@ -17,11 +17,11 @@ const fakeMap = {
   getCenter: () => ({ lng: -3.7, lat: 40.415 }),
 };
 vi.mock("react-map-gl/maplibre", () => ({
-  default: forwardRef(function FakeMap({ children, onLoad }: { children?: ReactNode; onLoad?: () => void }, ref) {
+  default: forwardRef(function FakeMap({ children, onLoad, onMoveEnd }: { onMoveEnd?: () => void; children?: ReactNode; onLoad?: () => void }, ref) {
     useImperativeHandle(ref, () => fakeMap);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect(() => { onLoad?.(); }, []);
-    return <div data-testid="map">{children}</div>;
+    return <div data-testid="map" onClick={onMoveEnd}>{children}</div>;
   }),
   Marker: ({ children }: { children?: ReactNode }) => <>{children}</>,
 }));
@@ -73,11 +73,11 @@ describe("MapView station status", () => {
     bbox: [-3.7, 40.41, -3.6, 40.5],
   } as Route;
 
-  function mapView(routes: Route[] | null, priceFilterTarget?: HTMLDivElement | null) {
+  function mapView(routes: Route[] | null, priceFilterTarget?: HTMLDivElement | null, fuel: "B7" | "E5" = "B7") {
     return (
       <MapView
         priceFilterTarget={priceFilterTarget}
-        selectedFuel="B7"
+        selectedFuel={fuel}
         center={[-3.7, 40.415]}
         zoom={14}
         clusterStations={false}
@@ -96,6 +96,22 @@ describe("MapView station status", () => {
   const pending = () => new Promise<Response>(() => {});
 
   afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("cancels a pending pan when switching fuel", () => {
+    vi.useFakeTimers();
+    try {
+      const request = vi.fn<(url: string) => Promise<Response>>(pending);
+      vi.stubGlobal("fetch", request);
+      const { rerender } = render(mapView(null));
+      fireEvent.click(screen.getByTestId("map"));
+      request.mockClear();
+      rerender(mapView(null, null, "E5"));
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(request.mock.calls.map(([url]) => url)).toEqual([expect.stringContaining("fuel=E5")]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("places the price filter above peek and in the scroll area when expanded", () => {
     vi.stubGlobal("innerWidth", 390);
