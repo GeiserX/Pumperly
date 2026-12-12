@@ -96,8 +96,8 @@ All Open Charge Map scrapers share one rate limit on Open Charge Map's side, so 
 
 The scrapers read these values once, when the app starts. A value that is not a number, or is out of range, falls back to the default.
 
-!!! note "Chargers removed from Open Charge Map stay on the map"
-    The shared scraper pipeline only deletes fuel stations that lost their prices. It never deletes EV chargers. A charger that disappears from Open Charge Map keeps its pin in Pumperly. The only runs that delete Open Charge Map rows are the Spanish and German handovers described below.
+!!! note "When a charger disappears from Open Charge Map"
+    A complete traversal can remove missing Open Charge Map chargers in that country. The scraper skips cleanup if more than 5% are missing, with an allowance of one charger in small countries. It keeps recent writes and any charger whose ID is readable even if its details are malformed. Missing IDs or an unfinished traversal block cleanup.
 
 ## Mapa REVE, Spain {#mapa-reve}
 

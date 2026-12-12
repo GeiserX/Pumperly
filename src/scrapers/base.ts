@@ -33,6 +33,8 @@ export interface FetchResult {
   prices: RawFuelPrice[];
   /** False when a missing row may just be part of a failed upstream request. */
   complete?: boolean;
+  /** Known IDs to retain when individual records could not be read. */
+  keepExternalIds?: string[];
 }
 
 export interface RawStation {
@@ -102,8 +104,8 @@ export interface EvSweepOptions {
   retirePrefixes: string[];
   /** Fewer of this run's stations found in the database than this, and nothing is deleted. */
   minStations: number;
-  /** Minimum fraction of stored own rows listed, rounded down for small countries. */
-  minCoverage?: number;
+  /** Skip cleanup above this missing share, allowing one removal in small countries. */
+  maxMissingShare?: number;
   /** How long the run took. Rows written within it plus a margin are never swept (see sweepEvRows). */
   runDurationMs: number;
   /** For the log lines, e.g. "the register". */
@@ -409,7 +411,7 @@ export abstract class BaseScraper {
         `[${this.source}] Fetching data for ${this.country} ...`,
       );
 
-      const { stations, prices, complete = true } = await this.fetch();
+      const { stations, prices, complete = true, keepExternalIds = [] } = await this.fetch();
       if (!complete) {
         errors.push("Incomplete fetch: keeping missing prices and stations");
       }
@@ -504,7 +506,7 @@ export abstract class BaseScraper {
         }
       }
       const canDelete = complete && !stationBatchFailed;
-      if (canDelete) this.lastRunExternalIds = filteredStations.map((s) => s.externalId);
+      if (canDelete) this.lastRunExternalIds = filteredStations.map((s) => s.externalId).concat(keepExternalIds);
 
       console.log(
         `[${this.source}] Stations: ${stationsUpserted} listed, ${stationsWritten} inserted or changed`,
@@ -712,7 +714,7 @@ export abstract class BaseScraper {
 
       // unnest() of a bound array: Postgres knows its length, so both
       // statements plan as hash joins, never a nested loop over 74k ids.
-      const total = opts.minCoverage == null ? "" : `,
+      const total = opts.maxMissingShare == null ? "" : `,
         (SELECT count(*) FROM stations
          WHERE country = $1 AND station_type = 'ev_charger' AND external_id LIKE $2) AS total`;
       const counts: Array<{ count: bigint; total?: bigint }> = await prisma.$queryRawUnsafe(
@@ -725,7 +727,8 @@ export abstract class BaseScraper {
         listed,
       );
       const refreshed = Number(counts[0]?.count ?? 0);
-      const coverageFloor = Math.floor(Number(counts[0]?.total ?? 0) * (opts.minCoverage ?? 0));
+      const stored = Number(counts[0]?.total ?? 0);
+      const coverageFloor = stored - Math.max(1, Math.floor(stored * (opts.maxMissingShare ?? 1)));
       const floor = Math.max(opts.minStations, coverageFloor);
       if (refreshed < floor) {
         console.warn(
