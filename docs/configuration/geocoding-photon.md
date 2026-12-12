@@ -76,8 +76,15 @@ services:
             zstd -dc "/photon/$$r.jsonl.zst" >> /photon/all.jsonl
             rm "/photon/$$r.jsonl.zst"
           done
+          test -s all.jsonl
           java -Xmx4g -jar /photon/photon.jar import \
-            -import-file /photon/all.jsonl -languages "$$LANGS"
+            -import-file /photon/all.jsonl -languages "$$LANGS" 2>&1 |
+            awk '
+              { print; fflush() }
+              /ERROR|FATAL|Exception|[Ee]rror[ :]/ { failed = 1 }
+              END { exit (NR == 0 || failed) }
+            '
+          test -n "$$(find photon_data -type f -name 'segments_*' -size +0c -print -quit)"
           rm /photon/all.jsonl
           touch /photon/.import_complete
         fi
@@ -101,7 +108,7 @@ What the script does on the first start:
 
 1. Installs `wget` and `zstd` and downloads the Photon 1.0.1 release file.
 2. Downloads each region's dump, unpacks it and appends it to one file, `all.jsonl`.
-3. Imports that one file in a single run, then deletes it.
+3. Imports that one file in a single run. Photon 1.0.1 can log an I/O error and exit successfully. The pipeline checks the exit status and both output streams for errors, then checks for a nonempty Lucene commit file before deleting the dump.
 4. Writes `.import_complete`, so later starts skip straight to serving.
 5. Starts the server on port 2322, listening on every interface of the container.
 
@@ -186,14 +193,21 @@ photon:
           zstd -dc "$r.jsonl.zst" >> all.jsonl
           rm "$r.jsonl.zst"
         done
-        java -Xmx4g -jar photon.jar import -import-file all.jsonl -languages "$LANGS"
+        test -s all.jsonl
+        java -Xmx4g -jar photon.jar import -import-file all.jsonl -languages "$LANGS" 2>&1 |
+          awk '
+            { print; fflush() }
+            /ERROR|FATAL|Exception|[Ee]rror[ :]/ { failed = 1 }
+            END { exit (NR == 0 || failed) }
+          '
+        test -n "$(find photon_data -type f -name 'segments_*' -size +0c -print -quit)"
         rm all.jsonl
         touch "$marker"
       fi
       exec java -jar photon.jar serve -languages "$LANGS" -listen-ip 0.0.0.0
 ```
 
-Keep persistence enabled to reuse the index. Without it, each new pod imports the data again. Allow room for the unpacked dumps in the pod's temporary storage. To use a Photon server you already run, leave `photon.enabled` off and set `externalServices.photonUrl`. [Run on Kubernetes with Helm](../getting-started/kubernetes.md) covers the rest of the chart.
+The same import checks as in Compose run before the marker is written. Keep persistence enabled to reuse the index. Without it, each new pod imports the data again. Allow room for the unpacked dumps in the pod's temporary storage. To use a Photon server you already run, leave `photon.enabled` off and set `externalServices.photonUrl`. [Run on Kubernetes with Helm](../getting-started/kubernetes.md) covers the rest of the chart.
 
 ## Checking that search works {#checking-that-search-works}
 
