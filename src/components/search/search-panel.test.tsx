@@ -504,6 +504,32 @@ describe("SearchPanel — route sheet summary and retry", () => {
     expect(summary.parentElement).not.toHaveClass("flex");
   });
 
+  it("drops the preview from the fields and shared route when retrying a failed fuel change", async () => {
+    stubViewport(false);
+    const user = userEvent.setup();
+    const onRoute = vi.fn();
+    const onClearStationLeg = vi.fn();
+    const via: [number, number][] = [[-3, 40]];
+    const rerender = renderPanel({
+      routes: [ROUTE], initialRoute: { ...INITIAL, via }, onRoute, onClearStationLeg, selectedFuel: "B7",
+      primaryStations: { ...EMPTY, features: [station("a", "Station A", 1.5)] },
+    });
+    rerender({ selectedStationId: "a" });
+    rerender({ selectedStationId: "a", selectedFuel: "E5", primaryStations: EMPTY, stationsError: true });
+    expect(screen.getByDisplayValue("Station A")).toBeInTheDocument();
+    expect(new URLSearchParams(window.location.search).getAll("via")).toHaveLength(2);
+    onClearStationLeg.mockClear();
+
+    await user.click(screen.getByRole("button", { name: "common.retry" }));
+    expect(onRoute).toHaveBeenLastCalledWith(INITIAL.from, INITIAL.to, via, undefined);
+    expect(screen.queryByDisplayValue("Station A")).not.toBeInTheDocument();
+    expect(onClearStationLeg).toHaveBeenCalled();
+    expect(screen.getAllByPlaceholderText("search.waypoint...")).toHaveLength(1);
+    expect(new URLSearchParams(window.location.search).getAll("via")).toEqual(["40,-3"]);
+    await user.click(screen.getByText("popup.copyLink"));
+    expect(await navigator.clipboard.readText()).toBe(window.location.href);
+  });
+
   it("offers Retry after stations fail to load, and Retry routes again", async () => {
     const user = userEvent.setup();
     stubViewport(true);

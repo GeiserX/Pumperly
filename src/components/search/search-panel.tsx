@@ -186,9 +186,12 @@ export function SearchPanel({
   // the corridor stations. The station-leg preview is not part of the route.
   const retryRoute = useCallback(() => {
     if (!origin || !destination) return;
+    const manualStops = waypoints.filter((wp) => !wp.isStationLeg);
+    if (manualStops.length !== waypoints.length) setWaypoints(manualStops);
+    if (selectedStationId != null) onClearStationLeg?.();
     setPhase("route");
-    calculateRoute(origin, destination, waypoints.filter((wp) => !wp.isStationLeg));
-  }, [origin, destination, waypoints, calculateRoute]);
+    calculateRoute(origin, destination, manualStops);
+  }, [origin, destination, waypoints, selectedStationId, onClearStationLeg, calculateRoute]);
 
   // "My location" handler — triggers geolocation and sets it as the origin.
   // In the destination-first flow, if a destination is already set we route
