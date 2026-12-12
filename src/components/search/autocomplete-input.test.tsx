@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef, useState } from "react";
 import { AutocompleteInput, type AutocompleteRef } from "./autocomplete-input";
@@ -61,6 +61,24 @@ describe("AutocompleteInput — dropdown closes on selection", () => {
     await user.keyboard("{ArrowDown}{Enter}");
     expect(onLocationSelect).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("My location")).not.toBeInTheDocument();
+  });
+
+  it("leaves navigation and confirmation to the IME during composition", async () => {
+    const user = userEvent.setup();
+    const onLocationSelect = vi.fn();
+    render(<Harness withLocation onLocationSelect={onLocationSelect} />);
+    const input = screen.getByPlaceholderText("dest");
+    await user.type(input, "あ");
+    fireEvent.keyDown(input, { key: "ArrowDown", isComposing: true });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(onLocationSelect).not.toHaveBeenCalled();
+    expect(input).toHaveFocus();
+    expect(screen.queryByRole("option", { selected: true })).toBeNull();
+    await user.keyboard("{ArrowDown}");
+    expect(fireEvent.keyDown(input, { key: "Enter", isComposing: true })).toBe(true);
+    expect(onLocationSelect).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    expect(onLocationSelect).toHaveBeenCalledTimes(1);
   });
 
   it("navigates between My location and results and closes both on selection", async () => {

@@ -208,6 +208,8 @@ export const AutocompleteInput = forwardRef<AutocompleteRef, AutocompleteInputPr
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      if (e.nativeEvent.isComposing) return;
+
       if (e.key === "Enter") {
         e.preventDefault();
         if (showLocation && activeOption === 0) {
