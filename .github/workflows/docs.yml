@@ -31,6 +31,7 @@ on:
       - 'overrides/**'
       - '.github/workflows/docs.yml'
       - '.github/scripts/site-check.py'
+      - '.github/scripts/check-published-image.sh'
       # Files the pages include word for word with pymdownx.snippets. A
       # change to one must rebuild the site, and a rename must fail the build.
       - 'docker/docker-compose.yml'
@@ -123,21 +124,7 @@ jobs:
           PUBLISHED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           version=$(awk '/^  image: drumsergio\/pumperly:/ {split($2, a, ":"); print a[2]}' docker/docker-compose.yml)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          if ! sha=$(git rev-parse --verify -q "refs/tags/v$version^{commit}"); then
-            echo "Waiting for v$version to be tagged."
-            exit 0
-          fi
-          if [[ "$sha" != "$PUBLISHED_SHA" ]]; then
-            runs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/docker-publish.yml/runs" \
-              -f event=push -f status=success -f head_sha="$sha" --jq '.total_count')
-            [[ "$runs" =~ ^[0-9]+$ ]]
-            if [[ "$runs" == 0 ]]; then
-              echo "Waiting for Docker Publish for v$version."
-              exit 0
-            fi
-          fi
-          echo "published=true" >> "$GITHUB_OUTPUT"
+          bash .github/scripts/check-published-image.sh "$version"
 
   deploy:
     if: >-

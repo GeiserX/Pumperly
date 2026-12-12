@@ -7,6 +7,7 @@ on:
     paths:
       - 'charts/pumperly/**'
       - '.github/workflows/release-chart.yml'
+      - '.github/scripts/check-published-image.sh'
   workflow_run:
     workflows: [Docker Publish]
     types: [completed]
@@ -33,6 +34,7 @@ jobs:
        github.event.workflow_run.conclusion == 'success')
     permissions:
       contents: write
+      actions: read
     runs-on: ubuntu-latest
     # gh-pages also serves the docs site (docs.yml). Both workflows take this
     # lock so they never push to the branch at the same time.
@@ -47,12 +49,24 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # A chart edit or manual run can pick up a bump before its image exists.
+      # Docker completions already check out the successfully published commit.
+      - name: Check that Docker Publish succeeded for the chart's appVersion
+        id: image
+        if: github.event_name != 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(ruby -ryaml -e 'puts YAML.safe_load(File.read(ARGV[0])).fetch("appVersion")' charts/pumperly/Chart.yaml)
+          bash .github/scripts/check-published-image.sh "$version"
+
       - name: Configure Git
         run: |
           git config user.name "$GITHUB_ACTOR"
           git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
 
       - name: Run chart-releaser
+        if: github.event_name == 'workflow_run' || steps.image.outputs.published == 'true'
         uses: helm/chart-releaser-action@92c6b97fa9f664492a2592e0d1d80bc6bf378957 # v1.9.0
         with:
           charts_dir: charts
