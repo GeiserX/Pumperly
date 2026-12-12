@@ -50,6 +50,36 @@ interface CMAResponse {
   stations: CMAStation[];
 }
 
+const london = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London", dateStyle: "short", timeStyle: "medium", hourCycle: "h23",
+});
+
+function retailerTime(value: string): Date | null {
+  const raw = value?.trim();
+  if (!raw) return null;
+  // Some retailers send ISO dates or an explicit offset instead.
+  if (/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.test(raw)) {
+    const day = raw.slice(0, 10);
+    const midnight = new Date(day);
+    if (!Number.isFinite(midnight.getTime()) || !midnight.toISOString().startsWith(day)) return null;
+    const date = new Date(raw);
+    return Number.isFinite(date.getTime()) ? date : null;
+  }
+
+  const local = raw.length === 10 ? raw + " 00:00:00" : raw;
+  const match = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})$/.exec(local);
+  if (!match) return null;
+  const [, day, month, year, hour, minute, second] = match.map(Number);
+  const wallTime = Date.UTC(year, month - 1, day, hour, minute, second);
+  // Round-trip both UK offsets. Reject impossible dates and the spring
+  // gap, and prefer the earlier instant during the repeated autumn hour.
+  for (const offset of [3_600_000, 0]) {
+    const candidate = new Date(wallTime - offset);
+    if (london.format(candidate).replace(/\D/g, "") === local.replace(/\D/g, "")) return candidate;
+  }
+  return null;
+}
+
 export class UKScraper extends BaseScraper {
   readonly country = "GB";
   readonly source = "cma";
@@ -80,6 +110,12 @@ export class UKScraper extends BaseScraper {
           continue;
         }
 
+        const reportedAt = retailerTime(data.last_updated);
+        if (!reportedAt) {
+          console.warn(`[${this.source}] ${retailer.name}: invalid last_updated`);
+          complete = false;
+          continue;
+        }
         const before = prices.length;
         for (const s of data.stations) {
           const lat = typeof s.location.latitude === "string"
@@ -119,6 +155,7 @@ export class UKScraper extends BaseScraper {
               fuelType,
               price: pence / 100, // convert pence to pounds per litre
               currency: "GBP",
+              reportedAt,
             });
           }
         }

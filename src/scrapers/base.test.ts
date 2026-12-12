@@ -388,6 +388,16 @@ describe("BaseScraper.run()", () => {
     expect(markParams()).toEqual(["XX", "test_source", true]); // dated: marker NULL
   });
 
+  it("clears an old confirmation when a partial run supplies upstream timestamps", async () => {
+    scraper.complete = false;
+    scraper.mockStations = [makeStation("s1")];
+    scraper.mockPrices = [{ ...makePrice("s1", "E10", 1.5, "GBP"), reportedAt: new Date("2026-05-01T09:00:00Z") }];
+    mockQueryRawUnsafe.mockResolvedValueOnce([{ id: "uuid-1", external_id: "s1" }]);
+    await scraper.run();
+    expect(syncPayload()[0].reported_at).toBe("2026-05-01T09:00:00.000Z");
+    expect(markParams()).toEqual(["XX", "test_source", true]);
+  });
+
   it("flags a run that mixes dated and undated prices", async () => {
     scraper.mockStations = [makeStation("s1")];
     scraper.mockPrices = [
