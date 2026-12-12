@@ -16,6 +16,22 @@ describe("GreeceScraper", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([200, 429])("retries the same cell once after a 429 and uses the retry status %i", async (status) => {
+    const { GreeceScraper } = await import("./greece");
+    const limited = () => new Response(null, { status: 429 });
+    const ok = () => new Response("<data/>");
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(limited())
+      .mockResolvedValueOnce(status === 429 ? limited() : ok())
+      .mockImplementation(async () => ok());
+
+    const { complete } = await new GreeceScraper().fetch();
+    const [first, retry, next] = vi.mocked(fetch).mock.calls;
+    expect(retry[0]).toBe(first[0]);
+    expect(next[0]).not.toBe(first[0]);
+    expect(complete).toBe(status === 200);
+  });
+
   it("flags a missing grid response even when other cells answer", async () => {
     const { GreeceScraper } = await import("./greece");
     vi.mocked(fetch)

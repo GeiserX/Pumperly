@@ -73,7 +73,7 @@ export class IrelandScraper extends BaseScraper {
       const url = `${BASE_URL}?lat=${lat}&lng=${lon}&radius=20`;
 
       try {
-        const res = await fetch(url, {
+        const request = () => fetch(url, {
           headers: {
             Accept: "application/json",
             "User-Agent": "Mozilla/5.0 (compatible; Pumperly/1.0)",
@@ -82,12 +82,14 @@ export class IrelandScraper extends BaseScraper {
           signal: AbortSignal.timeout(15_000),
         });
 
+        let res = await request();
+        if (res.status === 429) {
+          await res.body?.cancel().catch(() => {});
+          await new Promise((r) => setTimeout(r, 5_000));
+          res = await request();
+        }
         if (!res.ok) {
           complete = false;
-          if (res.status === 429) {
-            await new Promise((r) => setTimeout(r, 5_000));
-            continue;
-          }
           continue;
         }
 
