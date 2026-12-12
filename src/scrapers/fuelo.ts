@@ -217,7 +217,7 @@ function parseInfoWindow(
   address: string;
   city: string;
   prices: Array<{ fuelType: FuelType; price: number; currency: string }>;
-} | null {
+} {
   // Extract name from <h4>...</h4>
   const nameMatch = html.match(/<h4>([^<]+)<\/h4>/);
   const name = nameMatch?.[1]?.trim() || "";
@@ -280,7 +280,7 @@ export async function fetchFueloCountry(
   const stations: RawStation[] = [];
   const prices: RawFuelPrice[] = [];
   let fetched = 0;
-  let errors = 0;
+  const failedStationIds: string[] = [];
 
   // Derive brand from fuelo.net logo field
   const brandFromLogo = (logo: string): string | null => {
@@ -347,6 +347,7 @@ export async function fetchFueloCountry(
   const baseInfoUrl = `https://${config.subdomain}.fuelo.net/ajax/get_infowindow_content`;
 
   for (const s of stationList) {
+    const externalId = `fuelo_${s.id}`;
     try {
       const res = await fetch(`${baseInfoUrl}/${s.id}?lang=en`, {
         headers: {
@@ -357,23 +358,22 @@ export async function fetchFueloCountry(
       });
 
       if (!res.ok) {
-        errors++;
+        failedStationIds.push(externalId);
         continue;
       }
 
       const data: FueloInfoResponse = await res.json();
       if (data.status !== "OK" || !data.text) {
-        errors++;
+        failedStationIds.push(externalId);
         continue;
       }
 
       const parsed = parseInfoWindow(data.text, config.currency);
-      if (!parsed || parsed.prices.length === 0) {
-        errors++;
+      if (!parsed.prices.length) {
+        // A recognizable station window can legitimately list no prices.
+        if (!parsed.name && !parsed.city) failedStationIds.push(externalId);
         continue;
       }
-
-      const externalId = `fuelo_${s.id}`;
 
       // Bounding box filter (station coords from the list call)
       if (
@@ -406,13 +406,13 @@ export async function fetchFueloCountry(
         });
       }
     } catch {
-      errors++;
+      failedStationIds.push(externalId);
     }
 
     fetched++;
     if (fetched % 100 === 0) {
       console.log(
-        `[${source}] Progress: ${fetched}/${stationList.length} stations fetched (${stations.length} valid, ${errors} errors)`,
+        `[${source}] Progress: ${fetched}/${stationList.length} stations fetched (${stations.length} valid, ${failedStationIds.length} errors)`,
       );
     }
 
@@ -423,8 +423,11 @@ export async function fetchFueloCountry(
   }
 
   console.log(
-    `[${source}] Completed: ${stations.length} stations, ${prices.length} prices (${errors} fetch errors)`,
+    `[${source}] Completed: ${stations.length} stations, ${prices.length} prices (${failedStationIds.length} fetch errors)`,
   );
 
-  return { stations, prices, complete: complete && errors === 0 };
+  return {
+    stations, prices, complete: complete && failedStationIds.length === 0,
+    failedStationIds: complete ? failedStationIds : undefined,
+  };
 }

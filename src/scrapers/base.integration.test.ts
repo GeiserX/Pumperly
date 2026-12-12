@@ -20,13 +20,15 @@ const d = hasDocker ? describe : describe.skip;
 
 const COUNTRY = "XX";
 const MIGRATIONS = resolve(__dirname, "../../prisma/migrations");
-const NEW_MIGRATION = "20261125000000_write_on_change";
+const NEW_MIGRATION = "20261212000000_partial_price_confirmation";
 
 class FakeScraper extends BaseScraper {
   readonly country = COUNTRY;
   readonly source: string;
   stations: RawStation[] = [];
   prices: RawFuelPrice[] = [];
+  complete = true;
+  failedStationIds?: string[];
 
   constructor(source: string) {
     super();
@@ -34,7 +36,10 @@ class FakeScraper extends BaseScraper {
   }
 
   async fetch() {
-    return { stations: this.stations, prices: this.prices };
+    return {
+      stations: this.stations, prices: this.prices,
+      complete: this.complete, failedStationIds: this.failedStationIds,
+    };
   }
 }
 
@@ -127,7 +132,7 @@ d("BaseScraper write-on-change (integration)", () => {
               GREATEST(fp.reported_at, ps.confirmed_at) AS shown
        FROM fuel_prices fp
        JOIN stations s ON s.id = fp.station_id
-       LEFT JOIN price_sources ps ON ps.country = s.country AND ps.source = fp.source
+       LEFT JOIN price_sources ps ON ps.country = s.country AND ps.source = fp.source AND fp.use_source_time
        WHERE fp.source = $1 ORDER BY 1`,
       [source],
     );
@@ -545,12 +550,49 @@ d("BaseScraper write-on-change (integration)", () => {
     ];
     await scraper.run();
     await client.query(`UPDATE fuel_prices SET reported_at = '2026-01-01T00:00:00Z' WHERE source = 'mixed' AND fuel_type = 'E5'`);
+    const before = await rowVersions("fuel_prices");
     await scraper.run();
-    expect(await marker("mixed")).toBeNull();
+    expect(changedRows(before, await rowVersions("fuel_prices"))).toEqual({ written: [], removed: [] });
+    expect(await marker("mixed")).toBeInstanceOf(Date);
     const view = await shown("mixed");
     expect(view[0].shown.toISOString()).toBe(at.toISOString()); // B7, dated upstream
-    // E5, undated: rewritten with this run's time, as before this change.
+    // E5 follows the marker without a row rewrite.
     expect(view[1].shown.getTime()).toBeGreaterThan(new Date("2026-01-02T00:00:00Z").getTime());
+  });
+
+  it("pins only missing prices once, then resumes confirmation on recovery", async () => {
+    const scraper = new FakeScraper("partial");
+    scraper.stations = [station("partial-a", 1), station("partial-b", 2), station("partial-c", 3)];
+    const prices: RawFuelPrice[] = scraper.stations.map((s) => ({
+      stationExternalId: s.externalId, fuelType: "B7", price: 1.5, currency: "EUR",
+    }));
+    scraper.prices = prices;
+    expect((await scraper.run()).errors).toEqual([]);
+    await client.query("UPDATE fuel_prices SET reported_at = now() - interval '1 day' WHERE source = 'partial'");
+    const initial = await shown(scraper.source);
+    const before = await rowVersions("fuel_prices");
+    scraper.complete = false;
+    scraper.failedStationIds = ["partial-b"];
+    scraper.prices = prices.slice(0, 1);
+    await scraper.run();
+    const first = await rowVersions("fuel_prices");
+    const changes = changedRows(before, first);
+    expect(changes.written).toHaveLength(1);
+    expect(changes.removed).toHaveLength(1);
+    const partial = await shown(scraper.source);
+    expect(partial).toHaveLength(2);
+    expect(partial[0].shown.getTime()).toBeGreaterThan(initial[0].shown.getTime());
+    expect(partial[1]).toEqual(initial[1]);
+    expect((await client.query("SELECT id FROM stations WHERE external_id = 'partial-c'")).rows).toHaveLength(0);
+
+    await scraper.run();
+    expect(changedRows(first, await rowVersions("fuel_prices"))).toEqual({ written: [], removed: [] });
+    expect((await shown(scraper.source))[1]).toEqual(initial[1]);
+    scraper.complete = true;
+    scraper.failedStationIds = undefined;
+    scraper.prices = prices.slice(0, 2);
+    await scraper.run();
+    expect((await shown(scraper.source))[1].shown).toEqual(await marker(scraper.source));
   });
 
   it("sweeps only the charger the run no longer lists, even when every updated_at is old", async () => {
@@ -599,7 +641,7 @@ d("BaseScraper write-on-change (integration)", () => {
     )).rows.map((s) => s.external_id);
     expect((await scraper.run()).errors).toEqual([]);
     await client.query("UPDATE stations SET updated_at = now() - interval '1 hour' WHERE country = 'YY'");
-    expect((await scraper.run()).errors.join()).toMatch(/incomplete/i);
+    expect((await scraper.run()).incomplete).toBe(true);
     expect(await ids()).toHaveLength(20);
     expect((await scraper.run()).errors).toEqual([]);
     expect(await ids()).toHaveLength(20);
@@ -647,28 +689,30 @@ d("BaseScraper write-on-change (integration)", () => {
   it("updates a responding retailer and preserves the missing retailer and its price", async () => {
     const scraper = new UKScraper();
     let partial = false;
-    let firstUrl: string | undefined;
+    const feeds = new Map<string, number>();
     vi.stubGlobal("fetch", vi.fn(async (input: string) => {
-      firstUrl ??= input;
-      const first = input === firstUrl;
-      if (first && partial) return new Response(null, { status: 503 });
+      if (!feeds.has(input)) feeds.set(input, feeds.size);
+      const feed = feeds.get(input)!;
+      if (feed === 0 && partial) return new Response(null, { status: 503 });
       return Response.json({
         last_updated: "01/05/2026 10:00:00",
         stations: [{
-          site_id: first ? "site-a" : "site-b", brand: "Station A", address: "", postcode: "",
-          location: { latitude: 52, longitude: -1 }, prices: { E10: partial ? 155 : 145 },
+          site_id: `site-${feed}`, brand: "Station A", address: "", postcode: "",
+          location: { latitude: 52, longitude: -1 }, prices: partial ? { E10: 155 } : { E10: 145, B7: 150 },
         }],
       });
     }));
     try {
-      expect((await scraper.run()).errors).toEqual([]);
+      expect(await scraper.run()).toMatchObject({ errors: [], incomplete: false });
       const before = await shown(scraper.source);
-      expect(before).toHaveLength(2);
+      expect(before).toHaveLength(feeds.size * 2);
       partial = true;
-      expect((await scraper.run()).errors.join()).toMatch(/incomplete/i);
-      expect(await shown(scraper.source)).toEqual([
-        before[0], expect.objectContaining({ key: "site-b/E10", price: "1.550" }),
-      ]);
+      expect(await scraper.run()).toMatchObject({ errors: [], incomplete: true });
+      const after = await shown(scraper.source);
+      expect(after.filter((r) => r.key.startsWith("site-0/"))).toEqual(before.slice(0, 2));
+      const updated = after.filter((r) => !r.key.startsWith("site-0/"));
+      expect(updated).toHaveLength(feeds.size - 1);
+      expect(updated.every((r) => r.key.endsWith("/E10") && r.price === "1.550")).toBe(true);
     } finally {
       vi.unstubAllGlobals();
     }

@@ -57,6 +57,7 @@ d("stations/nearest GET handler against PostGIS (integration)", () => {
         fuel_type VARCHAR NOT NULL,
         price DECIMAL(6,3) NOT NULL,
         currency VARCHAR(3) NOT NULL DEFAULT 'EUR',
+        use_source_time BOOLEAN NOT NULL DEFAULT true,
         reported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         source VARCHAR(50) NOT NULL DEFAULT 'test',
         ev_fees JSONB

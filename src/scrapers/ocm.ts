@@ -344,7 +344,7 @@ export class OCMScraper extends BaseScraper {
 
   async run(): Promise<ScraperResult> {
     const result = await super.run();
-    if (result.errors.length) return result;
+    if (result.incomplete || result.errors.length) return result;
 
     try {
       await this.sweepEvRows({

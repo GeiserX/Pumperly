@@ -369,7 +369,8 @@ describe("OCMScraper", () => {
       vi.stubEnv("PUMPERLY_OCM_MAX_REQUESTS", mode === "truncated" ? "1" : "2");
       vi.mocked(fetch).mockResolvedValueOnce(Response.json(cappedPois)).mockRejectedValueOnce(new Error("tile failed"));
       const { result, deletes } = await pipeline(5001);
-      expect(result.errors.join()).toMatch(/incomplete|tile failed/i);
+      if (mode === "truncated") expect(result.incomplete).toBe(true);
+      else expect(result.errors.join()).toMatch(/tile failed/i);
       expect(deletes).toHaveLength(0);
     });
 

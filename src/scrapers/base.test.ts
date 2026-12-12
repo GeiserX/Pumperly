@@ -37,6 +37,7 @@ import {
   sanePowerKw,
   type RawStation,
   type RawFuelPrice,
+  type FetchResult,
 } from "./base";
 
 describe("bandFor (per-currency price bands)", () => {
@@ -92,7 +93,7 @@ class TestScraper extends BaseScraper {
   shouldThrow = false;
   complete = true;
 
-  async fetch(): Promise<{ stations: RawStation[]; prices: RawFuelPrice[]; complete: boolean }> {
+  async fetch(): Promise<FetchResult> {
     if (this.shouldThrow) throw new Error("Upstream API failed");
     return { stations: this.mockStations, prices: this.mockPrices, complete: this.complete };
   }
@@ -195,12 +196,39 @@ describe("BaseScraper.run()", () => {
     mockQueryRawUnsafe.mockResolvedValueOnce([{ id: "uuid-1", external_id: "s1" }]);
 
     const result = await scraper.run();
-    expect(result.errors.join()).toMatch(/incomplete/i);
+    expect(result.incomplete).toBe(true);
+    expect(result.errors).toEqual([]);
     expect(syncPayload()[0].price).toBe(1.5);
-    expect(mockTxQueryRawUnsafe.mock.calls[0][5]).toBe(false);
-    expect(PRICE_SYNC_SQL).toContain("WHERE $5::boolean AND f.id = c.id");
-    expect(mockExecuteRawUnsafe.mock.calls.some(([sql]) => sql === PRICE_SOURCE_MARK_SQL)).toBe(false);
+    expect(mockTxQueryRawUnsafe.mock.calls[0].slice(4)).toEqual([false, [], []]);
+    expect(PRICE_SYNC_SQL).toContain("GREATEST(c.reported_at, ps.confirmed_at)");
+    expect(markParams()).toEqual(["XX", "test_source", false]);
     expect(mockQueryRawUnsafe.mock.calls.some(([sql]) => sql.includes("DELETE FROM stations"))).toBe(false);
+  });
+
+  it("restricts deletion to answered feeds with valid prices", async () => {
+    vi.spyOn(scraper, "fetch").mockResolvedValue({
+      complete: false, stations: [makeStation("s1")],
+      prices: [
+        { ...makePrice("s1"), partition: "feed-a" },
+        { ...makePrice("s1", "E5", 999), partition: "feed-b" },
+      ],
+      answeredPartitions: ["feed-a", "feed-b"],
+    });
+    mockQueryRawUnsafe.mockResolvedValueOnce([{ id: "uuid-1", external_id: "s1" }]);
+    await scraper.run();
+    expect(syncPayload()[0].partition_key).toBe("feed-a");
+    expect(mockTxQueryRawUnsafe.mock.calls[0].slice(4)).toEqual([false, ["feed-a"], []]);
+  });
+
+  it("protects failed station details only when the station list itself is complete", async () => {
+    vi.spyOn(scraper, "fetch").mockResolvedValue({
+      complete: false, stations: [makeStation("s1")],
+      prices: [makePrice("s1")], failedStationIds: ["s2"],
+    });
+    mockQueryRawUnsafe.mockResolvedValueOnce([{ id: "uuid-1", external_id: "s1" }]);
+    const result = await scraper.run();
+    expect(result.incomplete).toBe(true);
+    expect(mockTxQueryRawUnsafe.mock.calls[0].slice(4)).toEqual([true, [], ["s2"]]);
   });
 
   it("writes max_power_kw for charger batches without cleaning up fuel stations", async () => {
@@ -276,8 +304,8 @@ describe("BaseScraper.run()", () => {
     const lock = mockExecuteRawUnsafe.mock.calls.find(([sql]) => sql === PRICE_LOCK_SQL);
     expect(lock!.slice(1)).toEqual(["XX", "test_source"]);
     const sync = mockTxQueryRawUnsafe.mock.calls.find(([sql]) => sql === PRICE_SYNC_SQL);
-    // One string bind for every row, then source, country and the timestamp and deletion flags.
-    expect(sync!.slice(2)).toEqual(["test_source", "XX", false, true]);
+    // One string bind for every row, then source, country and the deletion scope.
+    expect(sync!.slice(2)).toEqual(["test_source", "XX", true, [], []]);
     expect(syncPayload()).toEqual([
       { station_id: "uuid-1", fuel_type: "B7", price: 1.45, currency: "EUR", ev_fees: null, reported_at: null },
       { station_id: "uuid-2", fuel_type: "E5", price: 1.6, currency: "EUR", ev_fees: null, reported_at: null },
@@ -384,8 +412,6 @@ describe("BaseScraper.run()", () => {
 
     await scraper.run();
     expect(syncPayload()[0].reported_at).toBe("2026-10-20T04:00:00.000Z");
-    const sync = mockTxQueryRawUnsafe.mock.calls.find(([sql]) => sql === PRICE_SYNC_SQL);
-    expect(sync![4]).toBe(false); // not mixed
     expect(markParams()).toEqual(["XX", "test_source", true]); // dated: marker NULL
   });
 
@@ -399,7 +425,7 @@ describe("BaseScraper.run()", () => {
     expect(markParams()).toEqual(["XX", "test_source", true]);
   });
 
-  it("flags a run that mixes dated and undated prices", async () => {
+  it("uses the marker for undated rows even when other rows have upstream dates", async () => {
     scraper.mockStations = [makeStation("s1")];
     scraper.mockPrices = [
       { ...makePrice("s1", "B7", 1.5, "EUR"), reportedAt: new Date("2026-10-20T04:00:00Z") },
@@ -411,10 +437,8 @@ describe("BaseScraper.run()", () => {
     mockExecuteRawUnsafe.mockResolvedValue(undefined);
 
     await scraper.run();
-    const sync = mockTxQueryRawUnsafe.mock.calls.find(([sql]) => sql === PRICE_SYNC_SQL);
-    // Mixed: the undated rows are dated now(), and so rewritten, every run.
-    expect(sync![4]).toBe(true);
-    expect(markParams()).toEqual(["XX", "test_source", true]);
+    expect(PRICE_SYNC_SQL).toContain("use_source_time = (i.reported_at IS NULL)");
+    expect(markParams()).toEqual(["XX", "test_source", false]);
   });
 
   it("keeps the first listed of two undated prices for one station and fuel", async () => {

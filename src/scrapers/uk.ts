@@ -54,11 +54,14 @@ const london = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London", dateStyle: "short", timeStyle: "medium", hourCycle: "h23",
 });
 
-function retailerTime(value: string): Date | null {
-  const raw = value?.trim();
+function retailerTime(value: unknown): Date | null {
+  const raw = typeof value === "string" ? value.trim() : "";
   if (!raw) return null;
-  // Some retailers send ISO dates or an explicit offset instead.
-  if (/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.test(raw)) {
+  // ISO dates without a time and UK dates both mean London midnight.
+  const dayOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (dayOnly) return retailerTime(`${dayOnly[3]}/${dayOnly[2]}/${dayOnly[1]}`);
+  // Some retailers send an explicit offset instead.
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/.test(raw)) {
     const day = raw.slice(0, 10);
     const midnight = new Date(day);
     if (!Number.isFinite(midnight.getTime()) || !midnight.toISOString().startsWith(day)) return null;
@@ -85,7 +88,7 @@ export class UKScraper extends BaseScraper {
   readonly source = "cma";
 
   async fetch(): Promise<FetchResult> {
-    let complete = true;
+    const answeredPartitions: string[] = [];
     const stationMap = new Map<string, RawStation>();
     const prices: RawFuelPrice[] = [];
     let totalFetched = 0;
@@ -98,23 +101,20 @@ export class UKScraper extends BaseScraper {
         });
 
         if (!res.ok) {
-          complete = false;
           console.warn(`[${this.source}] ${retailer.name}: HTTP ${res.status}`);
           continue;
         }
 
         const data: CMAResponse = await res.json();
         if (!data.stations?.length) {
-          complete = false;
           console.warn(`[${this.source}] ${retailer.name}: no stations`);
           continue;
         }
 
-        const reportedAt = retailerTime(data.last_updated);
+        const timestamp = retailerTime(data.last_updated);
+        const reportedAt = timestamp ? new Date(Math.min(timestamp.getTime(), Date.now())) : undefined;
         if (!reportedAt) {
-          console.warn(`[${this.source}] ${retailer.name}: invalid last_updated`);
-          complete = false;
-          continue;
+          console.warn(`[${this.source}] ${retailer.name}: invalid last_updated, using scrape time`);
         }
         const before = prices.length;
         for (const s of data.stations) {
@@ -125,7 +125,7 @@ export class UKScraper extends BaseScraper {
             ? parseFloat(s.location.longitude)
             : s.location.longitude;
 
-          if (!lat || !lon || isNaN(lat) || isNaN(lon)) continue;
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
           // UK bounding box (including Channel Islands, Gibraltar excluded)
           if (lat < 49 || lat > 61 || lon < -11 || lon > 2.5) continue;
 
@@ -156,20 +156,23 @@ export class UKScraper extends BaseScraper {
               price: pence / 100, // convert pence to pounds per litre
               currency: "GBP",
               reportedAt,
+              partition: retailer.name,
             });
           }
         }
 
-        if (prices.length === before) complete = false;
+        if (prices.length > before) answeredPartitions.push(retailer.name);
         totalFetched += data.stations.length;
         console.log(`[${this.source}] ${retailer.name}: ${data.stations.length} stations`);
       } catch (err) {
-        complete = false;
         console.warn(`[${this.source}] ${retailer.name}: error —`, err instanceof Error ? err.message : err);
       }
     }
 
     console.log(`[${this.source}] Total fetched: ${totalFetched}, unique: ${stationMap.size}`);
-    return { complete, stations: Array.from(stationMap.values()), prices };
+    return {
+      complete: answeredPartitions.length === RETAILER_URLS.length,
+      answeredPartitions, stations: Array.from(stationMap.values()), prices,
+    };
   }
 }
