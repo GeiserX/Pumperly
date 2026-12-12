@@ -4,6 +4,7 @@ import { useState, forwardRef, useEffect, useImperativeHandle, type ReactNode } 
 import { MapStatus } from "./map-status";
 import { BottomSheet, type SheetSnap } from "../search/bottom-sheet";
 import { MapView } from "./map-view";
+import type { StationsGeoJSONCollection } from "@/types/station";
 import type { Route } from "./route-layer";
 
 vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (k: string) => k }) }));
@@ -27,7 +28,11 @@ vi.mock("react-map-gl/maplibre", () => ({
 }));
 vi.mock("maplibre-gl", () => ({ setWorkerUrl: () => {} }));
 vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
-vi.mock("./station-layer", () => ({ StationLayer: () => null }));
+vi.mock("./station-layer", () => ({
+  StationLayer: ({ stations }: { stations: StationsGeoJSONCollection }) => (
+    <div data-testid="stations">{stations.features.map((s) => s.properties.fuelType).join(",")}</div>
+  ),
+}));
 vi.mock("./route-layer", () => ({ RouteLayer: () => null }));
 vi.mock("./country-markers", () => ({ CountryMarkers: () => null }));
 vi.mock("./price-filter", () => ({ PriceFilter: () => <div data-testid="legend" /> }));
@@ -95,7 +100,53 @@ describe("MapView station status", () => {
   const empty = () => Promise.resolve({ ok: true, status: 200, json: async () => ({ type: "FeatureCollection", features: [] }) } as Response);
   const pending = () => new Promise<Response>(() => {});
 
-  afterEach(() => { vi.unstubAllGlobals(); });
+  const diesel = () => Response.json({
+    type: "FeatureCollection",
+    features: [{ properties: { id: "a", fuelType: "B7", price: 1.5 } }],
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("drops the previous fuel's markers when switching at country zoom", async () => {
+    const zoom = vi.spyOn(fakeMap, "getZoom").mockReturnValue(6);
+    vi.stubGlobal("fetch", vi.fn(async () => diesel()));
+    const { rerender } = render(mapView(null));
+    expect(await screen.findByText("B7")).toBeInTheDocument();
+
+    zoom.mockReturnValue(4);
+    fireEvent.click(screen.getByTestId("map"));
+    rerender(mapView(null, null, "E5"));
+    zoom.mockReturnValue(6);
+    fireEvent.click(screen.getByTestId("map"));
+    expect(screen.getByTestId("stations")).toBeEmptyDOMElement();
+  });
+
+  it("aborts a slow pan and ignores its late answer after zooming out and switching fuel", async () => {
+    vi.useFakeTimers();
+    const zoom = vi.spyOn(fakeMap, "getZoom").mockReturnValue(6);
+    const request = vi.fn<typeof fetch>(pending);
+    vi.stubGlobal("fetch", request);
+    const { rerender } = render(mapView(null));
+    let resolvePan!: (response: Response) => void;
+    request.mockImplementationOnce(() => new Promise<Response>((resolve) => { resolvePan = resolve; }));
+    fireEvent.click(screen.getByTestId("map"));
+    act(() => { vi.advanceTimersByTime(150); });
+    const signal = request.mock.lastCall![1]!.signal!;
+    expect(signal.aborted).toBe(false);
+
+    zoom.mockReturnValue(4);
+    fireEvent.click(screen.getByTestId("map"));
+    rerender(mapView(null, null, "E5"));
+    await act(async () => { resolvePan(diesel()); });
+    zoom.mockReturnValue(6);
+    fireEvent.click(screen.getByTestId("map"));
+    expect(screen.getByTestId("stations")).toBeEmptyDOMElement();
+    expect(signal.aborted).toBe(true);
+  });
 
   it("cancels a pending pan when switching fuel", () => {
     vi.useFakeTimers();
