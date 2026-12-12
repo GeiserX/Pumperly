@@ -10,3 +10,21 @@ export function formatDuration(seconds: number): string {
   if (h === 0) return `${m} min`;
   return `${h} h ${m} min`;
 }
+
+export function formatUpdateTime(
+  iso: string,
+  locale: string,
+  t: (key: string) => string,
+  relativeOnly = false,
+): string {
+  const minutes = Math.floor((Date.now() - Date.parse(iso)) / 60_000);
+  if (!Number.isFinite(minutes)) return "—";
+  if (minutes < 1) return t("popup.updatedNow");
+  const fmt = new Intl.RelativeTimeFormat(locale, { style: "short" });
+  const time = minutes < 60
+    ? fmt.format(-minutes, "minute")
+    : minutes < 1440
+      ? fmt.format(-Math.floor(minutes / 60), "hour")
+      : fmt.format(-Math.floor(minutes / 1440), "day");
+  return relativeOnly ? time : t("popup.updated").replace("{time}", time);
+}

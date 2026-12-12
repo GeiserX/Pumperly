@@ -9,7 +9,7 @@ import { useI18n } from "@/lib/i18n";
 import { useCurrency, CURRENCIES } from "@/lib/currency";
 import { shareOrCopy, copyToClipboard } from "@/lib/share";
 import { buildStationQuery } from "@/lib/share-url";
-import { formatDistance } from "@/lib/format";
+import { formatDistance, formatUpdateTime } from "@/lib/format";
 import { overlayRects, panToFit } from "@/lib/popup-fit";
 
 interface StationPopupProps {
@@ -17,17 +17,6 @@ interface StationPopupProps {
   /** How far the station is from the user, when their position is known. */
   distanceKm?: number | null;
   onClose: () => void;
-}
-
-function timeAgo(iso: string, t: (key: string) => string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return t("popup.updatedNow");
-  if (mins < 60) return `${t("popup.updated")} ${mins} min`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${t("popup.updated")} ${hours}h`;
-  const days = Math.floor(hours / 24);
-  return `${t("popup.updated")} ${days}d`;
 }
 
 /** "06:00–22:00, Mon–Fri" for a session fee that only applies sometimes. */
@@ -218,7 +207,7 @@ export function StationPopup({ station, distanceKm, onClose }: StationPopupProps
               {isEV && properties.powerKw != null && <span> · {properties.powerKw} kW</span>}
               {properties.reportedAt && (
                 <span className="ml-1.5 text-gray-600 dark:text-gray-400">
-                  · {timeAgo(properties.reportedAt, t)}
+                  · {formatUpdateTime(properties.reportedAt, locale, t)}
                 </span>
               )}
             </p>
