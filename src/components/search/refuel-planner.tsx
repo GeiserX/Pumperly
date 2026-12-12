@@ -281,7 +281,7 @@ export function RefuelPlanner({
         if (!ev) return t("planner.infeasibleNoCandidates");
         return t(minChargerKw > 0 ? "planner.infeasibleNoChargersPower" : "planner.infeasibleNoChargers");
       default:
-        return t("planner.infeasible").replace("{km}", String(Math.round(p.gapKm ?? 0)));
+        return t(ev ? "planner.infeasibleEv" : "planner.infeasible").replace("{km}", String(Math.round(p.gapKm ?? 0)));
     }
   };
 

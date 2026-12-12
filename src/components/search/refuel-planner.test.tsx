@@ -659,6 +659,10 @@ describe("RefuelPlanner", () => {
       setMounted(false);
       setMounted(true);
       expect(screen.getByText(/^planner.infeasibleArrivalEv/)).toBeInTheDocument();
+      planOverride.result = { ...failed, reason: "range" };
+      setMounted(false);
+      setMounted(true);
+      expect(screen.getByText("planner.infeasibleEv")).toBeInTheDocument();
     });
 
     it("blames the power filter when it leaves no charger", async () => {

@@ -112,6 +112,11 @@ describe("StationResults", () => {
     expect(screen.queryByText(/stations.vsAvg/)).toBeNull();
   });
 
+  it("keeps the charging title even when filters hide all chargers", () => {
+    renderResults({ isEv: true, stationList: [] });
+    expect(screen.getByText("stations.titleEv")).toBeInTheDocument();
+  });
+
   it("exposes the selected sort order and detour basis", () => {
     renderResults({ sortBy: "km", detourBasis: "any" });
     expect(screen.getByRole("button", { name: "stations.sortKm", pressed: true })).toBeInTheDocument();
