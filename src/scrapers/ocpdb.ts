@@ -4,6 +4,7 @@ import {
   BaseScraper,
   isPlausibleEvPrice,
   maxSanePowerKw,
+  type FetchResult,
   type RawFuelPrice,
   type RawStation,
   type ScraperResult,
@@ -646,7 +647,7 @@ export function mergeLocations(
 
 const PageSchema = z.object({
   items: z.array(z.unknown()),
-  total_count: z.number(),
+  total_count: z.number().int().nonnegative(),
 });
 
 async function fetchPage(path: string, offset: number): Promise<z.infer<typeof PageSchema>> {
@@ -675,9 +676,14 @@ async function fetchAll<T>(path: string, schema: z.ZodType<T>): Promise<{ items:
 
   // One page at a time: see RATE_LIMIT_RETRIES.
   const first = await fetchPage(path, 0);
-  keep(first.items);
-  for (let offset = PAGE_SIZE; offset < first.total_count; offset += PAGE_SIZE) {
-    keep((await fetchPage(path, offset)).items);
+  if (!first.total_count) throw new Error("Empty " + path);
+  for (let offset = 0; offset < first.total_count; offset += PAGE_SIZE) {
+    const page = offset === 0 ? first : await fetchPage(path, offset);
+    const expected = Math.min(PAGE_SIZE, first.total_count - offset);
+    if (page.total_count !== first.total_count || page.items.length !== expected) {
+      throw new Error("Incomplete " + path + " at offset " + offset);
+    }
+    keep(page.items);
   }
   return { items, invalid, total: items.length + invalid };
 }
@@ -696,17 +702,17 @@ export class OcpdbScraper extends BaseScraper {
   readonly country = "DE";
   readonly source = "ocpdb";
 
-  async fetch(): Promise<{ stations: RawStation[]; prices: RawFuelPrice[] }> {
+  async fetch(): Promise<FetchResult> {
     // Without feed health no tariff can be vouched for, and a run without
     // prices would wipe the current ones: failing here keeps them.
     const sources = await fetchSources();
+    if (!sources.length) throw new Error("Empty sources");
     // In turn, not in parallel: every page is a bulk request (see RATE_LIMIT_RETRIES).
     const tariffs = await fetchAll("tariffs", TariffSchema);
     const associations = await fetchAll("tariff-associations", AssociationSchema);
     const locations = await fetchAll("locations?country=DEU", LocationSchema);
-    // A few bad records are skipped: their stations go unpriced or drop out
-    // until the feed fixes them. Many mean the shape changed, and a run on a
-    // fraction of the data would unprice or sweep the rest: keep the current rows.
+    // A few bad records allow upserts only. Many suggest a schema
+    // change, in which case leave the current snapshot alone.
     const collections = { tariffs, associations, locations };
     for (const [name, c] of Object.entries(collections)) {
       if (c.invalid > c.total * MAX_INVALID_SHARE) {
@@ -731,7 +737,10 @@ export class OcpdbScraper extends BaseScraper {
         `(merged ${stats.merged}, skipped ${stats.noLiveEvse} without live EVSE, ${stats.notGermany} outside DE, ${invalid} unparseable)`,
     );
 
-    return { stations, prices };
+    // A missing health record differs from a feed explicitly marked stale.
+    const knownSources = new Set(sources.map((s) => s.uid));
+    const complete = invalid === 0 && stale.every((uid) => knownSources.has(uid));
+    return { stations, prices, complete };
   }
 
   /**

@@ -619,7 +619,7 @@ describe("fuelo shared helpers", () => {
         } as Response);
 
       const { fetchFueloCountry } = await import("./fuelo");
-      const { stations } = await fetchFueloCountry(
+      const { stations, complete } = await fetchFueloCountry(
         {
           subdomain: "hu",
           bounds: { latMin: 45, latMax: 49, lonMin: 16, lonMax: 23 },
@@ -629,6 +629,7 @@ describe("fuelo shared helpers", () => {
         "fuelo_test",
       );
 
+      expect(complete).toBe(false);
       // Only the second station should succeed
       expect(stations).toHaveLength(1);
       expect(stations[0].name).toBe("Shell");
