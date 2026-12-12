@@ -97,4 +97,6 @@ export interface StationGeoJSON {
 export interface StationsGeoJSONCollection {
   type: "FeatureCollection";
   features: StationGeoJSON[];
+  /** Present when a bounding box or corridor search reaches its result cap. */
+  truncated?: true;
 }

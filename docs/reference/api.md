@@ -167,7 +167,7 @@ Returns the stations inside a rectangle that sell one fuel, each with its latest
 - For a fuel other than `EV`, a station is returned only if it has at least one price for that fuel. The price shown is the newest one by its `reportedAt`.
 - For `EV`, it returns every station whose type is `ev_charger` or `both`, priced or not. A charger with an `EV` price row carries its newest `price` per kWh, its `currency`, `reportedAt` and any `evFees`. Unpriced chargers have no `price` and no `reportedAt`, and their `currency` is `EUR` and means nothing.
 
-**Limit:** at most 20,000 features. The query has no `ORDER BY`, so a box with more stations returns an arbitrary 20,000. Nothing in the response says it was cut. The server logs `[stations] result truncated at 20000`. Ask for a smaller box if you need them all.
+**Limit:** at most 20,000 features. The query has no `ORDER BY`, so a box with more stations returns an arbitrary 20,000. At the cap the `FeatureCollection` carries a top-level `"truncated": true`. This means more matches may exist, even if the result fits exactly. Below the cap the field is absent. Ask for a smaller box if you need them all.
 
 ```bash
 curl -s "https://pumperly.com/api/stations?bbox=-3.75,40.38,-3.65,40.45&fuel=B7"
@@ -349,7 +349,7 @@ A station is in the [corridor](glossary.md#corridor) when its true distance to t
 
 **Response:** a `FeatureCollection` of [station features](#the-station-feature), each with an extra `routeFraction`. The server projects the station onto the supplied line in longitude and latitude. It divides the geographic length up to that point by the whole line’s geographic length, from `0` at the start to `1` at the end. A zero-length line gives `0`. Multiply the fraction by the route distance in kilometres to estimate the kilometre marker. Features come sorted by `routeFraction`.
 
-**Limit:** at most 5,000 features. The cut keeps the first 5,000 along the route, so a long route with a wide corridor can lose its far end. The server logs `[route-stations] result hit LIMIT 5000 (may be truncated)`.
+**Limit:** at most 5,000 features. The cut keeps the first 5,000 along the route, so a long route with a wide corridor can lose its far end. The `FeatureCollection` includes top-level `"truncated": true` whenever it reaches the cap, even for an exact fit. Below the cap the field is absent.
 
 ```bash
 curl -s -X POST http://localhost:3000/api/route-stations \

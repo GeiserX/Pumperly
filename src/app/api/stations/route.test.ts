@@ -55,6 +55,7 @@ describe("stations API", () => {
     }) as any)) as any;
 
     expect(response.status).toBe(200);
+    expect(response.data).not.toHaveProperty("truncated");
     expect(response.data.type).toBe("FeatureCollection");
     expect(response.data.features).toHaveLength(1);
     const f = response.data.features[0];
@@ -66,6 +67,14 @@ describe("stations API", () => {
     expect(f.properties.price).toBe(1.459);
     expect(f.properties.fuelType).toBe("B7");
     expect(f.properties.reportedAt).toBe("2026-04-20T10:00:00.000Z");
+  });
+
+  it("flags a full bounding box result at the collection level", async () => {
+    vi.mocked(prisma.$queryRawUnsafe).mockResolvedValue(Array(20000).fill(mockRow));
+    const request = makeRequest({ bbox: "-4,39,-3,41", fuel: "B7" });
+    const response = await GET(request as Parameters<typeof GET>[0]);
+    const { data } = response as unknown as { data: { truncated?: boolean } };
+    expect(data.truncated).toBe(true);
   });
 
   it("sets cache-control header", async () => {

@@ -89,6 +89,7 @@ describe("route-stations API", () => {
     const response = (await POST(makeRequest(validBody) as any)) as any;
 
     expect(response.status).toBe(200);
+    expect(response.data).not.toHaveProperty("truncated");
     expect(response.data.type).toBe("FeatureCollection");
     expect(response.data.features).toHaveLength(1);
     const feature = response.data.features[0];
@@ -124,6 +125,15 @@ describe("route-stations API", () => {
     // The WKT must be parsed exactly once — no leftover inline ST_GeomFromText.
     expect(sql).not.toContain("ST_GeomFromText($1, 4326)::geometry");
     expect(sql).not.toContain("ST_GeomFromText($1, 4326)::geography");
+  });
+
+  it("flags a full corridor result at the collection level", async () => {
+    const { prisma } = await import("@/lib/db");
+    vi.mocked(prisma.$queryRawUnsafe).mockResolvedValueOnce(Array(5000).fill(mockStationRow));
+    const { POST } = await import("./route");
+    const response = await POST(makeRequest(validBody) as Parameters<typeof POST>[0]);
+    const { data } = response as unknown as { data: { truncated?: boolean } };
+    expect(data.truncated).toBe(true);
   });
 
   it("retains native prices when the feed is unavailable", async () => {
