@@ -1,5 +1,6 @@
 "use client";
 
+import { languageCode } from "./language-code";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 export type Locale = "es" | "en" | "fr" | "de" | "it" | "pt" | "pl" | "cs" | "hu" | "bg" | "sk" | "da" | "sv" | "no" | "sr" | "fi" | "ca";
@@ -3264,7 +3265,7 @@ function detectBrowserLocale(): Locale | null {
   if (typeof navigator === "undefined") return null;
   const langs = navigator.languages ?? [navigator.language];
   for (const lang of langs) {
-    const code = lang.split("-")[0].toLowerCase();
+    const code = languageCode(lang);
     if (code in translations) return code as Locale;
   }
   return null;

@@ -17,3 +17,9 @@ it.each(["?from=1,2&to=3,4&via=5%2C6", "?station=station-a"])(
     expect(location.href).toBe(`/fr${search}#map`);
   },
 );
+
+it.each(["nb-NO", "nn-NO"])("detects Norwegian for %s", (language) => {
+  vi.stubGlobal("navigator", { languages: [language, "en"] });
+  const { result } = renderHook(useI18n, { wrapper: I18nProvider });
+  expect(result.current.locale).toBe("no");
+});

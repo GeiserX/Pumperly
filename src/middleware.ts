@@ -1,3 +1,4 @@
+import { languageCode } from "./lib/language-code";
 import { NextRequest, NextResponse } from "next/server";
 import {
   SUPPORTED_LOCALES,
@@ -13,7 +14,7 @@ function detectLocale(req: NextRequest): string {
 
   const accept = req.headers.get("accept-language") ?? "";
   for (const part of accept.split(",")) {
-    const code = part.split(";")[0].trim().split("-")[0].toLowerCase();
+    const code = languageCode(part.split(";")[0].trim());
     if (localeSet.has(code)) return code;
   }
   return DEFAULT_LOCALE;
