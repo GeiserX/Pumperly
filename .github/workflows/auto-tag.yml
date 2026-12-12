@@ -81,6 +81,8 @@ jobs:
           if [[ $(git log -1 --format='%an %s') == "github-actions[bot] $SUBJECT" || "$CURRENT" == "$VERSION" ]]; then
             test "$CURRENT" = "$VERSION"
             grep -Fxq "  image: drumsergio/pumperly:$VERSION" docker/docker-compose.yml
+            grep -Fxq "appVersion: \"$VERSION\"" charts/pumperly/Chart.yaml
+            grep -Fxq "  tag: \"$VERSION\"" charts/pumperly/values.yaml
             git push origin "HEAD:refs/tags/$NEW_TAG"
             exit 0
           fi
@@ -89,8 +91,18 @@ jobs:
           git switch --detach origin/main
           npm version "$VERSION" --no-git-tag-version --ignore-scripts
           sed -i -E "s#(image: drumsergio/pumperly:)[0-9][0-9.]*#\1${VERSION}#" docker/docker-compose.yml
+
+          # Chart packages have an independent version. Increment its patch
+          # so chart-releaser can publish the new default image.
+          CHART=$(awk '/^version: / {print $2}' charts/pumperly/Chart.yaml)
+          [[ "$CHART" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          NEXT_CHART="${CHART%.*}.$((${CHART##*.} + 1))"
+          sed -i -E "s/^version: .*/version: $NEXT_CHART/; s/^appVersion: .*/appVersion: \"$VERSION\"/" charts/pumperly/Chart.yaml
+          sed -i -E "s/^  tag: .*/  tag: \"$VERSION\"/" charts/pumperly/values.yaml
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json docker/docker-compose.yml
+          git add charts/pumperly/Chart.yaml charts/pumperly/values.yaml
           git commit -m "$SUBJECT"
           git push origin HEAD:refs/heads/main
