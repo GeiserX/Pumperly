@@ -1,35 +1,46 @@
 import { expect, it } from "vitest";
 import { render } from "@testing-library/react";
-import PrivacyPage from "@/app/[locale]/privacy/page";
+import PrivacyPage, { generateMetadata } from "@/app/[locale]/privacy/page";
 import { I18nProvider, LOCALES, translations } from "@/lib/i18n";
 import { LegalModal } from "./legal-modal";
 
-const passages = ["location", "preferences", "cookies", "geocoding", "retention"];
+const keys = [
+  "menu.privacy",
+  ...Object.keys(translations.en).filter((key) => key.startsWith("privacy.")),
+];
 
-it.each(LOCALES)("provides the revised privacy text in $code", ({ code }) => {
+it.each(LOCALES)("translates the complete privacy notice in $code", ({ code }) => {
   const strings = translations[code];
-  for (const passage of passages) {
-    const key = `privacy.${passage}`;
-    expect(strings[key]?.trim()).toBeTruthy();
-    expect(strings[key + "Title"]?.trim()).toBeTruthy();
-    if (code !== "en") expect(strings[key]).not.toBe(translations.en[key]);
+  for (const key of keys) {
+    expect(strings[key]?.trim(), key).toBeTruthy();
+    if (code !== "en") expect(strings[key].trim(), key).not.toBe(translations.en[key]);
   }
+  expect(strings["privacy.location"]).toMatch(/\b1 (km|км)/);
+  expect(strings["privacy.geocoding"]).toMatch(/\b11 (km|км)/);
+  expect(strings["privacy.mobile"]).toMatch(/110 [mм]/);
+  expect(strings["privacy.updated"]).toContain("2026");
+  if (code === "en") expect(strings["privacy.updated"]).toContain("December 2026");
   expect(strings["privacy.preferences"]).toContain("{fuelCookie}");
   expect(strings["privacy.cookies"]).toContain("{localeCookie}");
   expect(strings["privacy.cookies"]).toContain("{fuelCookie}");
 });
 
-it.each(LOCALES)("uses the same $code passages in the modal and standalone page", async ({ code: locale }) => {
+it.each(LOCALES)("uses the same $code notice in the modal, page and metadata", async ({ code: locale }) => {
+  const params = Promise.resolve({ locale });
+  const strings = translations[locale];
+  expect(await generateMetadata({ params })).toMatchObject({
+    title: `${strings["menu.privacy"]} · Pumperly`,
+    description: strings["privacy.intro"],
+  });
   const modal = render(
     <I18nProvider defaultLocale={locale}>
       <LegalModal page="privacy" onClose={() => {}} />
     </I18nProvider>,
   );
-  const page = render(await PrivacyPage({ params: Promise.resolve({ locale }) }));
+  const page = render(await PrivacyPage({ params }));
   for (const { container } of [modal, page]) {
-    expect(container).toHaveTextContent(translations[locale]["menu.privacy"]);
-    for (const passage of passages) {
-      const text = translations[locale][`privacy.${passage}`]
+    for (const key of keys) {
+      const text = strings[key]
         .replace("{fuelCookie}", "pumperly-fuel")
         .replace("{localeCookie}", "pumperly-locale");
       expect(container).toHaveTextContent(text);

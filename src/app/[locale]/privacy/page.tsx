@@ -1,5 +1,6 @@
+import { privacyMetadata } from "@/lib/privacy-metadata";
 import type { Metadata } from "next";
-import { PrivacyContent } from "@/components/nav/legal-modal";
+import { LegalFooter, PrivacyContent } from "@/components/nav/legal-modal";
 import { SUPPORTED_LOCALES, DEFAULT_LOCALE } from "@/lib/og-translations";
 import { I18nProvider, type Locale } from "@/lib/i18n";
 
@@ -13,8 +14,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale: raw } = await params;
   const locale = (SUPPORTED_LOCALES.includes(raw as Locale) ? raw : DEFAULT_LOCALE) as Locale;
   return {
-    title: "Privacy Policy · Pumperly",
-    description: "What Pumperly and its apps collect, and what they never do.",
+    title: `${privacyMetadata[locale]["menu.privacy"]} · Pumperly`,
+    description: privacyMetadata[locale]["privacy.intro"],
     alternates: { canonical: `https://pumperly.com/${locale}/privacy` },
   };
 }
@@ -28,15 +29,14 @@ export default async function PrivacyPage({ params }: Props) {
         <a href={`/${locale}`} className="text-sm font-semibold text-emerald-600 hover:underline dark:text-emerald-400">
           &larr; Pumperly
         </a>
-        <div className="max-w-none [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-gray-800 [&_h3]:dark:text-gray-200 [&_p]:mb-3 [&_p]:text-sm [&_p]:leading-relaxed [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:text-sm [&_li]:mb-1.5">
-          <I18nProvider defaultLocale={locale}>
+        <I18nProvider defaultLocale={locale}>
+          <div className="max-w-none [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-gray-800 [&_h3]:dark:text-gray-200 [&_p]:mb-3 [&_p]:text-sm [&_p]:leading-relaxed [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:text-sm [&_li]:mb-1.5">
             <PrivacyContent standalone />
-          </I18nProvider>
-        </div>
-        <p className="mt-8 text-xs text-gray-400">
-          Last updated: October 2026 &middot; Contact:{" "}
-          <a href="mailto:support@pumperly.com" className="underline">support@pumperly.com</a>
-        </p>
+          </div>
+          <p className="mt-8 text-xs text-gray-400">
+            <LegalFooter privacy />
+          </p>
+        </I18nProvider>
       </main>
     </div>
   );
