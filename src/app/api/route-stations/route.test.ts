@@ -67,7 +67,6 @@ const mockStationRow = {
   currency: "EUR",
   reported_at: new Date("2026-04-20T10:00:00Z"),
   route_fraction: 0.1,
-  distance_m: 500,
 };
 
 describe("route-stations API", () => {
@@ -81,7 +80,7 @@ describe("route-stations API", () => {
 
   it("returns GeoJSON FeatureCollection for valid request", async () => {
     const { prisma } = await import("@/lib/db");
-    // Single query — route_fraction/distance_m come straight from the row.
+    // Single query — route_fraction comes straight from the row.
     vi.mocked(prisma.$queryRawUnsafe).mockResolvedValueOnce([mockStationRow]);
 
     const { POST } = await import("./route");
@@ -115,6 +114,7 @@ describe("route-stations API", () => {
     // bbox prefilter doesn't clip valid stations at high latitudes.
     expect(sql).toContain("s.geom && ST_Expand(r.g::geometry, $2, $3)");
     expect(sql).toContain("ST_DWithin(s.geom::geography, r.g::geography, $4)");
+    expect(sql).not.toContain("ST_Distance(");
     expect(sql).toContain("ST_Length(ST_LineSubstring(r.g::geometry, 0, ST_LineLocatePoint(r.g::geometry, s.geom))::geography)");
     expect(sql).toContain("NULLIF(ST_Length(r.g::geography), 0)");
     expect(sql).toContain("ORDER BY route_fraction");
@@ -193,6 +193,7 @@ describe("route-stations API", () => {
     // EV branch binds: WKT=$1, dx=$2, dy=$3, meters=$4 (no fuel param).
     expect(sql).toContain("s.geom && ST_Expand(r.g::geometry, $2, $3)");
     expect(sql).toContain("ST_DWithin(s.geom::geography, r.g::geography, $4)");
+    expect(sql).not.toContain("ST_Distance(");
     expect(sql).toContain("LIMIT 5000");
     expect(sql).toContain("LEFT JOIN LATERAL");
     expect(sql).toContain("fuel_type = 'EV'");
