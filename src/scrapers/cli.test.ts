@@ -84,7 +84,7 @@ describe("scraper CLI exit status", () => {
       if (failed) {
         expect(exit).toHaveBeenCalledWith(1);
       } else {
-        expect(warn).toHaveBeenCalledWith(expect.stringContaining("Incomplete fetch"));
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("Partial run"));
         expect(exit).not.toHaveBeenCalled();
       }
     } finally {
