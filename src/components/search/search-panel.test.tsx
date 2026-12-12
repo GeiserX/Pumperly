@@ -125,6 +125,23 @@ describe("SearchPanel — destination-first flow", () => {
     expect(onRoute).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps a picked origin when the first location fix arrives later", async () => {
+    const user = userEvent.setup();
+    const onRoute = vi.fn();
+    const rerender = renderPanel({ onRoute });
+    await user.type(screen.getByPlaceholderText("search.whereTo"), "Mad");
+    await user.click(await screen.findByText("Madrid"));
+    const origin = screen.getByPlaceholderText("search.origin");
+    await user.type(origin, "Mad");
+    await user.click(await screen.findByText("Madrid"));
+    await waitFor(() => expect(onRoute).toHaveBeenCalledTimes(1));
+    const originText = (origin as HTMLInputElement).value;
+
+    rerender({ userLocation: [1, 2] });
+    expect(onRoute).toHaveBeenCalledTimes(1);
+    expect((origin as HTMLInputElement).value).toBe(originText);
+  });
+
   it("reveals the origin box (no route yet) when location is unavailable", async () => {
     const user = userEvent.setup();
     const onRoute = vi.fn();
