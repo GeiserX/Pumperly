@@ -227,7 +227,7 @@ async function main(): Promise<void> {
   console.log("\n=== Summary ===");
   for (const r of results) {
     if (r.incomplete && !r.errors.length) {
-      console.warn(`[${r.source}] Incomplete fetch for ${r.country}. Saved available data and kept missing feeds.`);
+      console.warn(`[${r.source}] Partial run for ${r.country}. Saved available data and deferred some cleanup.`);
     }
     console.log(formatResult(r));
   }

@@ -218,7 +218,9 @@ The [Open ChargePoint Database](https://api.mobidata-bw.de/ocpdb/) is run by Mob
 
 ### How the data is read {#ocpdb-reading}
 
-Each run reads four endpoints in parallel: locations, tariffs, the links from tariffs to charge points, and the health of each operator feed. The OCPI endpoints are paged, 1,000 items per request. Each page, and the feed-health request, is retried once.
+Each run reads the operator feed health, then tariffs, tariff associations and locations, in that order. It requests one OCPI page at a time, up to 1,000 items per page. A rate limit (HTTP 429) triggers up to five retries with increasing delays. Other failures get one retry.
+
+If the total changes during paging or a page has fewer or more records than expected, the scraper saves the valid records it received and skips price and station deletions. An empty collection stops the run before it writes anything.
 
 - **Only German locations with a live charge point are kept.** Locations outside a padded bounding box around Germany, and charge points marked removed or planned, are skipped and counted.
 - **Locations within 25 m merge into one pin.** A charger reported by its operator is often in the register too, under another operator name and a few metres away. When the register lists the charger, its location anchors the pin, so the coordinates are the official ones. The station id is built from the anchor's coordinates.
@@ -253,11 +255,11 @@ For isolated failures, the scraper still saves valid records. It uses the coordi
 
 ### When the feed health is unavailable {#ocpdb-feed-health}
 
-Without the feed-health endpoint, no tariff can be vouched for, and a run without prices would delete the current ones. So when that request fails twice, the whole run fails and writes nothing. The stations and prices from the last good run stay until the next run.
+Without the feed-health endpoint, no tariff can be vouched for, and a run without prices would delete the current ones. When retries run out or the list is empty, the run fails and writes nothing. If a tariff source is missing from the list, the scraper saves available data and skips cleanup.
 
 ### Cleanup after each run {#ocpdb-cleanup}
 
-Cleanup works as for [BNetzA](#bnetza-cleanup). After a run with no errors, if the run listed at least [`PUMPERLY_OCPDB_MIN_STATIONS`](../reference/environment-variables.md#pumperly_ocpdb_min_stations) stations, the scraper deletes:
+Cleanup works as for [BNetzA](#bnetza-cleanup). After a complete run with no errors, if the run listed at least [`PUMPERLY_OCPDB_MIN_STATIONS`](../reference/environment-variables.md#pumperly_ocpdb_min_stations) stations, the scraper deletes:
 
 1. **OCPDB stations the run did not list.** These left the database, or their anchor's coordinates changed, which changes the id. A station written during the run, or within 5 minutes before it, is kept: another run of the same scraper can have listed it.
 2. **Every German Open Charge Map and BNetzA charger.** Once OCPDB has landed, those rows are duplicates.
