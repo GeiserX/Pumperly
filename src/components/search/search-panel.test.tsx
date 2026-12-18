@@ -743,6 +743,51 @@ describe("SearchPanel — reorder stops", () => {
     expect(onRoute).toHaveBeenLastCalledWith(B, A, [C], undefined);
   });
 
+  it("ignores a second finger while a drag is active", () => {
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+    // jsdom only tracks pointer 1; a browser captures any active pointer.
+    handles().forEach((h) => {
+      h.setPointerCapture = () => {};
+      h.releasePointerCapture = () => {};
+    });
+    const routeCalls = onRoute.mock.calls.length;
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
+    // A second finger lands on the waypoint handle, moves and lifts.
+    fireEvent.pointerDown(handles()[1], { pointerId: 2, clientY: 60 });
+    fireEvent.pointerMove(handles()[1], { pointerId: 2, clientY: 20 });
+    fireEvent.pointerUp(handles()[1], { pointerId: 2, clientY: 20 });
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+    expect(rows[0]).toHaveAttribute("data-drag", "source");
+
+    // The first finger still drives its own drag.
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientY: 100 });
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientY: 100 });
+    expect(onRoute).toHaveBeenLastCalledWith(B, A, [C], undefined);
+  });
+
+  it("ends the drag when the handle loses pointer capture", () => {
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+    const routeCalls = onRoute.mock.calls.length;
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
+    fireEvent.lostPointerCapture(handles()[0], { pointerId: 1 });
+    expect(rows[0]).not.toHaveAttribute("data-drag");
+
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientY: 100 });
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientY: 100 });
+    expect(rows[2]).not.toHaveAttribute("data-drag");
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
   it("clears the route when an empty stop becomes the destination", async () => {
     const user = userEvent.setup();
     const onClearRoute = vi.fn();

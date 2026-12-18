@@ -513,12 +513,14 @@ export function SearchPanel({
 
   // Drag-to-reorder. Each row's icon is its handle and each row carries its
   // stop index in data-stop. Pointer events cover mouse and touch; arrow keys
-  // move a focused handle one row.
-  const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
+  // move a focused handle one row. A drag belongs to the pointer that started
+  // it, so a second finger cannot take it over.
+  type Drag = { from: number; over: number; pointerId: number };
+  const [drag, setDrag] = useState<Drag | null>(null);
   // Handlers read the live drag from a ref. React may not commit a pointermove
   // update before the pointerup, so state alone can give a stale target.
-  const dragRef = useRef<{ from: number; over: number } | null>(null);
-  const updateDrag = useCallback((next: { from: number; over: number } | null) => {
+  const dragRef = useRef<Drag | null>(null);
+  const updateDrag = useCallback((next: Drag | null) => {
     dragRef.current = next;
     setDrag(next);
   }, []);
@@ -526,14 +528,16 @@ export function SearchPanel({
   const stopOf = (el: Element) => Number(el.closest<HTMLElement>("[data-stop]")?.dataset.stop);
 
   const onHandlePointerDown = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    // A new press from the same pointer restarts the drag, so a missed release cannot lock it.
+    if (dragRef.current && dragRef.current.pointerId !== e.pointerId) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const idx = stopOf(e.currentTarget);
-    updateDrag({ from: idx, over: idx });
+    updateDrag({ from: idx, over: idx, pointerId: e.pointerId });
   }, [updateDrag]);
 
   const onHandlePointerMove = useCallback((e: React.PointerEvent<HTMLElement>) => {
     const cur = dragRef.current;
-    if (!cur) return;
+    if (!cur || e.pointerId !== cur.pointerId) return;
     const rows = e.currentTarget.closest("[data-map-overlay]")?.querySelectorAll<HTMLElement>("[data-stop]") ?? [];
     for (const row of rows) {
       const r = row.getBoundingClientRect();
@@ -545,11 +549,18 @@ export function SearchPanel({
   }, [updateDrag]);
 
   const onHandlePointerUp = useCallback((e: React.PointerEvent<HTMLElement>) => {
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
     const cur = dragRef.current;
-    if (cur && cur.from !== cur.over) handleReorder(cur.from, cur.over);
+    if (!cur || e.pointerId !== cur.pointerId) return;
     updateDrag(null);
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    if (cur.from !== cur.over) handleReorder(cur.from, cur.over);
   }, [handleReorder, updateDrag]);
+
+  // Any other way the pointer goes away (cancel, lost capture) ends the drag
+  // without a drop.
+  const onHandlePointerEnd = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    if (dragRef.current?.pointerId === e.pointerId) updateDrag(null);
+  }, [updateDrag]);
 
   const onHandleKeyDown = useCallback((e: React.KeyboardEvent<HTMLElement>) => {
     const idx = stopOf(e.currentTarget);
@@ -570,7 +581,8 @@ export function SearchPanel({
     onPointerDown: onHandlePointerDown,
     onPointerMove: onHandlePointerMove,
     onPointerUp: onHandlePointerUp,
-    onPointerCancel: () => updateDrag(null),
+    onPointerCancel: onHandlePointerEnd,
+    onLostPointerCapture: onHandlePointerEnd,
     onKeyDown: onHandleKeyDown,
   };
   const rowProps = (idx: number) => ({
