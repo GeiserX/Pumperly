@@ -902,6 +902,70 @@ describe("SearchPanel — reorder stops", () => {
     expect(onRoute).toHaveBeenCalledTimes(routeCalls);
   });
 
+  it("drops a destination lookup that started before a reorder", async () => {
+    let answer: (v: unknown) => void = () => {};
+    const user = userEvent.setup();
+    const { onRoute, handles } = setup();
+    // Retype the destination, so it waits on a lookup.
+    const destInput = screen.getByPlaceholderText("search.destination...");
+    await user.clear(destInput);
+    await user.type(destInput, "Madrid");
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(() => new Promise((r) => { answer = r; })));
+    await user.keyboard("{Enter}");
+    const routeCalls = onRoute.mock.calls.length;
+
+    // While the lookup waits, move the origin below the waypoint.
+    handles()[0].focus();
+    await user.keyboard("{ArrowDown}");
+
+    await act(async () => answer({ ok: true, json: async () => [MADRID] }));
+    // The old order (A → [B] → destination) must not be sent.
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
+  it("cancels a pointer drag when the stops are swapped", async () => {
+    const user = userEvent.setup();
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientY: 100 });
+    // Another finger taps swap: A → [B] → C becomes C → [B] → A.
+    await user.click(screen.getByTitle("search.swap"));
+    expect(onRoute).toHaveBeenLastCalledWith(C, A, [B], undefined);
+    const routeCalls = onRoute.mock.calls.length;
+
+    // The old drag index would now move C, not A. The release must do nothing.
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientY: 100 });
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
+  it("cancels a pointer drag when a stop is added", async () => {
+    const user = userEvent.setup();
+    const onClearRoute = vi.fn();
+    const { onRoute, handles } = setup({ onClearRoute });
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+    const destHandle = handles()[2];
+    const routeCalls = onRoute.mock.calls.length;
+
+    fireEvent.pointerDown(destHandle, { pointerId: 1, clientY: 100 });
+    fireEvent.pointerMove(destHandle, { pointerId: 1, clientY: 20 });
+    // Another finger adds a stop, so index 2 is now the new empty stop.
+    await user.click(screen.getByRole("button", { name: /search\.addWaypoint/ }));
+    expect(handles()).toHaveLength(4);
+
+    // The old drag index would move the empty stop to the origin. The release must do nothing.
+    fireEvent.pointerUp(destHandle, { pointerId: 1, clientY: 20 });
+    expect(onClearRoute).not.toHaveBeenCalled();
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
   it("clears the route when an empty stop becomes the destination", async () => {
     const user = userEvent.setup();
     const onClearRoute = vi.fn();
