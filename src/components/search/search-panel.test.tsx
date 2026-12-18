@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SearchPanel } from "./search-panel";
 import type { PhotonResult } from "@/lib/photon";
@@ -724,6 +724,23 @@ describe("SearchPanel — reorder stops", () => {
 
     expect(onRoute).toHaveBeenLastCalledWith(B, A, [C], undefined);
     expect(rows[0]).not.toHaveAttribute("data-drag");
+  });
+
+  it("drops on the row under the pointer when release follows a move before a render", () => {
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
+    // One act: the move's state update is not committed before the release.
+    act(() => {
+      fireEvent.pointerMove(handles()[0], { pointerId: 1, clientY: 100 });
+      fireEvent.pointerUp(handles()[0], { pointerId: 1, clientY: 100 });
+    });
+
+    expect(onRoute).toHaveBeenLastCalledWith(B, A, [C], undefined);
   });
 
   it("clears the route when an empty stop becomes the destination", async () => {

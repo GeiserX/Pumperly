@@ -515,32 +515,41 @@ export function SearchPanel({
   // stop index in data-stop. Pointer events cover mouse and touch; arrow keys
   // move a focused handle one row.
   const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
+  // Handlers read the live drag from a ref. React may not commit a pointermove
+  // update before the pointerup, so state alone can give a stale target.
+  const dragRef = useRef<{ from: number; over: number } | null>(null);
+  const updateDrag = useCallback((next: { from: number; over: number } | null) => {
+    dragRef.current = next;
+    setDrag(next);
+  }, []);
   const lastStop = waypoints.filter((wp) => !wp.isStationLeg).length + 1;
   const stopOf = (el: Element) => Number(el.closest<HTMLElement>("[data-stop]")?.dataset.stop);
 
   const onHandlePointerDown = useCallback((e: React.PointerEvent<HTMLElement>) => {
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const idx = stopOf(e.currentTarget);
-    setDrag({ from: idx, over: idx });
-  }, []);
+    updateDrag({ from: idx, over: idx });
+  }, [updateDrag]);
 
   const onHandlePointerMove = useCallback((e: React.PointerEvent<HTMLElement>) => {
-    if (!drag) return;
+    const cur = dragRef.current;
+    if (!cur) return;
     const rows = e.currentTarget.closest("[data-map-overlay]")?.querySelectorAll<HTMLElement>("[data-stop]") ?? [];
     for (const row of rows) {
       const r = row.getBoundingClientRect();
       if (e.clientY < r.top || e.clientY >= r.bottom) continue;
       const over = Number(row.dataset.stop);
-      if (over !== drag.over) setDrag({ ...drag, over });
+      if (over !== cur.over) updateDrag({ ...cur, over });
       return;
     }
-  }, [drag]);
+  }, [updateDrag]);
 
   const onHandlePointerUp = useCallback((e: React.PointerEvent<HTMLElement>) => {
     e.currentTarget.releasePointerCapture?.(e.pointerId);
-    if (drag && drag.from !== drag.over) handleReorder(drag.from, drag.over);
-    setDrag(null);
-  }, [drag, handleReorder]);
+    const cur = dragRef.current;
+    if (cur && cur.from !== cur.over) handleReorder(cur.from, cur.over);
+    updateDrag(null);
+  }, [handleReorder, updateDrag]);
 
   const onHandleKeyDown = useCallback((e: React.KeyboardEvent<HTMLElement>) => {
     const idx = stopOf(e.currentTarget);
@@ -561,7 +570,7 @@ export function SearchPanel({
     onPointerDown: onHandlePointerDown,
     onPointerMove: onHandlePointerMove,
     onPointerUp: onHandlePointerUp,
-    onPointerCancel: () => setDrag(null),
+    onPointerCancel: () => updateDrag(null),
     onKeyDown: onHandleKeyDown,
   };
   const rowProps = (idx: number) => ({
