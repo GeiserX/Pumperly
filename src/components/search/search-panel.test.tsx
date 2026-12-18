@@ -642,3 +642,106 @@ describe("SearchPanel — route sheet summary and retry", () => {
     expect(screen.queryByRole("button", { name: "common.retry" })).not.toBeInTheDocument();
   });
 });
+
+describe("SearchPanel — reorder stops", () => {
+  const A: [number, number] = [-1.0, 38.0];
+  const B: [number, number] = [-0.7, 38.7];
+  const C: [number, number] = [-0.37, 39.47];
+  const STATION = {
+    type: "Feature" as const,
+    geometry: { type: "Point" as const, coordinates: [-0.5, 39.0] as [number, number] },
+    properties: {
+      id: "a", name: "Station a", brand: "Station A", address: "", city: "", price: 1.5, reportedAt: null,
+      fuelType: "B7", currency: "EUR", routeFraction: 0.8, detourMin: 2,
+    },
+  };
+
+  // A → [B] → C with an active route.
+  function setup(props: Partial<React.ComponentProps<typeof SearchPanel>> = {}) {
+    const onRoute = vi.fn();
+    const rerender = renderPanel({ routes: [ROUTE_FOR_SEED], initialRoute: { from: A, to: C, via: [B] }, onRoute, ...props });
+    const handles = () => screen.getAllByRole("button", { name: "search.dragToReorder" });
+    return { onRoute, rerender, handles };
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => [] }));
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("moves the destination up one row with the keyboard", async () => {
+    const user = userEvent.setup();
+    const { onRoute, handles } = setup();
+    expect(handles()).toHaveLength(3);
+
+    handles()[2].focus();
+    await user.keyboard("{ArrowUp}");
+
+    expect(onRoute).toHaveBeenLastCalledWith(A, B, [C], undefined);
+  });
+
+  it("keeps focus on the moved stop so it can move again", async () => {
+    const user = userEvent.setup();
+    const { onRoute, handles } = setup();
+
+    handles()[2].focus();
+    await user.keyboard("{ArrowUp}{ArrowUp}");
+
+    expect(onRoute).toHaveBeenLastCalledWith(C, B, [A], undefined);
+    expect(handles()[0]).toHaveFocus();
+  });
+
+  it("offers no destination handle while the desktop panel is collapsed", async () => {
+    vi.stubGlobal("matchMedia", vi.fn().mockImplementation((q: string) => ({
+      matches: false, media: q,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    })));
+    const user = userEvent.setup();
+    setup();
+    const destRow = () => screen.getByPlaceholderText("search.destination...").closest("[data-stop]");
+    expect(destRow()).not.toBeNull();
+
+    await user.click(screen.getByRole("button", { expanded: true }));
+
+    expect(destRow()).toBeNull();
+  });
+
+  it("clears the route when an empty stop becomes the destination", async () => {
+    const user = userEvent.setup();
+    const onClearRoute = vi.fn();
+    const { onRoute, handles } = setup({ onClearRoute });
+    await user.click(screen.getByRole("button", { name: "search.addWaypoint" }));
+    const routeCalls = onRoute.mock.calls.length;
+
+    // Rows: A, B, (empty), C — move the empty stop to the end.
+    handles()[2].focus();
+    await user.keyboard("{ArrowDown}");
+
+    expect(onClearRoute).toHaveBeenCalled();
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+    expect(screen.getByPlaceholderText("search.destination...")).toHaveValue("");
+  });
+
+  it("drops the station preview when stops are reordered", async () => {
+    const user = userEvent.setup();
+    const onClearStationLeg = vi.fn();
+    const { onRoute, rerender, handles } = setup({
+      onClearStationLeg,
+      primaryStations: { type: "FeatureCollection", features: [STATION] },
+    });
+    onClearStationLeg.mockClear();
+    rerender({ selectedStationId: "a" });
+    expect(screen.getByDisplayValue("Station A")).toBeInTheDocument();
+    expect(handles()).toHaveLength(3); // the preview row has no handle
+
+    handles()[0].focus();
+    await user.keyboard("{ArrowDown}");
+
+    expect(onClearStationLeg).toHaveBeenCalled();
+    expect(screen.queryByDisplayValue("Station A")).not.toBeInTheDocument();
+    expect(onRoute).toHaveBeenLastCalledWith(B, C, [A], undefined);
+  });
+});

@@ -175,6 +175,7 @@ const dictionary = {
   "search.clearOrigin": "Изчистете началната точка",
   "search.clearDestination": "Изчистете дестинацията",
   "search.removeWaypoint": "Премахнете спирката",
+  "search.dragToReorder": "Плъзнете, за да пренаредите",
   "stations.cheapestSummary": "Най-евтина: {name} · {price}",
   "stations.vsAvg": "спрямо ср.",
   "route.offline": "Няма връзка. Проверете връзката си и опитайте отново.",

@@ -175,6 +175,7 @@ const dictionary = {
   "search.clearOrigin": "Smazat výchozí bod",
   "search.clearDestination": "Smazat cíl",
   "search.removeWaypoint": "Odebrat zastávku",
+  "search.dragToReorder": "Přetažením změníte pořadí",
   "stations.cheapestSummary": "Nejlevnější: {name} · {price}",
   "stations.vsAvg": "vs prům.",
   "route.offline": "Jste offline. Zkontrolujte připojení a zkuste to znovu.",
