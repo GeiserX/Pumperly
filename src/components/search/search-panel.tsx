@@ -509,10 +509,36 @@ export function SearchPanel({
     [waypoints, origin, originText, destination, destText, phase, calculateRoute, onClearRoute, onClearStationLeg],
   );
 
-  // Reorder stops. Each row's icon is its handle and each row carries its
-  // stop index in data-stop; arrow keys move a focused handle one row.
+  // Drag-to-reorder. Each row's icon is its handle and each row carries its
+  // stop index in data-stop. Pointer events cover mouse and touch; arrow keys
+  // move a focused handle one row.
+  const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
   const lastStop = waypoints.filter((wp) => !wp.isStationLeg).length + 1;
   const stopOf = (el: Element) => Number(el.closest<HTMLElement>("[data-stop]")?.dataset.stop);
+
+  const onHandlePointerDown = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const idx = stopOf(e.currentTarget);
+    setDrag({ from: idx, over: idx });
+  }, []);
+
+  const onHandlePointerMove = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    if (!drag) return;
+    const rows = e.currentTarget.closest("[data-map-overlay]")?.querySelectorAll<HTMLElement>("[data-stop]") ?? [];
+    for (const row of rows) {
+      const r = row.getBoundingClientRect();
+      if (e.clientY < r.top || e.clientY >= r.bottom) continue;
+      const over = Number(row.dataset.stop);
+      if (over !== drag.over) setDrag({ ...drag, over });
+      return;
+    }
+  }, [drag]);
+
+  const onHandlePointerUp = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    if (drag && drag.from !== drag.over) handleReorder(drag.from, drag.over);
+    setDrag(null);
+  }, [drag, handleReorder]);
 
   const onHandleKeyDown = useCallback((e: React.KeyboardEvent<HTMLElement>) => {
     const idx = stopOf(e.currentTarget);
@@ -529,10 +555,17 @@ export function SearchPanel({
     role: "button",
     tabIndex: 0,
     "aria-label": t("search.dragToReorder"),
-    className: "flex w-11 shrink-0 sm:w-9 items-center justify-center self-stretch rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-emerald-400",
+    className: "flex w-11 shrink-0 sm:w-9 items-center justify-center self-stretch rounded-lg cursor-grab touch-none select-none outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-emerald-400",
+    onPointerDown: onHandlePointerDown,
+    onPointerMove: onHandlePointerMove,
+    onPointerUp: onHandlePointerUp,
+    onPointerCancel: () => setDrag(null),
     onKeyDown: onHandleKeyDown,
   };
-  const rowProps = (idx: number) => ({ "data-stop": idx });
+  const rowProps = (idx: number) => ({
+    "data-stop": idx,
+    "data-drag": drag?.from === idx ? "source" : drag && drag.over === idx ? "target" : undefined,
+  });
 
   // Add waypoint
   const addWaypoint = useCallback(() => {
@@ -1002,7 +1035,7 @@ export function SearchPanel({
           } ${originVisible && !collapsed ? "overflow-visible" : "overflow-hidden"}`}
         >
           {/* Origin row */}
-          <div {...rowProps(0)} className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
+          <div {...rowProps(0)} className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 data-[drag=source]:opacity-50 data-[drag=target]:ring-1 data-[drag=target]:ring-emerald-400 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
             <div {...handleProps}>
               <span className="h-3 w-3 rounded-full border-[2.5px] border-emerald-500 bg-white dark:bg-gray-900" />
             </div>
@@ -1056,7 +1089,7 @@ export function SearchPanel({
                 </div>
               </div>
               {/* Waypoint row */}
-              <div {...(wp.isStationLeg ? {} : rowProps(stopIdx))} className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
+              <div {...(wp.isStationLeg ? {} : rowProps(stopIdx))} className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 data-[drag=source]:opacity-50 data-[drag=target]:ring-1 data-[drag=target]:ring-emerald-400 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
                 <div {...(wp.isStationLeg ? { className: "flex w-11 shrink-0 sm:w-9 items-center justify-center" } : handleProps)}>
                   {wp.isStationLeg ? (
                     <svg className="h-4 w-4 text-emerald-500" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
@@ -1117,7 +1150,7 @@ export function SearchPanel({
         </div>
 
         {/* Destination row — the always-visible primary box (single box on open) */}
-        <div {...(!fieldsHidden ? rowProps(lastStop) : {})} className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
+        <div {...(!fieldsHidden ? rowProps(lastStop) : {})} className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 data-[drag=source]:opacity-50 data-[drag=target]:ring-1 data-[drag=target]:ring-emerald-400 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
           <div {...(!fieldsHidden ? handleProps : { className: "flex w-11 shrink-0 sm:w-9 items-center justify-center" })}>
             {showOrigin ? (
               <svg className="h-[18px] w-[18px] text-gray-500 dark:text-gray-300" fill="currentColor" viewBox="0 0 24 24">

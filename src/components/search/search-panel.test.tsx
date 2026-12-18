@@ -709,6 +709,23 @@ describe("SearchPanel — reorder stops", () => {
     expect(destRow()).toBeNull();
   });
 
+  it("drags the origin onto the destination row", () => {
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientY: 100 });
+    expect(rows[0]).toHaveAttribute("data-drag", "source");
+    expect(rows[2]).toHaveAttribute("data-drag", "target");
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientY: 100 });
+
+    expect(onRoute).toHaveBeenLastCalledWith(B, A, [C], undefined);
+    expect(rows[0]).not.toHaveAttribute("data-drag");
+  });
+
   it("clears the route when an empty stop becomes the destination", async () => {
     const user = userEvent.setup();
     const onClearRoute = vi.fn();
