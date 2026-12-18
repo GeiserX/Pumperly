@@ -399,6 +399,20 @@ export function SearchPanel({
     }
   }, [phase, onClearRoute]);
 
+  // Drag state for reordering stops (handlers are below handleReorder).
+  type Drag = { from: number; over: number; pointerId: number };
+  const [drag, setDrag] = useState<Drag | null>(null);
+  // Handlers read the live drag from a ref. React may not commit a pointermove
+  // update before the pointerup, so state alone can give a stale target.
+  const dragRef = useRef<Drag | null>(null);
+  const updateDrag = useCallback((next: Drag | null) => {
+    dragRef.current = next;
+    setDrag(next);
+  }, []);
+  // Bumped on every reorder. A place lookup that started before a reorder
+  // holds the old stop order, so its answer is dropped.
+  const reorderCountRef = useRef(0);
+
   const handleOriginEnter = useCallback(async () => {
     if (!originText.trim()) return;
     if (origin) {
@@ -406,8 +420,9 @@ export function SearchPanel({
       else setTimeout(() => destRef.current?.focus(), 100);
       return;
     }
+    const order = reorderCountRef.current;
     const result = await originRef.current?.geocode(originText.trim());
-    if (result) handleOriginSelect(result);
+    if (result && order === reorderCountRef.current) handleOriginSelect(result);
   }, [originText, origin, destination, waypoints, calculateRoute, handleOriginSelect]);
 
   // Enter on the destination box. No longer requires a pre-set origin — that's
@@ -420,8 +435,9 @@ export function SearchPanel({
       else { setPhase("planning"); setTimeout(() => originRef.current?.focus(), 100); }
       return;
     }
+    const order = reorderCountRef.current;
     const result = await destRef.current?.geocode(destText.trim());
-    if (result) handleDestSelect(result);
+    if (result && order === reorderCountRef.current) handleDestSelect(result);
   }, [destText, origin, destination, handleDestSelect, waypoints, calculateRoute]);
 
   const handleWaypointEnter = useCallback(
@@ -429,8 +445,9 @@ export function SearchPanel({
       const wp = waypoints.find((w) => w.id === wpId);
       if (!wp || !wp.text.trim()) return;
       const ref = waypointRefs.current.get(wpId);
+      const order = reorderCountRef.current;
       const result = await ref?.geocode(wp.text.trim());
-      if (result) handleWaypointSelect(wpId, result);
+      if (result && order === reorderCountRef.current) handleWaypointSelect(wpId, result);
     },
     [waypoints, handleWaypointSelect],
   );
@@ -449,6 +466,7 @@ export function SearchPanel({
 
   // Swap origin ↔ destination
   const handleSwap = useCallback(() => {
+    updateDrag(null); // row indices change, so an active drag would drop the wrong stop
     const oldOrigin = origin;
     const oldOriginText = originText;
     const oldDest = destination;
@@ -468,12 +486,14 @@ export function SearchPanel({
       setPhase("route");
       calculateRoute(oldDest, oldOrigin, reversed);
     }
-  }, [origin, originText, destination, destText, waypoints, calculateRoute, onClearStationLeg]);
+  }, [origin, originText, destination, destText, waypoints, calculateRoute, onClearStationLeg, updateDrag]);
 
   // Move a row to a new position: 0 is the origin, the last is the destination.
   // Like swap, this drops the station preview, which belongs to the old order.
   const handleReorder = useCallback(
     (from: number, to: number) => {
+      updateDrag(null); // a pointer drag still active would hold a stale index
+      reorderCountRef.current++;
       const manual = waypoints.filter((wp) => !wp.isStationLeg);
       const stops = moveItem(
         [
@@ -508,22 +528,13 @@ export function SearchPanel({
         onClearRoute();
       }
     },
-    [waypoints, origin, originText, destination, destText, phase, routeError, calculateRoute, onClearRoute, onClearStationLeg],
+    [waypoints, origin, originText, destination, destText, phase, routeError, calculateRoute, onClearRoute, onClearStationLeg, updateDrag],
   );
 
   // Drag-to-reorder. Each row's icon is its handle and each row carries its
   // stop index in data-stop. Pointer events cover mouse and touch; arrow keys
   // move a focused handle one row. A drag belongs to the pointer that started
-  // it, so a second finger cannot take it over.
-  type Drag = { from: number; over: number; pointerId: number };
-  const [drag, setDrag] = useState<Drag | null>(null);
-  // Handlers read the live drag from a ref. React may not commit a pointermove
-  // update before the pointerup, so state alone can give a stale target.
-  const dragRef = useRef<Drag | null>(null);
-  const updateDrag = useCallback((next: Drag | null) => {
-    dragRef.current = next;
-    setDrag(next);
-  }, []);
+  // it, so a second finger cannot take it over. Drag state is declared above.
   const lastStop = waypoints.filter((wp) => !wp.isStationLeg).length + 1;
   const stopOf = (el: Element) => Number(el.closest<HTMLElement>("[data-stop]")?.dataset.stop);
 
@@ -593,15 +604,18 @@ export function SearchPanel({
   // Add waypoint
   const addWaypoint = useCallback(() => {
     if (waypoints.length >= MAX_WAYPOINTS) return;
+    updateDrag(null); // the destination's index changes
     const id = ++waypointIdCounter;
     setWaypoints((prev) => [...prev, { id, text: "", location: null }]);
     setTimeout(() => waypointRefs.current.get(id)?.focus(), 100);
-  }, [waypoints.length]);
+  }, [waypoints.length, updateDrag]);
 
   // Remove waypoint
   const removeWaypoint = useCallback(
     (wpId: number) => {
       const wp = waypoints.find((w) => w.id === wpId);
+      // Indices change, and a drag on the removed row would never see its release.
+      updateDrag(null);
       setWaypoints((prev) => prev.filter((w) => w.id !== wpId));
       if (wp?.isStationLeg) {
         // Station-leg removal: just clear the preview route, no recalculation
@@ -610,7 +624,7 @@ export function SearchPanel({
         setWpRouteVersion((v) => v + 1);
       }
     },
-    [waypoints, onClearStationLeg],
+    [waypoints, onClearStationLeg, updateDrag],
   );
 
   // Transient message for station-leg feedback

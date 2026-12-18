@@ -788,6 +788,120 @@ describe("SearchPanel — reorder stops", () => {
     expect(onRoute).toHaveBeenCalledTimes(routeCalls);
   });
 
+  it("ends the drag without a drop on pointercancel", () => {
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+    const routeCalls = onRoute.mock.calls.length;
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientY: 100 });
+    fireEvent.pointerCancel(handles()[0], { pointerId: 1 });
+    expect(rows[0]).not.toHaveAttribute("data-drag");
+
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientY: 100 });
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
+  it("keeps the first finger's drag through every event of a second finger", () => {
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+    handles().forEach((h) => {
+      h.setPointerCapture = () => {};
+      h.releasePointerCapture = () => {};
+    });
+
+    // Finger 1 drags the origin to the destination row first.
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientY: 100 });
+    // Then finger 2 presses, moves, lifts, loses capture and cancels.
+    fireEvent.pointerDown(handles()[1], { pointerId: 2, clientY: 60 });
+    fireEvent.pointerMove(handles()[1], { pointerId: 2, clientY: 20 });
+    fireEvent.pointerUp(handles()[1], { pointerId: 2, clientY: 20 });
+    fireEvent.lostPointerCapture(handles()[1], { pointerId: 2 });
+    fireEvent.pointerCancel(handles()[1], { pointerId: 2 });
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientY: 100 });
+
+    expect(onRoute).toHaveBeenLastCalledWith(B, A, [C], undefined);
+  });
+
+  it("does not lock the handles when a waypoint is removed mid-drag", async () => {
+    const user = userEvent.setup();
+    const { onRoute, handles } = setup();
+    handles().forEach((h) => {
+      h.setPointerCapture = () => {};
+      h.releasePointerCapture = () => {};
+    });
+
+    // A touch holds the waypoint handle; its row is then removed, so the
+    // handle never gets its release.
+    fireEvent.pointerDown(handles()[1], { pointerId: 7, clientY: 60 });
+    await user.click(screen.getByRole("button", { name: "search.removeWaypoint" }));
+
+    // A new touch drags the origin onto the destination row: A → C becomes C → A.
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+    handles().forEach((h) => {
+      h.setPointerCapture = () => {};
+      h.releasePointerCapture = () => {};
+    });
+    expect(rows.some((row) => row.hasAttribute("data-drag"))).toBe(false);
+    fireEvent.pointerDown(handles()[0], { pointerId: 8, clientY: 20 });
+    fireEvent.pointerMove(handles()[0], { pointerId: 8, clientY: 60 });
+    fireEvent.pointerUp(handles()[0], { pointerId: 8, clientY: 60 });
+
+    expect(onRoute).toHaveBeenLastCalledWith(C, A, undefined, undefined);
+  });
+
+  it("cancels a pointer drag when the keyboard moves a stop", async () => {
+    const user = userEvent.setup();
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientY: 100 });
+    // The keyboard moves the origin down mid-drag: B → A → C.
+    handles()[0].focus();
+    await user.keyboard("{ArrowDown}");
+    expect(onRoute).toHaveBeenLastCalledWith(B, C, [A], undefined);
+    const routeCalls = onRoute.mock.calls.length;
+
+    // The old drag index would now move B, not A. The release must do nothing.
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientY: 100 });
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
+  it("drops a place lookup that started before a reorder", async () => {
+    let answer: (v: unknown) => void = () => {};
+    const user = userEvent.setup();
+    const { onRoute, handles } = setup();
+    // Retype the origin, so it waits on a lookup.
+    const originInput = screen.getByPlaceholderText("search.origin");
+    await user.clear(originInput);
+    await user.type(originInput, "Madrid");
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(() => new Promise((r) => { answer = r; })));
+    await user.keyboard("{Enter}");
+    const routeCalls = onRoute.mock.calls.length;
+
+    // While the lookup waits, move the destination above the waypoint.
+    handles()[2].focus();
+    await user.keyboard("{ArrowUp}");
+
+    await act(async () => answer({ ok: true, json: async () => [MADRID] }));
+    // The old order (origin → [B] → C) must not be sent.
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
   it("clears the route when an empty stop becomes the destination", async () => {
     const user = userEvent.setup();
     const onClearRoute = vi.fn();
