@@ -175,7 +175,7 @@ const dictionary = {
   "search.clearOrigin": "Rensa start",
   "search.clearDestination": "Rensa destination",
   "search.removeWaypoint": "Ta bort stopp",
-  "search.dragToReorder": "Dra för att ändra ordning",
+  "search.dragToReorder": "Dra eller använd piltangenterna för att ändra ordning",
   "stations.cheapestSummary": "Billigast: {name} · {price}",
   "stations.vsAvg": "mot snitt",
   "route.offline": "Du är offline. Kontrollera din anslutning och försök igen.",

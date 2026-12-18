@@ -175,7 +175,7 @@ const dictionary = {
   "search.clearOrigin": "Tyhjennä lähtö",
   "search.clearDestination": "Tyhjennä määränpää",
   "search.removeWaypoint": "Poista pysähdys",
-  "search.dragToReorder": "Vedä järjestääksesi uudelleen",
+  "search.dragToReorder": "Vedä tai käytä nuolinäppäimiä järjestääksesi uudelleen",
   "stations.cheapestSummary": "Halvin: {name} · {price}",
   "stations.vsAvg": "vs keskim.",
   "route.offline": "Ei verkkoyhteyttä. Tarkista yhteys ja yritä uudelleen.",

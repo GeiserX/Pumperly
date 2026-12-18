@@ -175,7 +175,7 @@ const dictionary = {
   "search.clearOrigin": "Fjern start",
   "search.clearDestination": "Fjern destinasjon",
   "search.removeWaypoint": "Fjern stopp",
-  "search.dragToReorder": "Dra for å endre rekkefølge",
+  "search.dragToReorder": "Dra eller bruk piltastene for å endre rekkefølge",
   "stations.cheapestSummary": "Billigst: {name} · {price}",
   "stations.vsAvg": "mot snitt",
   "route.offline": "Du er frakoblet. Sjekk tilkoblingen din og prøv igjen.",

@@ -175,7 +175,7 @@ const dictionary = {
   "search.clearOrigin": "Esborra l'origen",
   "search.clearDestination": "Esborra la destinació",
   "search.removeWaypoint": "Treu la parada",
-  "search.dragToReorder": "Arrossega per reordenar",
+  "search.dragToReorder": "Arrossega o fes servir les fletxes per reordenar",
   "stations.cheapestSummary": "Més barata: {name} · {price}",
   "stations.vsAvg": "vs. mitjana",
   "route.offline": "No tens connexió. Comprova la connexió i torna-ho a provar.",

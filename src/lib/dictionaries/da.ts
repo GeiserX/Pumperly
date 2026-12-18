@@ -175,7 +175,7 @@ const dictionary = {
   "search.clearOrigin": "Ryd start",
   "search.clearDestination": "Ryd destination",
   "search.removeWaypoint": "Fjern stop",
-  "search.dragToReorder": "Træk for at ændre rækkefølge",
+  "search.dragToReorder": "Træk eller brug piletasterne for at ændre rækkefølge",
   "stations.cheapestSummary": "Billigst: {name} · {price}",
   "stations.vsAvg": "ift. gns.",
   "route.offline": "Du er offline. Tjek din forbindelse, og prøv igen.",
