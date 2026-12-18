@@ -504,9 +504,11 @@ export function SearchPanel({
       } else if (phase === "route") {
         onClearRoute();
         setPhase("planning");
+      } else if (routeError) {
+        onClearRoute();
       }
     },
-    [waypoints, origin, originText, destination, destText, phase, calculateRoute, onClearRoute, onClearStationLeg],
+    [waypoints, origin, originText, destination, destText, phase, routeError, calculateRoute, onClearRoute, onClearStationLeg],
   );
 
   // Drag-to-reorder. Each row's icon is its handle and each row carries its

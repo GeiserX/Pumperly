@@ -742,6 +742,21 @@ describe("SearchPanel — reorder stops", () => {
     expect(screen.getByPlaceholderText("search.destination...")).toHaveValue("");
   });
 
+  it("clears a failed route's error when an empty stop becomes the destination", async () => {
+    const user = userEvent.setup();
+    const onClearRoute = vi.fn();
+    const { onRoute, handles } = setup({ routes: null, routeError: "route.error", onClearRoute });
+    await waitFor(() => expect(screen.getByText("route.error")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "search.addWaypoint" }));
+    const routeCalls = onRoute.mock.calls.length;
+
+    handles()[2].focus();
+    await user.keyboard("{ArrowDown}");
+
+    expect(onClearRoute).toHaveBeenCalled();
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
   it("drops the station preview when stops are reordered", async () => {
     const user = userEvent.setup();
     const onClearStationLeg = vi.fn();
