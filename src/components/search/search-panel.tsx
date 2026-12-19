@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { PhotonResult } from "@/lib/photon";
 import type { Route } from "@/components/map/route-layer";
@@ -150,6 +150,9 @@ export function SearchPanel({
   // user has explicitly set/edited it. Prevents the auto-seed effect from
   // re-filling "My location" after the user has taken control of the origin.
   const originSeededRef = useRef(false);
+  // Bumped on every reorder. A place lookup or location request that started
+  // before a reorder holds the old stop order, so its answer is dropped.
+  const reorderCountRef = useRef(0);
 
   // Roll back to the planning phase (both boxes visible) if route calc failed,
   // so the user can adjust origin/destination and retry.
@@ -201,8 +204,10 @@ export function SearchPanel({
   // straight away; otherwise we keep both boxes open and focus the destination.
   const handleLocationSelect = useCallback(() => {
     if (!navigator.geolocation) return;
+    const order = reorderCountRef.current;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (order !== reorderCountRef.current) return;
         const coords: [number, number] = [pos.coords.longitude, pos.coords.latitude];
         const label = t("geo.myLocation");
         const originLoc: Location = { label, coordinates: coords };
@@ -409,10 +414,6 @@ export function SearchPanel({
     dragRef.current = next;
     setDrag(next);
   }, []);
-  // Bumped on every reorder. A place lookup that started before a reorder
-  // holds the old stop order, so its answer is dropped.
-  const reorderCountRef = useRef(0);
-
   const handleOriginEnter = useCallback(async () => {
     if (!originText.trim()) return;
     if (origin) {
@@ -537,6 +538,21 @@ export function SearchPanel({
   // it, so a second finger cannot take it over. Drag state is declared above.
   const lastStop = waypoints.filter((wp) => !wp.isStationLeg).length + 1;
   const stopOf = (el: Element) => Number(el.closest<HTMLElement>("[data-stop]")?.dataset.stop);
+  const stopTexts = useMemo(
+    () => [originText, ...waypoints.filter((wp) => !wp.isStationLeg).map((wp) => wp.text), destText].map((s) => s.trim()),
+    [originText, waypoints, destText],
+  );
+  // What a handle or announcement calls stop `i` when it sits at slot `at`:
+  // its text, else the role of that slot.
+  const stopName = useCallback(
+    (i: number, at = i) =>
+      stopTexts[i] || t(at === 0 ? "search.origin" : at === stopTexts.length - 1 ? "search.destination" : "search.waypoint"),
+    [stopTexts, t],
+  );
+  // Screen-reader message for a keyboard move, read from a polite live region.
+  // seq re-keys the message so a repeat of the same text is read again.
+  const [moveAnnouncement, setMoveAnnouncement] = useState({ text: "", seq: 0 });
+  const reorderHintId = useId();
 
   const onHandlePointerDown = useCallback((e: React.PointerEvent<HTMLElement>) => {
     // A new press from the same pointer restarts the drag, so a missed release cannot lock it.
@@ -549,14 +565,9 @@ export function SearchPanel({
   const onHandlePointerMove = useCallback((e: React.PointerEvent<HTMLElement>) => {
     const cur = dragRef.current;
     if (!cur || e.pointerId !== cur.pointerId) return;
-    const rows = e.currentTarget.closest("[data-map-overlay]")?.querySelectorAll<HTMLElement>("[data-stop]") ?? [];
-    for (const row of rows) {
-      const r = row.getBoundingClientRect();
-      if (e.clientY < r.top || e.clientY >= r.bottom) continue;
-      const over = Number(row.dataset.stop);
-      if (over !== cur.over) updateDrag({ ...cur, over });
-      return;
-    }
+    // Off the rows (over the map) there is no target.
+    const over = stopAt(e.currentTarget, e.clientX, e.clientY) ?? cur.from;
+    if (over !== cur.over) updateDrag({ ...cur, over });
   }, [updateDrag]);
 
   const onHandlePointerUp = useCallback((e: React.PointerEvent<HTMLElement>) => {
@@ -564,7 +575,9 @@ export function SearchPanel({
     if (!cur || e.pointerId !== cur.pointerId) return;
     updateDrag(null);
     e.currentTarget.releasePointerCapture?.(e.pointerId);
-    if (cur.from !== cur.over) handleReorder(cur.from, cur.over);
+    // Drop only when the release point is inside a stop row.
+    const to = stopAt(e.currentTarget, e.clientX, e.clientY);
+    if (to != null && to !== cur.from) handleReorder(cur.from, to);
   }, [handleReorder, updateDrag]);
 
   // Any other way the pointer goes away (cancel, lost capture) ends the drag
@@ -572,6 +585,17 @@ export function SearchPanel({
   const onHandlePointerEnd = useCallback((e: React.PointerEvent<HTMLElement>) => {
     if (dragRef.current?.pointerId === e.pointerId) updateDrag(null);
   }, [updateDrag]);
+
+  // Escape cancels an active pointer drag without a drop.
+  const dragging = drag != null;
+  useEffect(() => {
+    if (!dragging) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") updateDrag(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dragging, updateDrag]);
 
   const onHandleKeyDown = useCallback((e: React.KeyboardEvent<HTMLElement>) => {
     const idx = stopOf(e.currentTarget);
@@ -582,12 +606,15 @@ export function SearchPanel({
     const overlay = e.currentTarget.closest("[data-map-overlay]");
     flushSync(() => handleReorder(idx, to));
     overlay?.querySelector<HTMLElement>(`[data-stop="${to}"] > [role="button"]`)?.focus();
-  }, [lastStop, handleReorder]);
+    const text = fillStop(t("search.stopMoved"), stopName(idx, to), to + 1, lastStop + 1);
+    setMoveAnnouncement((prev) => ({ text, seq: prev.seq + 1 }));
+  }, [lastStop, handleReorder, stopName, t]);
 
-  const handleProps = {
+  const handleProps = (idx: number) => ({
     role: "button",
     tabIndex: 0,
-    "aria-label": t("search.dragToReorder"),
+    "aria-label": fillStop(t("search.stopPosition"), stopName(idx), idx + 1, lastStop + 1),
+    "aria-describedby": reorderHintId,
     className: "flex w-11 shrink-0 sm:w-9 items-center justify-center self-stretch rounded-lg cursor-grab touch-none select-none outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-emerald-400",
     onPointerDown: onHandlePointerDown,
     onPointerMove: onHandlePointerMove,
@@ -595,7 +622,7 @@ export function SearchPanel({
     onPointerCancel: onHandlePointerEnd,
     onLostPointerCapture: onHandlePointerEnd,
     onKeyDown: onHandleKeyDown,
-  };
+  });
   const rowProps = (idx: number) => ({
     "data-stop": idx,
     "data-drag": drag?.from === idx ? "source" : drag && drag.over === idx ? "target" : undefined,
@@ -899,6 +926,10 @@ export function SearchPanel({
   const canCollapse = !isMobile && phase === "route" && !!primaryRoute;
   if (collapsed && !canCollapse) setCollapsed(false);
   const fieldsHidden = !showOrigin || collapsed;
+  // Hidden fields leave their handles without the release, so end any drag.
+  useEffect(() => {
+    if (fieldsHidden) updateDrag(null);
+  }, [fieldsHidden, updateDrag]);
 
   const loadingFirstRoute = isLoading && !primaryRoute;
   const loadingStations = stationsLoading && allCorridorStations.length === 0;
@@ -1061,6 +1092,8 @@ export function SearchPanel({
 
   const desktopPanel = (
     <div data-map-overlay className="absolute left-2 right-2 top-2 z-10 flex max-h-[calc(100dvh-4rem)] flex-col sm:left-3 sm:right-auto sm:top-3 sm:w-[340px]">
+      <span id={reorderHintId} hidden>{t("search.dragOrArrowKeysToReorder")}</span>
+      <div aria-live="polite" className="sr-only"><span key={moveAnnouncement.seq}>{moveAnnouncement.text}</span></div>
       {/* Search card */}
       <div className="shrink-0 rounded-2xl border border-black/[0.06] bg-white/90 p-1.5 shadow-xl shadow-black/[0.08] ring-1 ring-black/[0.03] backdrop-blur-xl dark:border-white/[0.07] dark:bg-gray-900/90 dark:shadow-black/40 dark:ring-white/[0.04]">
         {/* Origin + waypoints — destination-first: hidden on open, slides in
@@ -1073,7 +1106,7 @@ export function SearchPanel({
         >
           {/* Origin row */}
           <div {...rowProps(0)} className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 data-[drag=source]:opacity-50 data-[drag=target]:ring-1 data-[drag=target]:ring-emerald-400 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
-            <div {...handleProps}>
+            <div {...handleProps(0)}>
               <span className="h-3 w-3 rounded-full border-[2.5px] border-emerald-500 bg-white dark:bg-gray-900" />
             </div>
             <AutocompleteInput
@@ -1127,7 +1160,7 @@ export function SearchPanel({
               </div>
               {/* Waypoint row */}
               <div {...(wp.isStationLeg ? {} : rowProps(stopIdx))} className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 data-[drag=source]:opacity-50 data-[drag=target]:ring-1 data-[drag=target]:ring-emerald-400 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
-                <div {...(wp.isStationLeg ? { className: "flex w-11 shrink-0 sm:w-9 items-center justify-center" } : handleProps)}>
+                <div {...(wp.isStationLeg ? { className: "flex w-11 shrink-0 sm:w-9 items-center justify-center" } : handleProps(stopIdx))}>
                   {wp.isStationLeg ? (
                     <svg className="h-4 w-4 text-emerald-500" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
@@ -1188,7 +1221,7 @@ export function SearchPanel({
 
         {/* Destination row — the always-visible primary box (single box on open) */}
         <div {...(!fieldsHidden ? rowProps(lastStop) : {})} className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 data-[drag=source]:opacity-50 data-[drag=target]:ring-1 data-[drag=target]:ring-emerald-400 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
-          <div {...(!fieldsHidden ? handleProps : { className: "flex w-11 shrink-0 sm:w-9 items-center justify-center" })}>
+          <div {...(!fieldsHidden ? handleProps(lastStop) : { className: "flex w-11 shrink-0 sm:w-9 items-center justify-center" })}>
             {showOrigin ? (
               <svg className="h-[18px] w-[18px] text-gray-500 dark:text-gray-300" fill="currentColor" viewBox="0 0 24 24">
                 <path fillRule="evenodd" d="M11.54 22.351l.07.04.028.016a.76.76 0 00.723 0l.028-.015.071-.041a16.975 16.975 0 001.144-.742 19.58 19.58 0 002.683-2.282c1.944-1.99 3.963-4.98 3.963-8.827a8.25 8.25 0 00-16.5 0c0 3.846 2.02 6.837 3.963 8.827a19.58 19.58 0 002.682 2.282 16.975 16.975 0 001.145.742zM12 13.5a3 3 0 100-6 3 3 0 000 6z" clipRule="evenodd" />
@@ -1357,6 +1390,20 @@ export function SearchPanel({
       )}
     </>
   );
+}
+
+// The stop row under a point, or null when the point is off every row.
+function stopAt(el: Element, x: number, y: number): number | null {
+  const rows = el.closest("[data-map-overlay]")?.querySelectorAll<HTMLElement>("[data-stop]") ?? [];
+  for (const row of rows) {
+    const r = row.getBoundingClientRect();
+    if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) return Number(row.dataset.stop);
+  }
+  return null;
+}
+
+function fillStop(template: string, name: string, n: number, total: number): string {
+  return template.replace("{n}", String(n)).replace("{total}", String(total)).replace("{name}", () => name);
 }
 
 function formatResult(r: PhotonResult): string {

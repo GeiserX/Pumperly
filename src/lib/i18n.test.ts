@@ -17,6 +17,18 @@ it.each(LOCALES)("has every translation and no empty strings in $code", ({ code 
   expect(Object.entries(translations[code]).filter(([, value]) => !value.trim())).toEqual([]);
 });
 
+it.each(LOCALES)("translates the stop reorder strings with their placeholders in $code", ({ code }) => {
+  const strings = translations[code];
+  expect(strings).not.toHaveProperty("search.dragToReorder");
+  for (const key of ["search.dragOrArrowKeysToReorder", "search.stopPosition", "search.stopMoved"]) {
+    expect(strings[key]).toBeTruthy();
+    if (code !== "en") expect(strings[key]).not.toBe(translations.en[key]);
+  }
+  for (const key of ["search.stopPosition", "search.stopMoved"]) {
+    for (const placeholder of ["{name}", "{n}", "{total}"]) expect(strings[key]).toContain(placeholder);
+  }
+});
+
 describe("LOCALES", () => {
   it("is a non-empty array", () => {
     expect(LOCALES.length).toBeGreaterThan(0);
