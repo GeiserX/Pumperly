@@ -4,10 +4,15 @@ import userEvent from "@testing-library/user-event";
 import { SearchPanel } from "./search-panel";
 import type { PhotonResult } from "@/lib/photon";
 
-// Echo keys, except the summary template, so its filled-in name and price show.
-vi.mock("@/lib/i18n", () => ({
-  useI18n: () => ({ t: (k: string) => (k === "stations.cheapestSummary" ? "cheapest {name} {price}" : k) }),
-}));
+// Echo keys, except the templates, so their filled-in values show.
+vi.mock("@/lib/i18n", () => {
+  const templates: Record<string, string> = {
+    "stations.cheapestSummary": "cheapest {name} {price}",
+    "search.stopPosition": "{name}, stop {n} of {total}",
+    "search.stopMoved": "{name} moved to stop {n} of {total}",
+  };
+  return { useI18n: () => ({ t: (k: string) => templates[k] ?? k }) };
+});
 let browserRates: { rates: Record<string, number> } | null = null;
 vi.mock("@/lib/currency", () => ({
   useCurrency: () => ({
@@ -660,7 +665,7 @@ describe("SearchPanel — reorder stops", () => {
   function setup(props: Partial<React.ComponentProps<typeof SearchPanel>> = {}) {
     const onRoute = vi.fn();
     const rerender = renderPanel({ routes: [ROUTE_FOR_SEED], initialRoute: { from: A, to: C, via: [B] }, onRoute, ...props });
-    const handles = () => screen.getAllByRole("button", { name: "search.dragToReorder" });
+    const handles = () => screen.getAllByRole("button", { description: "search.dragOrArrowKeysToReorder" });
     return { onRoute, rerender, handles };
   }
 
@@ -713,7 +718,7 @@ describe("SearchPanel — reorder stops", () => {
     const { onRoute, handles } = setup();
     const rows = handles().map((h) => h.parentElement!);
     rows.forEach((row, i) => {
-      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40, left: 0, right: 300 }) as DOMRect;
     });
 
     fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
@@ -730,7 +735,7 @@ describe("SearchPanel — reorder stops", () => {
     const { onRoute, handles } = setup();
     const rows = handles().map((h) => h.parentElement!);
     rows.forEach((row, i) => {
-      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40, left: 0, right: 300 }) as DOMRect;
     });
 
     fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
@@ -747,7 +752,7 @@ describe("SearchPanel — reorder stops", () => {
     const { onRoute, handles } = setup();
     const rows = handles().map((h) => h.parentElement!);
     rows.forEach((row, i) => {
-      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40, left: 0, right: 300 }) as DOMRect;
     });
     // jsdom only tracks pointer 1; a browser captures any active pointer.
     handles().forEach((h) => {
@@ -774,7 +779,7 @@ describe("SearchPanel — reorder stops", () => {
     const { onRoute, handles } = setup();
     const rows = handles().map((h) => h.parentElement!);
     rows.forEach((row, i) => {
-      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40, left: 0, right: 300 }) as DOMRect;
     });
     const routeCalls = onRoute.mock.calls.length;
 
@@ -792,7 +797,7 @@ describe("SearchPanel — reorder stops", () => {
     const { onRoute, handles } = setup();
     const rows = handles().map((h) => h.parentElement!);
     rows.forEach((row, i) => {
-      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40, left: 0, right: 300 }) as DOMRect;
     });
     const routeCalls = onRoute.mock.calls.length;
 
@@ -809,7 +814,7 @@ describe("SearchPanel — reorder stops", () => {
     const { onRoute, handles } = setup();
     const rows = handles().map((h) => h.parentElement!);
     rows.forEach((row, i) => {
-      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40, left: 0, right: 300 }) as DOMRect;
     });
     handles().forEach((h) => {
       h.setPointerCapture = () => {};
@@ -846,7 +851,7 @@ describe("SearchPanel — reorder stops", () => {
     // A new touch drags the origin onto the destination row: A → C becomes C → A.
     const rows = handles().map((h) => h.parentElement!);
     rows.forEach((row, i) => {
-      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40, left: 0, right: 300 }) as DOMRect;
     });
     handles().forEach((h) => {
       h.setPointerCapture = () => {};
@@ -865,7 +870,7 @@ describe("SearchPanel — reorder stops", () => {
     const { onRoute, handles } = setup();
     const rows = handles().map((h) => h.parentElement!);
     rows.forEach((row, i) => {
-      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40, left: 0, right: 300 }) as DOMRect;
     });
 
     fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
@@ -928,7 +933,7 @@ describe("SearchPanel — reorder stops", () => {
     const { onRoute, handles } = setup();
     const rows = handles().map((h) => h.parentElement!);
     rows.forEach((row, i) => {
-      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40, left: 0, right: 300 }) as DOMRect;
     });
 
     fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
@@ -949,7 +954,7 @@ describe("SearchPanel — reorder stops", () => {
     const { onRoute, handles } = setup({ onClearRoute });
     const rows = handles().map((h) => h.parentElement!);
     rows.forEach((row, i) => {
-      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40, left: 0, right: 300 }) as DOMRect;
     });
     const destHandle = handles()[2];
     const routeCalls = onRoute.mock.calls.length;
@@ -1015,5 +1020,184 @@ describe("SearchPanel — reorder stops", () => {
     expect(onClearStationLeg).toHaveBeenCalled();
     expect(screen.queryByDisplayValue("Station A")).not.toBeInTheDocument();
     expect(onRoute).toHaveBeenLastCalledWith(B, C, [A], undefined);
+  });
+
+  it("does not drop a stop released beside the rows, over the map", () => {
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40, left: 0, right: 300 }) as DOMRect;
+    });
+    const routeCalls = onRoute.mock.calls.length;
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientX: 10, clientY: 20 });
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientX: 10, clientY: 100 });
+    expect(rows[2]).toHaveAttribute("data-drag", "target");
+    // The pointer leaves the panel sideways at the destination row's height.
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientX: 500, clientY: 100 });
+    expect(rows[2]).not.toHaveAttribute("data-drag");
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientX: 500, clientY: 100 });
+
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
+  it("does not drop a stop released below the last row", () => {
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40, left: 0, right: 300 }) as DOMRect;
+    });
+    const routeCalls = onRoute.mock.calls.length;
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientX: 10, clientY: 20 });
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientX: 10, clientY: 100 });
+    // One act: the release comes before the move off the rows is rendered.
+    act(() => {
+      fireEvent.pointerMove(handles()[0], { pointerId: 1, clientX: 10, clientY: 400 });
+      fireEvent.pointerUp(handles()[0], { pointerId: 1, clientX: 10, clientY: 400 });
+    });
+
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
+  it("cancels a pointer drag on Escape", () => {
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40, left: 0, right: 300 }) as DOMRect;
+    });
+    const routeCalls = onRoute.mock.calls.length;
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientX: 10, clientY: 20 });
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientX: 10, clientY: 100 });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(rows[0]).not.toHaveAttribute("data-drag");
+    expect(rows[2]).not.toHaveAttribute("data-drag");
+
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientX: 10, clientY: 100 });
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
+  it("drops a 'My location' answer that arrives after a reorder", async () => {
+    let locate: PositionCallback = () => {};
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      geolocation: {
+        getCurrentPosition: vi.fn((ok: PositionCallback) => { locate = ok; }),
+        watchPosition: vi.fn(), clearWatch: vi.fn(),
+      },
+    });
+    const user = userEvent.setup();
+    const { onRoute, handles } = setup();
+    // Clear the origin, then ask for the current location.
+    await user.clear(screen.getByPlaceholderText("search.origin"));
+    await user.click(await screen.findByText("geo.myLocation"));
+    const routeCalls = onRoute.mock.calls.length;
+
+    // While the location is pending, move the destination above the waypoint.
+    handles()[2].focus();
+    await user.keyboard("{ArrowUp}");
+
+    act(() => locate({ coords: { longitude: 1, latitude: 2 } } as GeolocationPosition));
+    // The old order (location → [B] → C) must not be sent.
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
+  it("ends a pointer drag when the desktop panel collapses", async () => {
+    vi.stubGlobal("matchMedia", vi.fn().mockImplementation((q: string) => ({
+      matches: false, media: q,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    })));
+    const user = userEvent.setup();
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40, left: 0, right: 300 }) as DOMRect;
+    });
+    handles().forEach((h) => {
+      h.setPointerCapture = () => {};
+      h.releasePointerCapture = () => {};
+    });
+    const origin = handles()[0];
+    const routeCalls = onRoute.mock.calls.length;
+
+    fireEvent.pointerDown(origin, { pointerId: 1, clientX: 10, clientY: 20 });
+    fireEvent.pointerMove(origin, { pointerId: 1, clientX: 10, clientY: 100 });
+    // A second finger collapses the panel, then opens it again.
+    await user.click(screen.getByRole("button", { expanded: true }));
+    expect(rows[0]).not.toHaveAttribute("data-drag");
+    await user.click(screen.getByRole("button", { expanded: false }));
+
+    // The first finger's late release must not drop, and a new drag must start.
+    fireEvent.pointerUp(origin, { pointerId: 1, clientX: 10, clientY: 100 });
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+    fireEvent.pointerDown(handles()[2], { pointerId: 2, clientX: 10, clientY: 100 });
+    expect(rows[2]).toHaveAttribute("data-drag", "source");
+  });
+
+  it("names each handle by its stop and its position", async () => {
+    const user = userEvent.setup();
+    const { handles } = setup();
+    await user.click(screen.getByRole("button", { name: "search.addWaypoint" }));
+
+    // An empty stop is named by its role.
+    expect(handles().map((h) => h.getAttribute("aria-label"))).toEqual([
+      "share.point, stop 1 of 4",
+      "share.point, stop 2 of 4",
+      "search.waypoint, stop 3 of 4",
+      "share.point, stop 4 of 4",
+    ]);
+  });
+
+  it("announces a keyboard move in a polite live region", async () => {
+    const user = userEvent.setup();
+    const { handles } = setup();
+    const live = document.querySelector('[aria-live="polite"]');
+    expect(live).toHaveTextContent("");
+
+    handles()[0].focus();
+    await user.keyboard("{ArrowDown}");
+
+    expect(live).toHaveTextContent("share.point moved to stop 2 of 3");
+    expect(handles()[1]).toHaveFocus();
+    expect(handles()[1]).toHaveAccessibleName("share.point, stop 2 of 3");
+
+    // The same message again is a new node, so it is read again.
+    const first = live!.firstChild;
+    handles()[0].focus();
+    await user.keyboard("{ArrowDown}");
+    expect(live).toHaveTextContent("share.point moved to stop 2 of 3");
+    expect(live!.firstChild).not.toBe(first);
+  });
+
+  it("names a moved stop the same way in its announcement and its handle", async () => {
+    const user = userEvent.setup();
+    const { handles } = setup();
+    await user.clear(screen.getByPlaceholderText("search.origin"));
+
+    // The empty origin moves into the waypoint slot and takes that slot's name.
+    handles()[0].focus();
+    await user.keyboard("{ArrowDown}");
+
+    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent("search.waypoint moved to stop 2 of 3");
+    expect(handles()[1]).toHaveAccessibleName("search.waypoint, stop 2 of 3");
+    expect(handles()[0]).toHaveAccessibleName("share.point, stop 1 of 3");
+  });
+
+  it("drops nothing when the release is off the rows after a move onto one", () => {
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40, left: 0, right: 300 }) as DOMRect;
+    });
+    const routeCalls = onRoute.mock.calls.length;
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientX: 10, clientY: 20 });
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientX: 10, clientY: 100 });
+    expect(rows[2]).toHaveAttribute("data-drag", "target");
+    // No move reports the exit: only the release point is off the rows.
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientX: 500, clientY: 100 });
+
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
   });
 });
