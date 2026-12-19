@@ -4,7 +4,7 @@ fullnameOverride: ""
 image:
   repository: drumsergio/pumperly
   pullPolicy: IfNotPresent
-  tag: "1.25.0"
+  tag: "1.25.1"
 
 imagePullSecrets: []
 
