@@ -175,6 +175,7 @@ const dictionary = {
   "search.clearOrigin": "Obrišite polazak",
   "search.clearDestination": "Obrišite odredište",
   "search.removeWaypoint": "Uklonite stanicu",
+  "search.dragToReorder": "Prevucite ili koristite strelice da promenite redosled",
   "stations.cheapestSummary": "Najjeftinija: {name} · {price}",
   "stations.vsAvg": "vs prosek",
   "route.offline": "Niste povezani. Proverite vezu i pokušajte ponovo.",

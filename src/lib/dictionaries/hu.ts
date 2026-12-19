@@ -175,6 +175,7 @@ const dictionary = {
   "search.clearOrigin": "Kiindulópont törlése",
   "search.clearDestination": "Úti cél törlése",
   "search.removeWaypoint": "Megálló eltávolítása",
+  "search.dragToReorder": "Húzza el vagy használja a nyílbillentyűket az átrendezéshez",
   "stations.cheapestSummary": "Legolcsóbb: {name} · {price}",
   "stations.vsAvg": "vs átl.",
   "route.offline": "Nincs internetkapcsolat. Ellenőrizd a kapcsolatot, és próbáld újra.",

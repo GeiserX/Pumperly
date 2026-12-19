@@ -175,6 +175,7 @@ const dictionary = {
   "search.clearOrigin": "Borrar origen",
   "search.clearDestination": "Borrar destino",
   "search.removeWaypoint": "Quitar parada",
+  "search.dragToReorder": "Arrastra o usa las flechas para reordenar",
   "stations.cheapestSummary": "Más barata: {name} · {price}",
   "stations.vsAvg": "vs. media",
   "route.offline": "Sin conexión. Comprueba tu conexión y reintenta.",

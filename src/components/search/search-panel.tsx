@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { PhotonResult } from "@/lib/photon";
 import type { Route } from "@/components/map/route-layer";
 import type { StationGeoJSON, StationsGeoJSONCollection } from "@/types/station";
@@ -21,6 +22,7 @@ import { projectOntoRoute } from "@/lib/route-geometry";
 import { formatDistance, formatDuration } from "@/lib/format";
 import { shareOrCopy, copyToClipboard } from "@/lib/share";
 import { buildRouteQuery } from "@/lib/share-url";
+import { moveItem } from "@/lib/reorder";
 
 // Destination-first flow:
 //   "dest"     — single box on open; whatever you type is the DESTINATION.
@@ -397,6 +399,20 @@ export function SearchPanel({
     }
   }, [phase, onClearRoute]);
 
+  // Drag state for reordering stops (handlers are below handleReorder).
+  type Drag = { from: number; over: number; pointerId: number };
+  const [drag, setDrag] = useState<Drag | null>(null);
+  // Handlers read the live drag from a ref. React may not commit a pointermove
+  // update before the pointerup, so state alone can give a stale target.
+  const dragRef = useRef<Drag | null>(null);
+  const updateDrag = useCallback((next: Drag | null) => {
+    dragRef.current = next;
+    setDrag(next);
+  }, []);
+  // Bumped on every reorder. A place lookup that started before a reorder
+  // holds the old stop order, so its answer is dropped.
+  const reorderCountRef = useRef(0);
+
   const handleOriginEnter = useCallback(async () => {
     if (!originText.trim()) return;
     if (origin) {
@@ -404,8 +420,9 @@ export function SearchPanel({
       else setTimeout(() => destRef.current?.focus(), 100);
       return;
     }
+    const order = reorderCountRef.current;
     const result = await originRef.current?.geocode(originText.trim());
-    if (result) handleOriginSelect(result);
+    if (result && order === reorderCountRef.current) handleOriginSelect(result);
   }, [originText, origin, destination, waypoints, calculateRoute, handleOriginSelect]);
 
   // Enter on the destination box. No longer requires a pre-set origin — that's
@@ -418,8 +435,9 @@ export function SearchPanel({
       else { setPhase("planning"); setTimeout(() => originRef.current?.focus(), 100); }
       return;
     }
+    const order = reorderCountRef.current;
     const result = await destRef.current?.geocode(destText.trim());
-    if (result) handleDestSelect(result);
+    if (result && order === reorderCountRef.current) handleDestSelect(result);
   }, [destText, origin, destination, handleDestSelect, waypoints, calculateRoute]);
 
   const handleWaypointEnter = useCallback(
@@ -427,8 +445,9 @@ export function SearchPanel({
       const wp = waypoints.find((w) => w.id === wpId);
       if (!wp || !wp.text.trim()) return;
       const ref = waypointRefs.current.get(wpId);
+      const order = reorderCountRef.current;
       const result = await ref?.geocode(wp.text.trim());
-      if (result) handleWaypointSelect(wpId, result);
+      if (result && order === reorderCountRef.current) handleWaypointSelect(wpId, result);
     },
     [waypoints, handleWaypointSelect],
   );
@@ -447,6 +466,7 @@ export function SearchPanel({
 
   // Swap origin ↔ destination
   const handleSwap = useCallback(() => {
+    updateDrag(null); // row indices change, so an active drag would drop the wrong stop
     const oldOrigin = origin;
     const oldOriginText = originText;
     const oldDest = destination;
@@ -466,20 +486,136 @@ export function SearchPanel({
       setPhase("route");
       calculateRoute(oldDest, oldOrigin, reversed);
     }
-  }, [origin, originText, destination, destText, waypoints, calculateRoute, onClearStationLeg]);
+  }, [origin, originText, destination, destText, waypoints, calculateRoute, onClearStationLeg, updateDrag]);
+
+  // Move a row to a new position: 0 is the origin, the last is the destination.
+  // Like swap, this drops the station preview, which belongs to the old order.
+  const handleReorder = useCallback(
+    (from: number, to: number) => {
+      updateDrag(null); // a pointer drag still active would hold a stale index
+      reorderCountRef.current++;
+      const manual = waypoints.filter((wp) => !wp.isStationLeg);
+      const stops = moveItem(
+        [
+          { id: undefined as number | undefined, text: originText, location: origin },
+          ...manual.map((wp) => ({ id: wp.id as number | undefined, text: wp.text, location: wp.location })),
+          { id: undefined, text: destText, location: destination },
+        ],
+        from,
+        to,
+      );
+      const o = stops[0];
+      const d = stops[stops.length - 1];
+      const wps: WaypointEntry[] = stops
+        .slice(1, -1)
+        .map((s) => ({ id: s.id ?? ++waypointIdCounter, text: s.text, location: s.location }));
+
+      setOrigin(o.location);
+      setOriginText(o.text);
+      setDestination(d.location);
+      setDestText(d.text);
+      setWaypoints(wps);
+      originSeededRef.current = true; // the user placed the origin; don't re-seed
+      if (manual.length !== waypoints.length) onClearStationLeg?.();
+
+      if (o.location && d.location) {
+        setPhase("route");
+        calculateRoute(o.location, d.location, wps);
+      } else if (phase === "route") {
+        onClearRoute();
+        setPhase("planning");
+      } else if (routeError) {
+        onClearRoute();
+      }
+    },
+    [waypoints, origin, originText, destination, destText, phase, routeError, calculateRoute, onClearRoute, onClearStationLeg, updateDrag],
+  );
+
+  // Drag-to-reorder. Each row's icon is its handle and each row carries its
+  // stop index in data-stop. Pointer events cover mouse and touch; arrow keys
+  // move a focused handle one row. A drag belongs to the pointer that started
+  // it, so a second finger cannot take it over. Drag state is declared above.
+  const lastStop = waypoints.filter((wp) => !wp.isStationLeg).length + 1;
+  const stopOf = (el: Element) => Number(el.closest<HTMLElement>("[data-stop]")?.dataset.stop);
+
+  const onHandlePointerDown = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    // A new press from the same pointer restarts the drag, so a missed release cannot lock it.
+    if (dragRef.current && dragRef.current.pointerId !== e.pointerId) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const idx = stopOf(e.currentTarget);
+    updateDrag({ from: idx, over: idx, pointerId: e.pointerId });
+  }, [updateDrag]);
+
+  const onHandlePointerMove = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    const cur = dragRef.current;
+    if (!cur || e.pointerId !== cur.pointerId) return;
+    const rows = e.currentTarget.closest("[data-map-overlay]")?.querySelectorAll<HTMLElement>("[data-stop]") ?? [];
+    for (const row of rows) {
+      const r = row.getBoundingClientRect();
+      if (e.clientY < r.top || e.clientY >= r.bottom) continue;
+      const over = Number(row.dataset.stop);
+      if (over !== cur.over) updateDrag({ ...cur, over });
+      return;
+    }
+  }, [updateDrag]);
+
+  const onHandlePointerUp = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    const cur = dragRef.current;
+    if (!cur || e.pointerId !== cur.pointerId) return;
+    updateDrag(null);
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    if (cur.from !== cur.over) handleReorder(cur.from, cur.over);
+  }, [handleReorder, updateDrag]);
+
+  // Any other way the pointer goes away (cancel, lost capture) ends the drag
+  // without a drop.
+  const onHandlePointerEnd = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    if (dragRef.current?.pointerId === e.pointerId) updateDrag(null);
+  }, [updateDrag]);
+
+  const onHandleKeyDown = useCallback((e: React.KeyboardEvent<HTMLElement>) => {
+    const idx = stopOf(e.currentTarget);
+    const to = e.key === "ArrowUp" ? idx - 1 : e.key === "ArrowDown" ? idx + 1 : -1;
+    if (to < 0 || to > lastStop) return;
+    e.preventDefault();
+    // Commit now so focus can follow the moved stop to its new row.
+    const overlay = e.currentTarget.closest("[data-map-overlay]");
+    flushSync(() => handleReorder(idx, to));
+    overlay?.querySelector<HTMLElement>(`[data-stop="${to}"] > [role="button"]`)?.focus();
+  }, [lastStop, handleReorder]);
+
+  const handleProps = {
+    role: "button",
+    tabIndex: 0,
+    "aria-label": t("search.dragToReorder"),
+    className: "flex w-11 shrink-0 sm:w-9 items-center justify-center self-stretch rounded-lg cursor-grab touch-none select-none outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-emerald-400",
+    onPointerDown: onHandlePointerDown,
+    onPointerMove: onHandlePointerMove,
+    onPointerUp: onHandlePointerUp,
+    onPointerCancel: onHandlePointerEnd,
+    onLostPointerCapture: onHandlePointerEnd,
+    onKeyDown: onHandleKeyDown,
+  };
+  const rowProps = (idx: number) => ({
+    "data-stop": idx,
+    "data-drag": drag?.from === idx ? "source" : drag && drag.over === idx ? "target" : undefined,
+  });
 
   // Add waypoint
   const addWaypoint = useCallback(() => {
     if (waypoints.length >= MAX_WAYPOINTS) return;
+    updateDrag(null); // the destination's index changes
     const id = ++waypointIdCounter;
     setWaypoints((prev) => [...prev, { id, text: "", location: null }]);
     setTimeout(() => waypointRefs.current.get(id)?.focus(), 100);
-  }, [waypoints.length]);
+  }, [waypoints.length, updateDrag]);
 
   // Remove waypoint
   const removeWaypoint = useCallback(
     (wpId: number) => {
       const wp = waypoints.find((w) => w.id === wpId);
+      // Indices change, and a drag on the removed row would never see its release.
+      updateDrag(null);
       setWaypoints((prev) => prev.filter((w) => w.id !== wpId));
       if (wp?.isStationLeg) {
         // Station-leg removal: just clear the preview route, no recalculation
@@ -488,7 +624,7 @@ export function SearchPanel({
         setWpRouteVersion((v) => v + 1);
       }
     },
-    [waypoints, onClearStationLeg],
+    [waypoints, onClearStationLeg, updateDrag],
   );
 
   // Transient message for station-leg feedback
@@ -936,8 +1072,8 @@ export function SearchPanel({
           } ${originVisible && !collapsed ? "overflow-visible" : "overflow-hidden"}`}
         >
           {/* Origin row */}
-          <div className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
-            <div className="flex w-11 shrink-0 sm:w-9 items-center justify-center">
+          <div {...rowProps(0)} className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 data-[drag=source]:opacity-50 data-[drag=target]:ring-1 data-[drag=target]:ring-emerald-400 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
+            <div {...handleProps}>
               <span className="h-3 w-3 rounded-full border-[2.5px] border-emerald-500 bg-white dark:bg-gray-900" />
             </div>
             <AutocompleteInput
@@ -979,7 +1115,9 @@ export function SearchPanel({
           </div>
 
           {/* Waypoints (between origin and destination) */}
-          {waypoints.map((wp, idx) => (
+          {waypoints.map((wp, idx) => {
+            const stopIdx = waypoints.slice(0, idx).filter((w) => !w.isStationLeg).length + 1;
+            return (
             <div key={wp.id}>
               {/* Connector */}
               <div className="flex h-2.5">
@@ -988,8 +1126,8 @@ export function SearchPanel({
                 </div>
               </div>
               {/* Waypoint row */}
-              <div className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
-                <div className="flex w-11 shrink-0 sm:w-9 items-center justify-center">
+              <div {...(wp.isStationLeg ? {} : rowProps(stopIdx))} className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 data-[drag=source]:opacity-50 data-[drag=target]:ring-1 data-[drag=target]:ring-emerald-400 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
+                <div {...(wp.isStationLeg ? { className: "flex w-11 shrink-0 sm:w-9 items-center justify-center" } : handleProps)}>
                   {wp.isStationLeg ? (
                     <svg className="h-4 w-4 text-emerald-500" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
@@ -1025,7 +1163,8 @@ export function SearchPanel({
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
 
           {/* Connector before destination */}
           <div className="relative flex h-5 sm:h-2.5">
@@ -1048,8 +1187,8 @@ export function SearchPanel({
         </div>
 
         {/* Destination row — the always-visible primary box (single box on open) */}
-        <div className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
-          <div className="flex w-11 shrink-0 sm:w-9 items-center justify-center">
+        <div {...(!fieldsHidden ? rowProps(lastStop) : {})} className="group/field flex items-center rounded-xl transition-colors focus-within:bg-emerald-50/60 hover:bg-gray-50/70 data-[drag=source]:opacity-50 data-[drag=target]:ring-1 data-[drag=target]:ring-emerald-400 dark:focus-within:bg-emerald-500/[0.08] dark:hover:bg-white/[0.03]">
+          <div {...(!fieldsHidden ? handleProps : { className: "flex w-11 shrink-0 sm:w-9 items-center justify-center" })}>
             {showOrigin ? (
               <svg className="h-[18px] w-[18px] text-gray-500 dark:text-gray-300" fill="currentColor" viewBox="0 0 24 24">
                 <path fillRule="evenodd" d="M11.54 22.351l.07.04.028.016a.76.76 0 00.723 0l.028-.015.071-.041a16.975 16.975 0 001.144-.742 19.58 19.58 0 002.683-2.282c1.944-1.99 3.963-4.98 3.963-8.827a8.25 8.25 0 00-16.5 0c0 3.846 2.02 6.837 3.963 8.827a19.58 19.58 0 002.682 2.282 16.975 16.975 0 001.145.742zM12 13.5a3 3 0 100-6 3 3 0 000 6z" clipRule="evenodd" />

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SearchPanel } from "./search-panel";
 import type { PhotonResult } from "@/lib/photon";
@@ -640,5 +640,380 @@ describe("SearchPanel — route sheet summary and retry", () => {
     renderPanel({ routes: null, initialRoute: INITIAL, routeError: "route.noRoute" });
     await waitFor(() => expect(screen.getByText("route.noRoute")).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: "common.retry" })).not.toBeInTheDocument();
+  });
+});
+
+describe("SearchPanel — reorder stops", () => {
+  const A: [number, number] = [-1.0, 38.0];
+  const B: [number, number] = [-0.7, 38.7];
+  const C: [number, number] = [-0.37, 39.47];
+  const STATION = {
+    type: "Feature" as const,
+    geometry: { type: "Point" as const, coordinates: [-0.5, 39.0] as [number, number] },
+    properties: {
+      id: "a", name: "Station a", brand: "Station A", address: "", city: "", price: 1.5, reportedAt: null,
+      fuelType: "B7", currency: "EUR", routeFraction: 0.8, detourMin: 2,
+    },
+  };
+
+  // A → [B] → C with an active route.
+  function setup(props: Partial<React.ComponentProps<typeof SearchPanel>> = {}) {
+    const onRoute = vi.fn();
+    const rerender = renderPanel({ routes: [ROUTE_FOR_SEED], initialRoute: { from: A, to: C, via: [B] }, onRoute, ...props });
+    const handles = () => screen.getAllByRole("button", { name: "search.dragToReorder" });
+    return { onRoute, rerender, handles };
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => [] }));
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("moves the destination up one row with the keyboard", async () => {
+    const user = userEvent.setup();
+    const { onRoute, handles } = setup();
+    expect(handles()).toHaveLength(3);
+
+    handles()[2].focus();
+    await user.keyboard("{ArrowUp}");
+
+    expect(onRoute).toHaveBeenLastCalledWith(A, B, [C], undefined);
+  });
+
+  it("keeps focus on the moved stop so it can move again", async () => {
+    const user = userEvent.setup();
+    const { onRoute, handles } = setup();
+
+    handles()[2].focus();
+    await user.keyboard("{ArrowUp}{ArrowUp}");
+
+    expect(onRoute).toHaveBeenLastCalledWith(C, B, [A], undefined);
+    expect(handles()[0]).toHaveFocus();
+  });
+
+  it("offers no destination handle while the desktop panel is collapsed", async () => {
+    vi.stubGlobal("matchMedia", vi.fn().mockImplementation((q: string) => ({
+      matches: false, media: q,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    })));
+    const user = userEvent.setup();
+    setup();
+    const destRow = () => screen.getByPlaceholderText("search.destination...").closest("[data-stop]");
+    expect(destRow()).not.toBeNull();
+
+    await user.click(screen.getByRole("button", { expanded: true }));
+
+    expect(destRow()).toBeNull();
+  });
+
+  it("drags the origin onto the destination row", () => {
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientY: 100 });
+    expect(rows[0]).toHaveAttribute("data-drag", "source");
+    expect(rows[2]).toHaveAttribute("data-drag", "target");
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientY: 100 });
+
+    expect(onRoute).toHaveBeenLastCalledWith(B, A, [C], undefined);
+    expect(rows[0]).not.toHaveAttribute("data-drag");
+  });
+
+  it("drops on the row under the pointer when release follows a move before a render", () => {
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
+    // One act: the move's state update is not committed before the release.
+    act(() => {
+      fireEvent.pointerMove(handles()[0], { pointerId: 1, clientY: 100 });
+      fireEvent.pointerUp(handles()[0], { pointerId: 1, clientY: 100 });
+    });
+
+    expect(onRoute).toHaveBeenLastCalledWith(B, A, [C], undefined);
+  });
+
+  it("ignores a second finger while a drag is active", () => {
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+    // jsdom only tracks pointer 1; a browser captures any active pointer.
+    handles().forEach((h) => {
+      h.setPointerCapture = () => {};
+      h.releasePointerCapture = () => {};
+    });
+    const routeCalls = onRoute.mock.calls.length;
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
+    // A second finger lands on the waypoint handle, moves and lifts.
+    fireEvent.pointerDown(handles()[1], { pointerId: 2, clientY: 60 });
+    fireEvent.pointerMove(handles()[1], { pointerId: 2, clientY: 20 });
+    fireEvent.pointerUp(handles()[1], { pointerId: 2, clientY: 20 });
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+    expect(rows[0]).toHaveAttribute("data-drag", "source");
+
+    // The first finger still drives its own drag.
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientY: 100 });
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientY: 100 });
+    expect(onRoute).toHaveBeenLastCalledWith(B, A, [C], undefined);
+  });
+
+  it("ends the drag when the handle loses pointer capture", () => {
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+    const routeCalls = onRoute.mock.calls.length;
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
+    fireEvent.lostPointerCapture(handles()[0], { pointerId: 1 });
+    expect(rows[0]).not.toHaveAttribute("data-drag");
+
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientY: 100 });
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientY: 100 });
+    expect(rows[2]).not.toHaveAttribute("data-drag");
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
+  it("ends the drag without a drop on pointercancel", () => {
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+    const routeCalls = onRoute.mock.calls.length;
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientY: 100 });
+    fireEvent.pointerCancel(handles()[0], { pointerId: 1 });
+    expect(rows[0]).not.toHaveAttribute("data-drag");
+
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientY: 100 });
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
+  it("keeps the first finger's drag through every event of a second finger", () => {
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+    handles().forEach((h) => {
+      h.setPointerCapture = () => {};
+      h.releasePointerCapture = () => {};
+    });
+
+    // Finger 1 drags the origin to the destination row first.
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientY: 100 });
+    // Then finger 2 presses, moves, lifts, loses capture and cancels.
+    fireEvent.pointerDown(handles()[1], { pointerId: 2, clientY: 60 });
+    fireEvent.pointerMove(handles()[1], { pointerId: 2, clientY: 20 });
+    fireEvent.pointerUp(handles()[1], { pointerId: 2, clientY: 20 });
+    fireEvent.lostPointerCapture(handles()[1], { pointerId: 2 });
+    fireEvent.pointerCancel(handles()[1], { pointerId: 2 });
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientY: 100 });
+
+    expect(onRoute).toHaveBeenLastCalledWith(B, A, [C], undefined);
+  });
+
+  it("does not lock the handles when a waypoint is removed mid-drag", async () => {
+    const user = userEvent.setup();
+    const { onRoute, handles } = setup();
+    handles().forEach((h) => {
+      h.setPointerCapture = () => {};
+      h.releasePointerCapture = () => {};
+    });
+
+    // A touch holds the waypoint handle; its row is then removed, so the
+    // handle never gets its release.
+    fireEvent.pointerDown(handles()[1], { pointerId: 7, clientY: 60 });
+    await user.click(screen.getByRole("button", { name: "search.removeWaypoint" }));
+
+    // A new touch drags the origin onto the destination row: A → C becomes C → A.
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+    handles().forEach((h) => {
+      h.setPointerCapture = () => {};
+      h.releasePointerCapture = () => {};
+    });
+    expect(rows.some((row) => row.hasAttribute("data-drag"))).toBe(false);
+    fireEvent.pointerDown(handles()[0], { pointerId: 8, clientY: 20 });
+    fireEvent.pointerMove(handles()[0], { pointerId: 8, clientY: 60 });
+    fireEvent.pointerUp(handles()[0], { pointerId: 8, clientY: 60 });
+
+    expect(onRoute).toHaveBeenLastCalledWith(C, A, undefined, undefined);
+  });
+
+  it("cancels a pointer drag when the keyboard moves a stop", async () => {
+    const user = userEvent.setup();
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientY: 100 });
+    // The keyboard moves the origin down mid-drag: B → A → C.
+    handles()[0].focus();
+    await user.keyboard("{ArrowDown}");
+    expect(onRoute).toHaveBeenLastCalledWith(B, C, [A], undefined);
+    const routeCalls = onRoute.mock.calls.length;
+
+    // The old drag index would now move B, not A. The release must do nothing.
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientY: 100 });
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
+  it("drops a place lookup that started before a reorder", async () => {
+    let answer: (v: unknown) => void = () => {};
+    const user = userEvent.setup();
+    const { onRoute, handles } = setup();
+    // Retype the origin, so it waits on a lookup.
+    const originInput = screen.getByPlaceholderText("search.origin");
+    await user.clear(originInput);
+    await user.type(originInput, "Madrid");
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(() => new Promise((r) => { answer = r; })));
+    await user.keyboard("{Enter}");
+    const routeCalls = onRoute.mock.calls.length;
+
+    // While the lookup waits, move the destination above the waypoint.
+    handles()[2].focus();
+    await user.keyboard("{ArrowUp}");
+
+    await act(async () => answer({ ok: true, json: async () => [MADRID] }));
+    // The old order (origin → [B] → C) must not be sent.
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
+  it("drops a destination lookup that started before a reorder", async () => {
+    let answer: (v: unknown) => void = () => {};
+    const user = userEvent.setup();
+    const { onRoute, handles } = setup();
+    // Retype the destination, so it waits on a lookup.
+    const destInput = screen.getByPlaceholderText("search.destination...");
+    await user.clear(destInput);
+    await user.type(destInput, "Madrid");
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(() => new Promise((r) => { answer = r; })));
+    await user.keyboard("{Enter}");
+    const routeCalls = onRoute.mock.calls.length;
+
+    // While the lookup waits, move the origin below the waypoint.
+    handles()[0].focus();
+    await user.keyboard("{ArrowDown}");
+
+    await act(async () => answer({ ok: true, json: async () => [MADRID] }));
+    // The old order (A → [B] → destination) must not be sent.
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
+  it("cancels a pointer drag when the stops are swapped", async () => {
+    const user = userEvent.setup();
+    const { onRoute, handles } = setup();
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+
+    fireEvent.pointerDown(handles()[0], { pointerId: 1, clientY: 20 });
+    fireEvent.pointerMove(handles()[0], { pointerId: 1, clientY: 100 });
+    // Another finger taps swap: A → [B] → C becomes C → [B] → A.
+    await user.click(screen.getByTitle("search.swap"));
+    expect(onRoute).toHaveBeenLastCalledWith(C, A, [B], undefined);
+    const routeCalls = onRoute.mock.calls.length;
+
+    // The old drag index would now move C, not A. The release must do nothing.
+    fireEvent.pointerUp(handles()[0], { pointerId: 1, clientY: 100 });
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
+  it("cancels a pointer drag when a stop is added", async () => {
+    const user = userEvent.setup();
+    const onClearRoute = vi.fn();
+    const { onRoute, handles } = setup({ onClearRoute });
+    const rows = handles().map((h) => h.parentElement!);
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: i * 40, bottom: i * 40 + 40 }) as DOMRect;
+    });
+    const destHandle = handles()[2];
+    const routeCalls = onRoute.mock.calls.length;
+
+    fireEvent.pointerDown(destHandle, { pointerId: 1, clientY: 100 });
+    fireEvent.pointerMove(destHandle, { pointerId: 1, clientY: 20 });
+    // Another finger adds a stop, so index 2 is now the new empty stop.
+    await user.click(screen.getByRole("button", { name: /search\.addWaypoint/ }));
+    expect(handles()).toHaveLength(4);
+
+    // The old drag index would move the empty stop to the origin. The release must do nothing.
+    fireEvent.pointerUp(destHandle, { pointerId: 1, clientY: 20 });
+    expect(onClearRoute).not.toHaveBeenCalled();
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
+  it("clears the route when an empty stop becomes the destination", async () => {
+    const user = userEvent.setup();
+    const onClearRoute = vi.fn();
+    const { onRoute, handles } = setup({ onClearRoute });
+    await user.click(screen.getByRole("button", { name: "search.addWaypoint" }));
+    const routeCalls = onRoute.mock.calls.length;
+
+    // Rows: A, B, (empty), C — move the empty stop to the end.
+    handles()[2].focus();
+    await user.keyboard("{ArrowDown}");
+
+    expect(onClearRoute).toHaveBeenCalled();
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+    expect(screen.getByPlaceholderText("search.destination...")).toHaveValue("");
+  });
+
+  it("clears a failed route's error when an empty stop becomes the destination", async () => {
+    const user = userEvent.setup();
+    const onClearRoute = vi.fn();
+    const { onRoute, handles } = setup({ routes: null, routeError: "route.error", onClearRoute });
+    await waitFor(() => expect(screen.getByText("route.error")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "search.addWaypoint" }));
+    const routeCalls = onRoute.mock.calls.length;
+
+    handles()[2].focus();
+    await user.keyboard("{ArrowDown}");
+
+    expect(onClearRoute).toHaveBeenCalled();
+    expect(onRoute).toHaveBeenCalledTimes(routeCalls);
+  });
+
+  it("drops the station preview when stops are reordered", async () => {
+    const user = userEvent.setup();
+    const onClearStationLeg = vi.fn();
+    const { onRoute, rerender, handles } = setup({
+      onClearStationLeg,
+      primaryStations: { type: "FeatureCollection", features: [STATION] },
+    });
+    onClearStationLeg.mockClear();
+    rerender({ selectedStationId: "a" });
+    expect(screen.getByDisplayValue("Station A")).toBeInTheDocument();
+    expect(handles()).toHaveLength(3); // the preview row has no handle
+
+    handles()[0].focus();
+    await user.keyboard("{ArrowDown}");
+
+    expect(onClearStationLeg).toHaveBeenCalled();
+    expect(screen.queryByDisplayValue("Station A")).not.toBeInTheDocument();
+    expect(onRoute).toHaveBeenLastCalledWith(B, C, [A], undefined);
   });
 });
