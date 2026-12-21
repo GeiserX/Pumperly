@@ -80,7 +80,7 @@ The closest analog is **A Better Route Planner (ABRP)** for EVs — Pumperly doe
 | Component | Details |
 |---|---|
 | PostGIS 17 | Spatial database for stations + prices (`postgis/postgis:17-3.6`) |
-| Valhalla 3.5.1 | Self-hosted routing engine (`ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1`). 31-country merged PBF (~25GB) built with osmium-tool. Multiple PBFs cause SIGABRT — always merge first. Needs 24GB RAM limit for tile build. Tile count TBD after rebuild. |
+| Valhalla 3.5.1 | Self-hosted routing engine (`ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1`). Merged PBF (~32GB) of 33 Geofabrik extracts that match the Photon regions (list under Infrastructure), merged and filtered with osmium 1.18. Multiple PBFs cause SIGABRT — always merge first. Needs 24GB RAM limit for tile build. |
 | Protomaps PMTiles | Self-hosted vector map tiles on NVMe |
 | OpenFreeMap | Primary tile provider (free, no API key, no rate limits) |
 | Photon 1.0.1 | Geocoding / address autocomplete. Runs on `eclipse-temurin:21-jre` with official JAR. Uses OpenSearch backend (NOT old Elasticsearch). Data imported from **per-country JSONL dumps** (31 regions covering 32+ countries, ~132.7M documents). Single-pass concatenated import: all dumps downloaded in parallel, decompressed and concatenated into one file, then imported in a single `java -jar photon.jar import` invocation. |
@@ -171,8 +171,8 @@ pumperly.com (Caddy reverse proxy on the deploy host)
 ```
 
 **Steady-state: ~8-10GB RAM, ~60GB disk (36 countries).**
-**First-time build: needs ~24GB RAM limit** (Valhalla tile build from ~25GB merged PBF). Run Valhalla and Photon builds sequentially to avoid memory pressure.
-**Disk breakdown**: Merged PBF ~25GB, Valhalla tiles ~15-20GB, Photon data ~20-25GB (31-region index, 132.7M docs), PostGIS ~3GB (~120K stations), app ~50MB.
+**First-time build: needs ~24GB RAM limit** (Valhalla tile build from ~32GB merged PBF). Run Valhalla and Photon builds sequentially to avoid memory pressure.
+**Disk breakdown**: Merged PBF ~32GB, Valhalla tiles ~15-20GB, Photon data ~20-25GB (31-region index, 132.7M docs), PostGIS ~3GB (~120K stations), app ~50MB.
 
 ### Database Schema (PostGIS)
 
@@ -287,7 +287,33 @@ These env vars allow self-hosters to scope the app to their country/region. For 
 - **`src/components/map/map-view.tsx`** — Uses `forwardRef` to expose MapRef. Switches between bbox station fetch and corridor station fetch based on active route.
 
 ### Infrastructure
-- **Valhalla**: 31 European countries merged PBF (~25GB, merged with `osmium merge`). Image: `ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1`. **Needs 24GB RAM limit**. No `tile_urls` env var — uses local PBF in `/custom_files/`. **CRITICAL: Valhalla crashes (SIGABRT) in two known scenarios**: (1) building from multiple PBFs (`vector::_M_range_check`) — always merge with osmium first, (2) malformed OSM `level` tags (`level=*`, `level=LG`) on `highway=corridor` ways cause `double free or corruption (fasttop)` — crash-loops every ~4h at the same build point. **Fix**: filter corridors before building: `osmium tags-filter -i input.pbf w/highway=corridor -o output.pbf` (do NOT use `-R` flag — it drops referenced nodes and shrinks the file to 9GB). — always merge with osmium first. To add a country: download new PBF from Geofabrik, re-merge all PBFs, delete `valhalla_tiles.tar` + `file_hashes.txt` + `admin_data/` + `timezone_data/`, restart. Also delete old PBF before restart (Valhalla auto-discovers ALL `.pbf` files in `/custom_files/` and tries to build from all of them). **Warmup**: After container restart, Valhalla needs time to load tiles into memory. Short routes work quickly; cross-continent routes may fail for ~30-60s after start. Steady-state ~2GB RAM. **Osmium merge on the deploy host**: `docker run --rm -v /mnt/user/appdata/pumperly/valhalla:/data stefda/osmium-tool osmium merge /data/*.osm.pbf -o /data/merged.osm.pbf` (osmium 1.7.1, uses ~4.4GB RAM for 25GB merge).
+- **Valhalla**: one merged PBF (~32GB) built from **33 Geofabrik extracts** that match the Photon region list one to one, so routing covers every country that geocoding covers. Image: `ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1`. **Needs 24GB RAM limit**. No `tile_urls` env var — uses local PBF in `/custom_files/`. Last rebuild: 2026-12-21, from Geofabrik data dated 2026-12-19 (`<name>-261219.osm.pbf`): 13,877 level-2 tiles, 17,410 tiles in all levels, a 31GB `valhalla_tiles.tar`.
+  - **Extract list** (`https://download.geofabrik.de/europe/<name>-latest.osm.pbf`, check each `.md5`): `spain france portugal italy austria germany britain-and-ireland slovenia netherlands belgium luxembourg romania greece croatia switzerland liechtenstein poland czech-republic hungary bulgaria slovakia denmark sweden norway serbia finland estonia latvia lithuania bosnia-herzegovina macedonia turkey moldova`.
+  - **Photon region → Geofabrik extract**: `france-monacco` → `france` (includes Monaco), `british-islands` + `ireland` → `britain-and-ireland`, `luxemburg` → `luxembourg`, `switzerland-liechtenstein` → `switzerland` + `liechtenstein`, `baltics` → `estonia` + `latvia` + `lithuania`. Every other name is the same. When you add a Photon region, add its extract here and rebuild Valhalla too.
+  - **Why this list is written down**: the March 2026 build lost the source PBFs and its country list. It had no Switzerland, Liechtenstein, Norway, Denmark, Finland, Turkey or Moldova, so routes there failed (issue #280).
+  - **CRITICAL: Valhalla crashes (SIGABRT) in two known scenarios**: (1) building from multiple PBFs (`vector::_M_range_check`) — always merge with osmium first, (2) malformed OSM `level` tags (`level=*`, `level=LG`) on `highway=corridor` ways cause `double free or corruption (fasttop)` — crash-loops every ~4h at the same build point. **Fix**: drop corridor ways before building.
+  - **CRITICAL: Valhalla 3.5.1 can also abort with `double free or corruption (fasttop)` near the end of the tile stage** (`Building N tiles with 8 threads...`, last few tiles), even with corridors filtered. This is a thread race, not bad data: libspatialite calls libxml2's `xmlCleanupParser()` when each worker thread closes its admin/timezone DB, and concurrent calls double-free (valhalla#4904, fixed in 3.6.0 by #5005). It hit the 2026-12-20 build. **Fix without changing the image**: preload a no-op `xmlCleanupParser` and resume from the `build` stage. The parsed `*.bin` files are still in `valhalla_tiles/`, so the ~3h parse stages do not run again:
+    ```bash
+    # one-time shim, in a shim/ directory next to the build directory
+    echo 'void xmlCleanupParser(void) {}' > shim/noxmlcleanup.c
+    docker run --rm -v "$PWD/shim":/s ubuntu:24.04 sh -c "apt-get update -qq && apt-get install -y -qq gcc && gcc -shared -fPIC -O2 -o /s/noxmlcleanup.so /s/noxmlcleanup.c"
+    # resume; same image, build dir mounted as /custom_files
+    docker run -d --name valhalla-resume --user 0:0 --memory 24g --network none -v "$PWD/build":/custom_files -v "$PWD/shim":/shim:ro \
+      -e LD_PRELOAD=/shim/noxmlcleanup.so --entrypoint sh ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1 -c \
+      "valhalla_build_tiles -c /custom_files/valhalla.json -s build -e build /custom_files/merged-europe.osm.pbf && valhalla_build_tiles -c /custom_files/valhalla.json -s enhance /custom_files/merged-europe.osm.pbf"
+    # then write the hash the image expects and let the stock entrypoint build the tar and serve
+    printf %s /custom_files/merged-europe.osm.pbf | sha256sum | cut -d' ' -f1 > build/file_hashes.txt
+    ```
+    Check that the shim binds before a long run: with `LD_BIND_NOW=1 LD_DEBUG=bindings`, `valhalla_build_tiles --help` must show `libspatialite.so.8` bound to `noxmlcleanup.so` for `xmlCleanupParser`. Without the shim it binds to `libxml2.so.2`.
+  - **CRITICAL: use osmium 1.18 or newer for the corridor filter.** `osmium tags-filter -i merged.osm.pbf w/highway=corridor -o merged-europe.osm.pbf` in osmium 1.7.1 (the `stefda/osmium-tool` image) drops **every relation**. The March 2026 tiles had no turn restrictions and an empty admin DB because of this. osmium 1.18 keeps them. Do not add `-R`. Check the output before you build: `osmium tags-filter -R merged-europe.osm.pbf r/type=restriction -o restr.osm.pbf && osmium fileinfo -e restr.osm.pbf` must report relations (2026-12-20: 932,550 restrictions and 311,029 admin boundaries). The Valhalla admin step must log hundreds of admin polygons, not 0.
+  - **Build recipe on the deploy host** (osmium 1.18 from Debian, no extra image to keep):
+    ```bash
+    docker run --rm -v "$PWD":/data debian:trixie-slim sh -c "apt-get update -qq && apt-get install -y -qq osmium-tool && \
+      osmium merge /data/*-<yymmdd>.osm.pbf -o /data/merged.osm.pbf && \
+      osmium tags-filter -i /data/merged.osm.pbf w/highway=corridor -o /data/merged-europe.osm.pbf && rm /data/merged.osm.pbf"
+    ```
+    Keep only `merged-europe.osm.pbf` in `/custom_files/` (Valhalla auto-discovers ALL `.pbf` files there and builds from all of them). Build the tiles in a separate directory with a throwaway container of the same image and env, then stop Valhalla, swap the directories, and start it again. The image's `file_hashes.txt` hashes the PBF *file name*, not its content, so a new PBF with the same name does not trigger a rebuild on its own: delete `valhalla_tiles.tar` + `valhalla_tiles/` + `file_hashes.txt` + `admin_data/` + `timezone_data/` to force one.
+  - **Warmup**: After container restart, Valhalla needs time to load tiles into memory. Short routes work quickly; cross-continent routes may fail for ~30-60s after start. Steady-state ~2GB RAM.
 - **Photon**: No official Docker image. Uses `eclipse-temurin:21-jre` (do NOT use JRE 25 — causes issues) with custom entrypoint. Downloads Photon 1.0.1 JAR + per-country JSONL dumps from `download1.graphhopper.com/public/europe/{country}/photon-dump-{country}-1.0-latest.jsonl.zst`. **Single-pass concatenated import**: All 31 country dumps are downloaded in parallel, verified, decompressed and concatenated into a single `all.jsonl` file, then imported in ONE `java -jar photon.jar import` invocation. Uses `.import_complete` sentinel file — if present, skips straight to serving. Must bind to `0.0.0.0` (`-listen-ip 0.0.0.0`). To add a country: add it to the COUNTRIES list in the compose entrypoint, increment EXPECTED count, delete `.import_complete` + `photon_data/`, restart. 12GB container memory limit, 4GB Java heap (`-Xmx4g`).
 - **Photon regions vs scraper countries**: 31 Photon geocoding regions cover 32+ European countries. Some regions bundle multiple countries (e.g. `british-islands` = UK+IE, `france-monacco` = FR+MC, `baltics` = EE+LV+LT, `switzerland-liechtenstein` = CH+LI). All 31 active European scraper countries have geocoding coverage. Non-European countries (AR, AU, MX) would need Photon dumps from other continents.
 - **CRITICAL Photon lessons learned**:
@@ -406,7 +432,7 @@ pumperly/
 |---|---|---|---|---|
 | app | `drumsergio/pumperly:x.y.z` | 512 MB | 3200 | Next.js app |
 | db | `postgis/postgis:17-3.6` | 2 GB | 5432 | PostGIS spatial DB |
-| valhalla | `ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1` | 24 GB (build), ~2 GB (serve) | 8002 | Uses local ~25GB merged PBF (31 European countries). No `tile_urls`. First build ~3-6 hours. Steady-state ~2GB. Non-European countries (AR, AU, MX) would need separate PBFs added. |
+| valhalla | `ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1` | 24 GB (build), ~2 GB (serve) | 8002 | Uses local ~32GB merged PBF (33 Geofabrik extracts matching the 31 Photon regions). No `tile_urls`. First build ~9 hours (2026-12: parse ~3h, tiles ~2h, enhance ~2.5h, tar 2 min); download + merge + filter ~1h before that. Steady-state ~2GB. Non-European countries (AR, AU, MX) would need separate PBFs added. |
 | photon | `eclipse-temurin:21-jre` | 12 GB limit, 4GB heap (import+serve) | 2322 | Single-pass: parallel download of 31 country dumps → concatenate → single import. Uses `.import_complete` sentinel. Full import ~12-20 hours. 132.7M documents. Steady-state ~4-6GB. |
 | scraper | Built into the app via `instrumentation.ts` | — | — | Runs on startup + `PUMPERLY_SCRAPE_INTERVAL_HOURS` interval. No separate container needed. |
 
@@ -424,7 +450,7 @@ pumperly/
 - **Stack**: `pumperly/docker-compose.yml` in the deploy host's private GitOps repo, image pinned by tag and digest. A push that changes it makes the deploy webhook on the deploy host redeploy the stack. Renovate opens and automerges the pin bump after each release. To ship sooner, set the pin yourself to `drumsergio/pumperly:vX.Y.Z@sha256:<digest>` (digest from `docker buildx imagetools inspect drumsergio/pumperly:vX.Y.Z --format '{{.Manifest.Digest}}'`), commit and push. Changing only the tag deploys nothing new, because Docker resolves the image by digest.
 - **Data volumes** (all under `/mnt/user/appdata/pumperly/`):
   - `pgdata/` (~600 MB) — PostGIS database. Quick to rebuild via scrapers.
-  - `valhalla/` (~60+ GB) — Pre-built routing tiles + source PBF (~25GB, 31 European countries). Self-healing: Valhalla rebuilds tiles from PBF on start if missing. Rebuild takes 3-6 hours.
+  - `valhalla/` (~60+ GB) — Pre-built routing tiles + source PBF (~32GB, 33 Geofabrik extracts matching the 31 Photon regions). Self-healing: Valhalla rebuilds tiles from PBF on start if missing. Rebuild takes ~9 hours plus ~1h to download and merge.
   - `photon/` — OpenSearch index + JAR. Most expensive to rebuild (12-20 hours for 31 regions, 132.7M docs). Uses `.import_complete` sentinel for skip-on-restart.
 - **Backups**: All Pumperly data is covered by the existing Duplicacy appdata backup (daily at 1 AM to a private S3 backup target, encrypted, deduplicated). No additional backup config needed.
 - **Caddy**: Site block serves `pumperly.com, www.pumperly.com`. Uses `dynamic_dns` for `pumperly.com`. Always `caddy reload`, never restart (FUSE stale file handle issue on the host).
