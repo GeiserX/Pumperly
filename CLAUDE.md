@@ -170,9 +170,9 @@ pumperly.com (Caddy reverse proxy on the deploy host)
     +-- Photon (geocoding)                     [Port 2322, ~1GB RAM]
 ```
 
-**Steady-state: ~8-10GB RAM, ~60GB disk (36 countries).**
+**Steady-state: ~8-10GB RAM, ~115GB disk (measured 2026-12-21 on the deploy host).**
 **First-time build: needs ~24GB RAM limit** (Valhalla tile build from ~32GB merged PBF). Run Valhalla and Photon builds sequentially to avoid memory pressure.
-**Disk breakdown**: Merged PBF ~32GB, Valhalla tiles ~15-20GB, Photon data ~20-25GB (31-region index, 132.7M docs), PostGIS ~3GB (~120K stations), app ~50MB.
+**Disk breakdown**: Valhalla volume ~64GB on disk after ZFS compression (before compression: merged PBF ~32GB, `valhalla_tiles/` ~29GB, `valhalla_tiles.tar` 31GB), Photon data ~50GB on disk (31-region index, 132.7M docs), PostGIS ~3GB (~120K stations), app ~50MB.
 
 ### Database Schema (PostGIS)
 
@@ -295,22 +295,25 @@ These env vars allow self-hosters to scope the app to their country/region. For 
   - **CRITICAL: Valhalla 3.5.1 can also abort with `double free or corruption (fasttop)` near the end of the tile stage** (`Building N tiles with 8 threads...`, last few tiles), even with corridors filtered. This is a thread race, not bad data: libspatialite calls libxml2's `xmlCleanupParser()` when each worker thread closes its admin/timezone DB, and concurrent calls double-free (valhalla#4904, fixed in 3.6.0 by #5005). It hit the 2026-12-20 build. **Fix without changing the image**: preload a no-op `xmlCleanupParser` and resume from the `build` stage. The parsed `*.bin` files are still in `valhalla_tiles/`, so the ~3h parse stages do not run again:
     ```bash
     # one-time shim, in a shim/ directory next to the build directory
+    mkdir -p shim
     echo 'void xmlCleanupParser(void) {}' > shim/noxmlcleanup.c
     docker run --rm -v "$PWD/shim":/s ubuntu:24.04 sh -c "apt-get update -qq && apt-get install -y -qq gcc && gcc -shared -fPIC -O2 -o /s/noxmlcleanup.so /s/noxmlcleanup.c"
     # resume; same image, build dir mounted as /custom_files
     docker run -d --name valhalla-resume --user 0:0 --memory 24g --network none -v "$PWD/build":/custom_files -v "$PWD/shim":/shim:ro \
       -e LD_PRELOAD=/shim/noxmlcleanup.so --entrypoint sh ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1 -c \
       "valhalla_build_tiles -c /custom_files/valhalla.json -s build -e build /custom_files/merged-europe.osm.pbf && valhalla_build_tiles -c /custom_files/valhalla.json -s enhance /custom_files/merged-europe.osm.pbf"
-    # then write the hash the image expects and let the stock entrypoint build the tar and serve
-    printf %s /custom_files/merged-europe.osm.pbf | sha256sum | cut -d' ' -f1 > build/file_hashes.txt
+    # wait for both stages (hours), and write the hash the image expects only if they succeeded;
+    # then the stock entrypoint skips the rebuild, builds the tar and serves
+    rc=$(docker wait valhalla-resume); docker logs --tail 20 valhalla-resume; docker rm valhalla-resume
+    [ "$rc" = 0 ] && printf %s /custom_files/merged-europe.osm.pbf | sha256sum | cut -d' ' -f1 > build/file_hashes.txt
     ```
     Check that the shim binds before a long run: with `LD_BIND_NOW=1 LD_DEBUG=bindings`, `valhalla_build_tiles --help` must show `libspatialite.so.8` bound to `noxmlcleanup.so` for `xmlCleanupParser`. Without the shim it binds to `libxml2.so.2`.
-  - **CRITICAL: use osmium 1.18 or newer for the corridor filter.** `osmium tags-filter -i merged.osm.pbf w/highway=corridor -o merged-europe.osm.pbf` in osmium 1.7.1 (the `stefda/osmium-tool` image) drops **every relation**. The March 2026 tiles had no turn restrictions and an empty admin DB because of this. osmium 1.18 keeps them. Do not add `-R`. Check the output before you build: `osmium tags-filter -R merged-europe.osm.pbf r/type=restriction -o restr.osm.pbf && osmium fileinfo -e restr.osm.pbf` must report relations (2026-12-20: 932,550 restrictions and 311,029 admin boundaries). The Valhalla admin step must log hundreds of admin polygons, not 0.
+  - **CRITICAL: use osmium 1.18 or newer for the corridor filter.** `osmium tags-filter -i merged.osm.pbf w/highway=corridor -o merged-europe.osm.pbf` in osmium 1.7.1 (the `stefda/osmium-tool` image) drops **every relation**. The March 2026 tiles had no turn restrictions and an empty admin DB because of this. osmium 1.18 keeps them. Do not add `-R`. **Add `-t`**: osmium still writes a corridor way that belongs to a kept relation, with its tags (1,293 such ways in the 2026-12-19 data). `-t` strips the tags from those referenced-only objects, so 0 corridor ways reach Valhalla and the relation counts stay the same. The 2026-12-21 tiles were built before we added `-t` and still hold those 1,293 corridors; the build did not crash on them. Check the output before you build: `osmium tags-filter -R merged-europe.osm.pbf r/type=restriction -o restr.osm.pbf && osmium fileinfo -e restr.osm.pbf` must report relations (2026-12-20: 932,550 restrictions and 311,029 admin boundaries). The Valhalla admin step must log hundreds of admin polygons, not 0.
   - **Build recipe on the deploy host** (osmium 1.18 from Debian, no extra image to keep):
     ```bash
     docker run --rm -v "$PWD":/data debian:trixie-slim sh -c "apt-get update -qq && apt-get install -y -qq osmium-tool && \
-      osmium merge /data/*-<yymmdd>.osm.pbf -o /data/merged.osm.pbf && \
-      osmium tags-filter -i /data/merged.osm.pbf w/highway=corridor -o /data/merged-europe.osm.pbf && rm /data/merged.osm.pbf"
+      osmium merge /data/*-latest.osm.pbf -o /data/merged.osm.pbf && \
+      osmium tags-filter -i -t /data/merged.osm.pbf w/highway=corridor -o /data/merged-europe.osm.pbf && rm /data/merged.osm.pbf"
     ```
     Keep only `merged-europe.osm.pbf` in `/custom_files/` (Valhalla auto-discovers ALL `.pbf` files there and builds from all of them). Build the tiles in a separate directory with a throwaway container of the same image and env, then stop Valhalla, swap the directories, and start it again. The image's `file_hashes.txt` hashes the PBF *file name*, not its content, so a new PBF with the same name does not trigger a rebuild on its own: delete `valhalla_tiles.tar` + `valhalla_tiles/` + `file_hashes.txt` + `admin_data/` + `timezone_data/` to force one.
   - **Warmup**: After container restart, Valhalla needs time to load tiles into memory. Short routes work quickly; cross-continent routes may fail for ~30-60s after start. Steady-state ~2GB RAM.
@@ -450,7 +453,7 @@ pumperly/
 - **Stack**: `pumperly/docker-compose.yml` in the deploy host's private GitOps repo, image pinned by tag and digest. A push that changes it makes the deploy webhook on the deploy host redeploy the stack. Renovate opens and automerges the pin bump after each release. To ship sooner, set the pin yourself to `drumsergio/pumperly:vX.Y.Z@sha256:<digest>` (digest from `docker buildx imagetools inspect drumsergio/pumperly:vX.Y.Z --format '{{.Manifest.Digest}}'`), commit and push. Changing only the tag deploys nothing new, because Docker resolves the image by digest.
 - **Data volumes** (all under `/mnt/user/appdata/pumperly/`):
   - `pgdata/` (~600 MB) — PostGIS database. Quick to rebuild via scrapers.
-  - `valhalla/` (~60+ GB) — Pre-built routing tiles + source PBF (~32GB, 33 Geofabrik extracts matching the 31 Photon regions). Self-healing: Valhalla rebuilds tiles from PBF on start if missing. Rebuild takes ~9 hours plus ~1h to download and merge.
+  - `valhalla/` (~64 GB on disk) — Pre-built routing tiles + tar + source PBF (~32GB, 33 Geofabrik extracts matching the 31 Photon regions). Self-healing: Valhalla rebuilds tiles from PBF on start if missing. Rebuild takes ~9 hours plus ~1h to download and merge.
   - `photon/` — OpenSearch index + JAR. Most expensive to rebuild (12-20 hours for 31 regions, 132.7M docs). Uses `.import_complete` sentinel for skip-on-restart.
 - **Backups**: All Pumperly data is covered by the existing Duplicacy appdata backup (daily at 1 AM to a private S3 backup target, encrypted, deduplicated). No additional backup config needed.
 - **Caddy**: Site block serves `pumperly.com, www.pumperly.com`. Uses `dynamic_dns` for `pumperly.com`. Always `caddy reload`, never restart (FUSE stale file handle issue on the host).
