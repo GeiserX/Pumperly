@@ -2349,7 +2349,12 @@
 <tr>
 <td>The tile build crash-loops with <code>double free or corruption</code> at the same point</td>
 <td>Malformed <code>level</code> tags on indoor corridor ways in the OpenStreetMap data</td>
-<td>Drop those ways before building: <code>osmium tags-filter -i merged.osm.pbf w/highway=corridor -o filtered.osm.pbf</code>.</td>
+<td>Drop those ways before building: <code>osmium tags-filter -i -t merged.osm.pbf w/highway=corridor -o filtered.osm.pbf</code>. When that succeeds, move <code>filtered.osm.pbf</code> over <code>merged.osm.pbf</code>, so that only the filtered file stays in <code>/custom_files</code>. Use osmium 1.18 or newer: osmium 1.7.1 also drops every relation, so the tiles lose turn restrictions and country borders. Keep <code>-t</code>: without it, osmium keeps the corridor ways that belong to a relation, with their tags.</td>
+</tr>
+<tr>
+<td>The tile build aborts once with <code>double free or corruption (fasttop)</code> in its last few tiles</td>
+<td>A thread race in image 3.5.1 when worker threads close the border and time zone databases (<a href="https://github.com/valhalla/valhalla/issues/4904">valhalla#4904</a>)</td>
+<td>Use Valhalla 3.6.0 or later, which has the fix (<a href="https://github.com/valhalla/valhalla/pull/5005">#5005</a>), or run the build again. Each run can hit the race.</td>
 </tr>
 <tr>
 <td>Detour times arrive slowly</td>
