@@ -4,26 +4,26 @@ import type { FuelType } from "../types/station";
 // ---------------------------------------------------------------------------
 // United Kingdom — CMA Open Data Scheme
 // ---------------------------------------------------------------------------
-// 13 separate JSON endpoints, one per retailer. All follow the same schema:
+// One JSON endpoint per retailer. All follow the same schema:
 // { last_updated, stations: [{ site_id, brand, address, postcode, location, prices }] }
 // Prices in pence per litre. Open Government Licence v3.0.
-// Shell provides HTML (not JSON) — excluded.
+//
+// The statutory Fuel Finder service replaced this voluntary scheme in February
+// 2026, and retailers are switching their old feeds off. Dropped on 2026-12-22:
+// - Tesco and Rontec still answer, but with prices from April and May 2026.
+// - BP and MFG answer 403; Sainsbury's refuses the connection.
+// - Ascona and Karan serve an invalid TLS certificate.
+// Fuel Finder needs a GOV.UK One Login registration and refuses other clients:
+// https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email
 // ---------------------------------------------------------------------------
 
 const RETAILER_URLS: ReadonlyArray<{ name: string; url: string }> = [
   { name: "Asda", url: "https://storelocator.asda.com/fuel_prices_data.json" },
-  { name: "BP", url: "https://www.bp.com/en_gb/united-kingdom/home/fuelprices/fuel_prices_data.json" },
   { name: "Esso", url: "https://fuelprices.esso.co.uk/latestdata.json" },
-  { name: "Tesco", url: "https://www.tesco.com/fuel_prices/fuel_prices_data.json" },
   { name: "Morrisons", url: "https://www.morrisons.com/fuel-prices/fuel.json" },
-  { name: "Sainsburys", url: "https://api.sainsburys.co.uk/v1/exports/latest/fuel_prices_data.json" },
-  { name: "MFG", url: "https://fuel.motorfuelgroup.com/fuel_prices_data.json" },
   { name: "SGN", url: "https://www.sgnretail.uk/files/data/SGN_daily_fuel_prices.json" },
   { name: "JET", url: "https://jetlocal.co.uk/fuel_prices_data.json" },
   { name: "Moto", url: "https://moto-way.com/fuel-price/fuel_prices.json" },
-  { name: "Rontec", url: "https://www.rontec-servicestations.co.uk/fuel-prices/data/fuel_prices_data.json" },
-  { name: "Ascona", url: "https://fuelprices.asconagroup.co.uk/newfuel.json" },
-  { name: "Karan", url: "https://devapi.krlpos.com/integration/live_price/krl" },
 ];
 
 const FUEL_TYPE_MAP: ReadonlyMap<string, FuelType> = new Map([
@@ -171,7 +171,9 @@ export class UKScraper extends BaseScraper {
 
     console.log(`[${this.source}] Total fetched: ${totalFetched}, unique: ${stationMap.size}`);
     return {
-      complete: answeredPartitions.length === RETAILER_URLS.length,
+      // Never the whole country: the retailers dropped above keep their last
+      // rows, and a complete listing would delete them.
+      complete: false,
       answeredPartitions, stations: Array.from(stationMap.values()), prices,
     };
   }

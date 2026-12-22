@@ -9,6 +9,9 @@ vi.mock("./scrapers/france", () => ({
   },
 }));
 
+const poland = vi.hoisted(() => ({ run: vi.fn() }));
+vi.mock("./scrapers/poland", () => ({ PolandScraper: class { run = poland.run; } }));
+
 describe("scraper intervals", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -50,5 +53,22 @@ describe("scraper intervals", () => {
     await registerNode();
     await vi.advanceTimersByTimeAsync(10_000);
     expect(interval).toHaveBeenCalledWith(expect.any(Function), 1_800_000);
+  });
+
+  it("leaves a blocked source alone until it has its own interval", async () => {
+    poland.run.mockResolvedValue({ errors: [], stationsUpserted: 0, pricesUpserted: 0, durationMs: 1 });
+    vi.stubEnv("PUMPERLY_ENABLED_COUNTRIES", "PL");
+    vi.stubEnv("PUMPERLY_SCRAPE_INTERVAL_PL", undefined);
+
+    await registerNode();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.stubEnv("PUMPERLY_SCRAPE_INTERVAL_HOURS", "24");
+    await registerNode();
+    expect(vi.getTimerCount()).toBe(0);
+
+    vi.stubEnv("PUMPERLY_SCRAPE_INTERVAL_PL", "12");
+    await registerNode();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(poland.run).toHaveBeenCalledOnce();
   });
 });

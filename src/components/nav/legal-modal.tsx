@@ -195,31 +195,41 @@ function SourcesContent() {
         <li><strong>Portugal</strong> &mdash; Direcao-Geral de Energia e Geologia (DGEG). Non-commercial use only.</li>
         <li><strong>Austria</strong> &mdash; E-Control GmbH, Spritpreisrechner</li>
         <li><strong>Germany</strong> &mdash; Tankerkoenig.de (CC BY 4.0), data from Markttransparenzstelle fur Kraftstoffe (MTS-K) des Bundeskartellamtes</li>
-        <li><strong>United Kingdom</strong> &mdash; Competition and Markets Authority (CMA), Open Government Licence v3.0</li>
-        <li><strong>Ireland</strong> &mdash; PickAPump.ie</li>
+        <li><strong>United Kingdom</strong> &mdash; Open price feeds of Asda, Esso, Morrisons, SGN, JET and Moto, under the scheme of the Competition and Markets Authority (CMA). Other retailers are not covered.</li>
         <li><strong>Croatia</strong> &mdash; Ministarstvo zastite okolisa i energetike (MZOE)</li>
         <li><strong>Slovenia</strong> &mdash; Goriva.si, Ministry of Infrastructure</li>
         <li><strong>Denmark</strong> &mdash; FuelPrices.dk API</li>
-        <li><strong>Norway</strong> &mdash; Drivstoffappen / Circle K API</li>
-        <li><strong>Sweden</strong> &mdash; bensinpriser.nu</li>
         <li><strong>Greece</strong> &mdash; FuelGR / Ministry of Development</li>
         <li><strong>Romania</strong> &mdash; Peco-Online.ro</li>
         <li><strong>Moldova</strong> &mdash; ANRE (Agentia Nationala pentru Reglementare in Energetica)</li>
         <li><strong>Serbia</strong> &mdash; NIS Cena Goriva</li>
         <li><strong>Finland</strong> &mdash; Polttoaine.net</li>
         <li><strong>Iceland</strong> &mdash; Gasvaktin (open data, MIT licence)</li>
-        <li><strong>Cyprus</strong> &mdash; Consumer Protection Service, Retail Fuel Price Observatory (CC BY-SA 4.0)</li>
+        <li><strong>Lithuania</strong> &mdash; V&scaron;Į Lietuvos energetikos agentūra (LEA), <a href="https://www.ena.lt" target="_blank" rel="noopener noreferrer">www.ena.lt</a>. Primary source: the filling station operators.</li>
         <li><strong>Taiwan</strong> &mdash; CPC Corporation, Taiwan (Open Government Data License v1.0)</li>
         <li><strong>Australia (WA)</strong> &mdash; FuelWatch, Government of Western Australia</li>
-        <li><strong>Australia (NSW)</strong> &mdash; FuelCheck, NSW Government (api.onegov.nsw.gov.au)</li>
-        <li><strong>Argentina</strong> &mdash; Secretaria de Energia, datos.gob.ar</li>
         <li><strong>Mexico</strong> &mdash; Comision Reguladora de Energia (CRE), datos.gob.mx</li>
       </ul>
 
       <h3>Third-party aggregators</h3>
       <ul>
-        <li><strong>Fuelo.net</strong> &mdash; Price data for Czech Republic, Hungary, Poland, Bulgaria, Slovakia, Turkey, Bosnia, North Macedonia, Estonia, Latvia, Lithuania, Switzerland</li>
         <li><strong>ANWB</strong> &mdash; Netherlands, Belgium, Luxembourg</li>
+      </ul>
+
+      <h3>Sources that no longer update</h3>
+      <p>These sources closed or refuse automated access. Pumperly has no current prices from them. A fuel price that has not been confirmed for 30 days is not shown.</p>
+      <ul>
+        <li><strong>Fuelo.net</strong> (since June 2026) &mdash; Bosnia and Herzegovina, Bulgaria, Czech Republic, Estonia, Hungary, Latvia, North Macedonia, Poland, Slovakia, Switzerland, Turkey</li>
+        <li><strong>Sweden</strong> (since November 2026) &mdash; bensinpriser.nu</li>
+        <li><strong>Cyprus</strong> (since October 2026) &mdash; Consumer Protection Service, Retail Fuel Price Observatory (CC BY-SA 4.0)</li>
+        <li><strong>Norway</strong> (since May 2026) &mdash; Drivstoffappen</li>
+        <li><strong>Ireland</strong> &mdash; PickAPump.ie</li>
+      </ul>
+
+      <h3>Sources that work only under a condition</h3>
+      <ul>
+        <li><strong>Argentina</strong> &mdash; Secretaria de Energia, datos.gob.ar. The source answers only servers in the Americas. pumperly.com has had no new prices since May 2026.</li>
+        <li><strong>Australia (NSW)</strong> &mdash; FuelCheck, NSW Government (api.onegov.nsw.gov.au). The source needs a key. pumperly.com has had no new prices since March 2026.</li>
       </ul>
 
       <h3>EV charging data</h3>

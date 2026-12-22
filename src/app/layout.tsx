@@ -56,7 +56,7 @@ export default async function RootLayout({
               name: "Pumperly",
               url: "https://pumperly.com",
               description:
-                "Find the cheapest fuel & EV charging stations along your route. Real-time prices across 36 countries.",
+                "Find the cheapest fuel & EV charging stations along your route. Real-time prices across 23 countries.",
               applicationCategory: "TravelApplication",
               operatingSystem: "All",
               offers: {

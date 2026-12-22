@@ -19,7 +19,7 @@ flowchart LR
 
 1. You type a place. Pumperly asks Photon for matching places.
 2. When the start and the destination are both known, Pumperly asks Valhalla for a route. Without stops it asks for up to two alternatives as well.
-3. For every route, the database returns the stations within the [search radius](#search-radius) that have a price for your fuel. On the EV layer it returns every charger in range.
+3. For every route, the database returns the stations within the [search radius](#search-radius) that have a price for your fuel from the last 30 days. On the EV layer it returns every charger in range.
 4. For the selected route, Pumperly asks Valhalla how many extra minutes each station costs. Results stream in station by station.
 5. The side panel lists the stations. The map shows the same stations.
 
@@ -233,7 +233,7 @@ The link holds the start, destination, stops and fuel. [Share links and deep lin
 | Route calculation failed | Valhalla returned no route, is not reachable, or is not configured. It also appears when you send too many route requests in a minute. |
 | No results found | Photon returned no place for your text. |
 | Finding stations... | The stations near the route are loading. |
-| No stations found along this route | No station within the search radius has a price for your fuel. On the EV layer, no charger is in range. |
+| No stations found along this route | No station within the search radius has a price for your fuel from the last 30 days. On the EV layer, no charger is in range. |
 | Failed to load stations | The station request failed. |
 | No stations match this filter | Your max price or max detour hides every station. |
 | Maximum stops reached | You already have five stops. |

@@ -1,8 +1,10 @@
 import type { BaseScraper } from "./scrapers/base";
+import { BLOCKED_SCRAPERS } from "./scrapers/blocked";
 
 // Per-country default scrape intervals (hours).
 // Override any country with PUMPERLY_SCRAPE_INTERVAL_XX env var (e.g. PUMPERLY_SCRAPE_INTERVAL_FR=0.5).
 // Set to 0 to disable a specific country's automatic scraping.
+// The scrapers in scrapers/blocked.ts only run when they have such an override.
 const DEFAULT_INTERVALS: Record<string, number> = {
   ES: 12,   // Spain MITECO — updated daily
   FR: 1,    // France — updated every 10 min, we scrape hourly
@@ -10,7 +12,7 @@ const DEFAULT_INTERVALS: Record<string, number> = {
   IT: 12,   // Italy MIMIT — updated daily
   AT: 2,    // Austria E-Control — real-time, we scrape every 2h
   DE: 1,    // Germany Tankerkoenig — real-time, we scrape hourly
-  GB: 4,    // UK CMA — 14 retailer feeds, near real-time, scrape every 4h
+  GB: 4,    // UK CMA — 6 retailer feeds, near real-time, scrape every 4h
   SI: 6,    // Slovenia goriva.si — government-regulated, scrape every 6h
   NL: 6,    // Netherlands ANWB — commercial API, scrape every 6h
   BE: 6,    // Belgium ANWB — commercial API, scrape every 6h
@@ -32,7 +34,7 @@ const DEFAULT_INTERVALS: Record<string, number> = {
   FI: 12,   // Finland polttoaine.net — community-sourced, scrape every 12h
   EE: 12,   // Estonia Fuelo.net — community-sourced, scrape every 12h
   LV: 12,   // Latvia Fuelo.net — community-sourced, scrape every 12h
-  LT: 12,   // Lithuania Fuelo.net — community-sourced, scrape every 12h
+  LT: 6,    // Lithuania LEA — government, reported every working day at 10:00
   BA: 12,   // Bosnia Fuelo.net — community-sourced, scrape every 12h
   MK: 12,   // North Macedonia Fuelo.net — community-sourced, scrape every 12h
   TR: 12,   // Turkey Fuelo.net — community-sourced, scrape every 12h
@@ -296,7 +298,9 @@ export async function registerNode() {
   // Resolve per-country intervals
   for (const code of countries) {
     // Priority: PUMPERLY_SCRAPE_INTERVAL_XX > PUMPERLY_SCRAPE_INTERVAL_HOURS > DEFAULT_INTERVALS
-    const intervalHours = intervalHoursFor(code) ?? globalInterval ?? DEFAULT_INTERVALS[code] ?? 12;
+    // A blocked source ignores the global interval: only its own override schedules it.
+    const intervalHours = intervalHoursFor(code)
+      ?? (BLOCKED_SCRAPERS.has(code) ? 0 : globalInterval ?? DEFAULT_INTERVALS[code] ?? 12);
 
     if (intervalHours <= 0) {
       console.log(`[scraper] ${code}: automatic scraping disabled`);

@@ -9,6 +9,8 @@ import { Client } from "pg";
 const hasDocker = process.env.SKIP_INTEGRATION !== "1";
 const d = hasDocker ? describe : describe.skip;
 
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+
 const ORIGIN = { lat: 52.37, lon: 4.89 };
 const KM_PER_DEG_LON = 111.32 * Math.cos((ORIGIN.lat * Math.PI) / 180);
 
@@ -120,13 +122,34 @@ d("stations/nearest GET handler against PostGIS (integration)", () => {
       const body = (await res.json()) as { features: Array<{ properties: { reportedAt?: string } }> };
       return body.features[0].properties.reportedAt;
     };
-    await client.query(`UPDATE fuel_prices SET reported_at = '2026-02-01T08:00:00Z'`);
+    const reported = daysAgo(3);
+    const confirmed = daysAgo(2);
+    await client.query(`UPDATE fuel_prices SET reported_at = $1`, [reported]);
     try {
-      expect(await ask()).toBe("2026-02-01T08:00:00.000Z");
-      await client.query(`INSERT INTO price_sources VALUES ('NL', 'test', '2026-02-01T09:30:00Z')`);
-      expect(await ask()).toBe("2026-02-01T09:30:00.000Z");
+      expect(await ask()).toBe(reported);
+      await client.query(`INSERT INTO price_sources VALUES ('NL', 'test', $1)`, [confirmed]);
+      expect(await ask()).toBe(confirmed);
     } finally {
       await client.query(`DELETE FROM price_sources`);
     }
+  });
+
+  it("never ranks a fuel price over 30 days old, and lets the next station take its place", async () => {
+    const cheapest = async (limit: string) => {
+      const res = await GET(
+        makeRequest({
+          lat: String(ORIGIN.lat), lon: String(ORIGIN.lon), radius_km: "10", fuel: "E10", sort: "price", limit,
+        }),
+      );
+      const body = (await res.json()) as { features: Array<{ properties: { name: string } }> };
+      return body.features.map((f) => f.properties.name);
+    };
+    const nearestRow = `station_id = (SELECT id FROM stations WHERE name = 'East 0.8 km')`;
+    await client.query(`UPDATE fuel_prices SET reported_at = now()`);
+    await client.query(`UPDATE fuel_prices SET price = 1.0, reported_at = $1 WHERE ${nearestRow}`, [daysAgo(29)]);
+    expect(await cheapest("1")).toEqual(["East 0.8 km"]);
+    await client.query(`UPDATE fuel_prices SET reported_at = $1 WHERE ${nearestRow}`, [daysAgo(31)]);
+    expect(await cheapest("1")).toEqual(["North 1.0 km"]);
+    expect(await cheapest("10")).toEqual(["North 1.0 km", "East 9 km"]);
   });
 });

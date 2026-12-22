@@ -4,6 +4,11 @@ import type { FuelType } from "../types/station";
 // ---------------------------------------------------------------------------
 // Cyprus — Consumer Protection Service Retail Fuel Price Observatory
 // ---------------------------------------------------------------------------
+// BLOCKED since the end of October 2026, see blocked.ts. The form below is
+// gone, and its replacement, https://petroleumprices.meci.gov.cy/, asks for a
+// captcha. An XML feed exists on application (data.gov.cy dataset 432).
+// Everything below describes the form as it was.
+//
 // Government observatory listing every station's current pump price, one fuel
 // per form submission (data.gov.cy dataset 432, CC BY-SA 4.0: attribute the
 // Consumer Protection Service and share derived data alike). robots.txt allows

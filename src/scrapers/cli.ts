@@ -46,6 +46,7 @@ import { resolveSpainEvSource } from "./spain-ev-source";
 import { BNetzAScraper } from "./bnetza";
 import { OcpdbScraper } from "./ocpdb";
 import { resolveGermanyEvSource } from "./germany-ev-source";
+import { BLOCKED_SCRAPERS } from "./blocked";
 
 // ---------------------------------------------------------------------------
 // Scraper CLI
@@ -172,10 +173,10 @@ function parseArgs(argv: string[]): { countries: string[] } {
 
   // `all` must not run both Spanish or both German EV sources. Naming EV_ES or
   // EV_DE explicitly still works — the CLI is a manual override, and asking for
-  // it by name means it.
+  // it by name means it. `all` also leaves out the sources that refuse us.
   const countries =
     countryArg === "ALL"
-      ? resolveGermanyEvSource(resolveSpainEvSource(Object.keys(SCRAPERS)))
+      ? resolveGermanyEvSource(resolveSpainEvSource(Object.keys(SCRAPERS))).filter((c) => !BLOCKED_SCRAPERS.has(c))
       : countryArg.split(",").map((c) => c.trim().toUpperCase());
 
   // Validate

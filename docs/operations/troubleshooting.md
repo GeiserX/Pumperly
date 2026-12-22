@@ -88,7 +88,7 @@ Every scraper goes through the same steps, in [`src/scrapers/base.ts`](https://g
 
 A failed run does not empty the map. When the fetch fails, the scraper stops before it touches the database. The source's last good prices stay, with the time they were last confirmed. The price sync runs in one transaction, so readers never see a half-written country.
 
-The cost is stale data. The prices on the map keep the age of the last good run, and `lastUpdate` in `/api/stats` stops moving. A source that keeps failing leaves its country frozen until it works again or you turn it off.
+The cost is old data. The prices on the map keep the age of the last good run, and `lastUpdate` in `/api/stats` stops moving. After 30 days without a good run, the fuel prices leave the map and the route lists, and the stations turn grey. The prices come back with the next good run.
 
 ## Common scraper failures
 
@@ -96,9 +96,9 @@ The cost is stale data. The prices on the map keep the age of the last good run,
 
 A line such as `[<source>] Fatal error: <Source> HTTP 403` means the source refuses the request. Some sources block automated clients, some forbid them in their terms or `robots.txt`, and some refuse whole network ranges.
 
-Do not try to work around a block. A source that blocks Pumperly stays down until the source changes its mind or offers an official way in, such as an API with a key. Check [Coverage and status](../data/coverage.md) for sources known to be blocked.
+Do not try to work around a block. A source that blocks Pumperly stays down until the source changes its mind or offers an official way in, such as an API with a key. [Coverage and status](../data/coverage.md) lists the sources known to be blocked. Their scrapers are [off by default](../configuration/countries-and-schedule.md#blocked-sources).
 
-To stop the failing runs, turn the country off with `PUMPERLY_SCRAPE_INTERVAL_<KEY>=0`, for example `PUMPERLY_SCRAPE_INTERVAL_IE=0`. Its last prices stay on the map.
+To stop the failing runs, turn the country off with `PUMPERLY_SCRAPE_INTERVAL_<KEY>=0`, for example `PUMPERLY_SCRAPE_INTERVAL_IE=0`. Its last prices stay on the map until they are 30 days old.
 
 ### The source answers 404
 

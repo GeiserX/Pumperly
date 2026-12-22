@@ -790,7 +790,8 @@ d("BaseScraper write-on-change (integration)", () => {
       });
     }));
     try {
-      expect(await scraper.run()).toMatchObject({ errors: [], incomplete: false });
+      // Always partial: the retailers no longer read keep their rows.
+      expect(await scraper.run()).toMatchObject({ errors: [], incomplete: true });
       const before = await shown(scraper.source);
       expect(before).toHaveLength(feeds.size * 2);
       partial = true;

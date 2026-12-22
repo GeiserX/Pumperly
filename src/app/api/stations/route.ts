@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { currentSourceSql, freshFuelPriceSql } from "@/lib/price-freshness";
 import { fuelTypeEnum } from "@/types/fuel";
 import type { EvFees, StationsGeoJSONCollection, StationGeoJSON } from "@/types/station";
 
@@ -112,7 +113,8 @@ export async function GET(request: NextRequest) {
           maxLon,
           maxLat,
         )
-      : // Standard fuel query with price join
+      : // Standard fuel query with price join. A station whose newest price is
+        // too old stays on the map, without that price.
         await prisma.$queryRawUnsafe(
           `
           SELECT
@@ -125,16 +127,18 @@ export async function GET(request: NextRequest) {
             s.city,
             ST_X(s.geom) AS longitude,
             ST_Y(s.geom) AS latitude,
-            fp.price::float AS price,
+            CASE WHEN fp.fresh THEN fp.price::float END AS price,
             COALESCE(fp.currency, 'EUR') AS currency,
-            fp.reported_at
+            CASE WHEN fp.fresh THEN fp.reported_at END AS reported_at
           FROM stations s
           JOIN LATERAL (
-            SELECT p.price, p.currency, GREATEST(p.reported_at, ps.confirmed_at) AS reported_at
+            SELECT p.price, p.currency, GREATEST(p.reported_at, ps.confirmed_at) AS reported_at,
+              ${freshFuelPriceSql("p", "ps")} AS fresh
             FROM fuel_prices p
             LEFT JOIN price_sources ps ON ps.country = s.country AND ps.source = p.source AND p.use_source_time
             WHERE p.station_id = s.id
               AND p.fuel_type = $5
+              AND ${currentSourceSql("p")}
             ORDER BY 3 DESC NULLS LAST
             LIMIT 1
           ) fp ON true

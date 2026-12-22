@@ -99,7 +99,7 @@ The closest analog is **A Better Route Planner (ABRP)** for EVs — Pumperly doe
 | Italy | MIMIT CSV (pipe-delimited) | Daily | ~23,605 | None | ✅ Running |
 | Austria | E-Control API (per-district) | Real-time | ~920 | None | ✅ Running |
 | Germany | Tankerkoenig v4 API | Real-time | ~14,347 | Free API key | ✅ Running |
-| UK | CMA Open Data (13 retailer JSON feeds) | Near real-time | ~3,536 | None | ✅ Running |
+| UK | CMA scheme (6 retailer JSON feeds still kept up) | Near real-time | ~1,150 | None | ⚠️ Partial; full coverage needs Fuel Finder (GOV.UK One Login) |
 | Slovenia | goriva.si REST API | Real-time | ~551 | None | ✅ Running |
 | Denmark | fuelprices.dk API | Real-time | ~3,000+ | Free API key | ✅ Running |
 
@@ -112,30 +112,30 @@ Mix of Fuelo.net scrapers (`src/scrapers/fuelo.ts`), dedicated scrapers (ANWB, P
 | Luxembourg | ANWB | EUR | ~200+ | ✅ Running |
 | Romania | Peco Online | RON | ~1,400 | ✅ Running (upstream reuses ids; duplicates get a coordinate suffix) |
 | Greece | FuelGR | EUR | ~6,000+ | ✅ Running |
-| Ireland | Pick A Pump | EUR | 0 | ❌ Blocked: Cloudflare 403 + robots disallow since 2026; fuelwatch.ie is licence-only |
+| Ireland | Pick A Pump | EUR | 0 | ❌ Blocked, not scheduled: Cloudflare 403 + robots disallow since 2026; fuelwatch.ie is licence-only |
 | Croatia | MZOE | EUR | ~800+ | ✅ Running |
-| Switzerland | Fuelo.net | CHF | ~3,000+ | ⚠️ Paused since 2026-06-26 (Fuelo block, see note) |
-| Poland | Fuelo.net | PLN | ~7,000+ | ⚠️ Paused since 2026-06-26 (Fuelo block, see note) |
-| Czech Republic | Fuelo.net | CZK | ~4,000+ | ⚠️ Paused since 2026-06-26 (Fuelo block, see note) |
-| Hungary | Fuelo.net | HUF | ~2,000+ | ⚠️ Paused since 2026-06-26 (Fuelo block, see note) |
-| Bulgaria | Fuelo.net | BGN | ~3,000+ | ⚠️ Paused since 2026-06-26 (Fuelo block, see note) |
-| Slovakia | Fuelo.net | EUR | ~1,500+ | ⚠️ Paused since 2026-06-26 (Fuelo block, see note) |
-| Sweden | bensinpriser.nu | SEK | ~500 | ✅ Running (replaced DrivstoffAppen, whose API died in May 2026) |
-| Norway | DrivstoffAppen | NOK | ~2,000+ | ❌ Down: API v1 returns 404, v3 needs auth; drivstoffprisene.no needs a client id |
+| Switzerland | Fuelo.net | CHF | ~3,000+ | ❌ Blocked since 2026-06-26, not scheduled (Fuelo block, see note) |
+| Poland | Fuelo.net | PLN | ~7,000+ | ❌ Blocked since 2026-06-26, not scheduled (Fuelo block, see note) |
+| Czech Republic | Fuelo.net | CZK | ~4,000+ | ❌ Blocked since 2026-06-26, not scheduled (Fuelo block, see note) |
+| Hungary | Fuelo.net | HUF | ~2,000+ | ❌ Blocked since 2026-06-26, not scheduled (Fuelo block, see note) |
+| Bulgaria | Fuelo.net | BGN | ~3,000+ | ❌ Blocked since 2026-06-26, not scheduled (Fuelo block, see note) |
+| Slovakia | Fuelo.net | EUR | ~1,500+ | ❌ Blocked since 2026-06-26, not scheduled (Fuelo block, see note) |
+| Sweden | bensinpriser.nu | SEK | ~500 | ❌ Blocked since 2026-11, not scheduled: the feed holds price levels 0-3 instead of prices, station pages sit behind a Cloudflare challenge |
+| Norway | DrivstoffAppen | NOK | ~2,000+ | ❌ Down, not scheduled: API v1 returns 404, v3 needs auth; drivstoffprisene.no needs a client id |
 | Serbia | NIS / CenaGoriva.com | RSD | ~2,000+ | ✅ Running |
 | Finland | polttoaine.net | EUR | ~2,000+ | ✅ Running |
 | Iceland | Gasvaktin (MIT, GitHub JSON) | ISK | ~245 | ✅ Running |
-| Cyprus | Consumer Protection Service observatory (CC BY-SA 4.0, HTML form, coords in links, some DMS) | EUR | ~275 online | ✅ Running |
-| Estonia | Fuelo.net | EUR | ~522 | ⚠️ Paused since 2026-06-26 (Fuelo block, see note) |
-| Latvia | Fuelo.net | EUR | ~809 | ⚠️ Paused since 2026-06-26 (Fuelo block, see note) |
-| Lithuania | Fuelo.net | EUR | ~854 | ⚠️ Paused since 2026-06-26 (Fuelo block, see note) |
-| Bosnia & Herzegovina | Fuelo.net | BAM | ~436 | ⚠️ Paused since 2026-06-26 (Fuelo block, see note) |
-| North Macedonia | Fuelo.net | MKD | ~353 | ⚠️ Paused since 2026-06-26 (Fuelo block, see note) |
+| Cyprus | Consumer Protection Service observatory (CC BY-SA 4.0, HTML form, coords in links, some DMS) | EUR | ~275 online | ❌ Blocked since 2026-10-30, not scheduled: form gone, the new petroleumprices.meci.gov.cy needs a captcha; XML feed on application (data.gov.cy dataset 432) |
+| Estonia | Fuelo.net | EUR | ~522 | ❌ Blocked since 2026-06-26, not scheduled (Fuelo block, see note) |
+| Latvia | Fuelo.net | EUR | ~809 | ❌ Blocked since 2026-06-26, not scheduled (Fuelo block, see note) |
+| Lithuania | Lithuanian Energy Agency (LEA) open API, no key, attribution required | EUR | ~758 | ✅ Running (replaced Fuelo in Dec 2026) |
+| Bosnia & Herzegovina | Fuelo.net | BAM | ~436 | ❌ Blocked since 2026-06-26, not scheduled (Fuelo block, see note) |
+| North Macedonia | Fuelo.net | MKD | ~353 | ❌ Blocked since 2026-06-26, not scheduled (Fuelo block, see note) |
 
 **Non-European (6 countries):**
 | Country | Source | Currency | Stations | Scraper Status |
 |---|---|---|---|---|
-| Turkey | Fuelo.net | TRY | ~5,000+ | ⚠️ Paused since 2026-06-26 (Fuelo block, see note) |
+| Turkey | Fuelo.net | TRY | ~5,000+ | ❌ Blocked since 2026-06-26, not scheduled (Fuelo block, see note) |
 | Moldova | ANRE | MDL | ~300+ | ✅ Running |
 | Australia (WA + NSW) | FuelWatch / FuelCheck | AUD | ~4,000+ | ⚠️ WA running; NSW frozen since March 2026 (no `NSW_FUEL_API_KEY` configured) |
 | Argentina | Secretaría de Energía | ARS | ~4,600+ | ❌ Down from the EU: datos.energia.gob.ar geo-blocks; reachable only from the Americas |
@@ -144,7 +144,11 @@ Mix of Fuelo.net scrapers (`src/scrapers/fuelo.ts`), dedicated scrapers (ANWB, P
 
 **Total: 39 countries, ~145K+ stations**
 
-**Fuelo block (June 2026)**: Fuelo's map endpoint (`/ajax/get_gasstations_within_bounds_mysql_clustering`) returns 403 to our User-Agent and `robots.txt` disallows `/ajax/*`, so the 12 Fuelo scrapers stopped writing on 2026-06-26 and their prices are frozen. We do not spoof the UA. The way back is the official API (`https://fuelo.net/api`, free key, 5,000 requests/day, request at `https://fuelo.net/about/api_key_request`); note it exposes stations and national averages, not per-station prices, so check what the key actually unlocks before rewriting `fuelo.ts`.
+**Fuelo block (June 2026)**: Fuelo's map endpoint (`/ajax/get_gasstations_within_bounds_mysql_clustering`) returns 403 to our User-Agent and `robots.txt` disallows `/ajax/*`, so the Fuelo scrapers stopped writing on 2026-06-26. The 11 countries left on Fuelo are not scheduled (Lithuania moved to LEA). We do not spoof the UA. The way back is the official API (`https://fuelo.net/api`, free key, 5,000 requests/day, request at `https://fuelo.net/about/api_key_request`); note it exposes stations and national averages, not per-station prices, so check what the key actually unlocks before rewriting `fuelo.ts`.
+
+**Blocked sources**: `src/scrapers/blocked.ts` lists the scrapers the scheduler and `--country=all` leave out. Set `PUMPERLY_SCRAPE_INTERVAL_XX=12` to turn one back on; the global interval does not. A search in Dec 2026 found no other open per-station source for them; `docs/data/coverage.md` records what exists per country, so read it before searching again.
+
+**Stale prices**: a fuel price whose last confirmation (`GREATEST(reported_at, confirmed_at)`, with `price_sources` joined only when `use_source_time` is true) is over 30 days old is never shown as current. `/api/stations` returns the station without a price, `/api/stations/nearest` and `/api/route-stations` leave it out, and `/api/stats` does not count it. The cutoff and the SQL live in `src/lib/price-freshness.ts`; any new fuel price query must use them. EV queries do not. The rows stay in the database.
 
 **Fuelo Dependency Note**: Research (Mar 2026) confirmed no viable government API alternatives exist for most Fuelo countries. Only DE, ES, AT, FR, DK, IT, GB, PT, SI have true government/official APIs. The EU AFIR Delegated Regulation 2024/1557 should eventually require station-level price data from EU member states, but implementation is incomplete as of 2026. Bosnia's FMT EOPC API (`fmteopc.azurewebsites.net`) has full station-level data but requires authentication.
 
@@ -248,7 +252,7 @@ Internal canonical IDs — display localized names per country/language:
 | `VALHALLA_URL` | Valhalla routing engine URL | — |
 | `PHOTON_URL` | Photon geocoding service URL | — |
 
-**Per-country default scrape intervals**: ES=12h, FR=1h, PT=12h, IT=12h, AT=2h, DE=1h, GB=4h, SI=6h, DK=6h, all Fuelo countries=12h. Real-time sources (FR/DE/AT) scrape more frequently; daily sources (ES/PT/IT) scrape every 12h. Each country runs on its own timer with staggered startup (5s apart).
+**Per-country default scrape intervals**: ES=12h, FR=1h, PT=12h, IT=12h, AT=2h, DE=1h, GB=4h, SI=6h, DK=6h, LT=6h. Blocked countries (`src/scrapers/blocked.ts`) = off. Real-time sources (FR/DE/AT) scrape more frequently; daily sources (ES/PT/IT) scrape every 12h. Each country runs on its own timer with staggered startup (5s apart).
 
 These env vars allow self-hosters to scope the app to their country/region. For example, a French self-hoster can set `PUMPERLY_DEFAULT_COUNTRY=FR` and `PUMPERLY_ENABLED_COUNTRIES=FR` to show only France.
 
@@ -389,7 +393,7 @@ interface Scraper {
 
 **Italy (MIMIT)** — CSV downloads (pipe-delimited). Coordinates voluntary (~23,600 stations). Default scrape interval: 12h.
 
-**UK (CMA Feeds)** — 13 retailer JSON endpoints (Shell excluded — returns HTML). All share schema `{last_updated, stations: [{site_id, brand, address, postcode, location, prices}]}`. Prices in GBP pence. Morrisons stores lat/lng as strings (needs `parseFloat`). Sentinel values ≥900 or ≤1 pence are filtered. Default scrape interval: 4h.
+**UK (CMA Feeds)** — 6 retailer JSON endpoints: Asda, Esso, Morrisons, SGN, JET, Moto. BP, Tesco, Sainsbury's, MFG, Rontec, Ascona and Karan were dropped in Dec 2026 (gone or frozen); their rows stay, so the scraper never reports a complete listing. All share schema `{last_updated, stations: [{site_id, brand, address, postcode, location, prices}]}`. Prices in GBP pence. Morrisons stores lat/lng as strings (needs `parseFloat`). Sentinel values ≥900 or ≤1 pence are filtered. Default scrape interval: 4h.
 
 **Austria (E-Control)** — Base: `https://api.e-control.at/sprit/1.0/`. Real-time. API returns max 10 results per query — queries 117 political districts (Bezirke, `type=PB`) instead of 9 states to get full coverage (~920 stations). Uses `includeClosed=false` to exclude closed stations with no prices. Default scrape interval: 2h.
 
@@ -472,7 +476,7 @@ pumperly/
 1. **Portugal data is non-commercial** — display with disclaimer
 2. **Spain API blocks cloud IPs** — scraper may need residential IP
 3. **Italy coordinates are voluntary** — geocode missing via Photon
-4. **UK has 13 separate feeds** — Shell excluded (returns HTML not JSON). Prices in GBP pence.
+4. **UK has 6 working retailer feeds** out of the 13 there were — the voluntary CMA scheme is being replaced by Fuel Finder. Prices in GBP pence.
 5. **Germany Tankerkoenig v4**: 25km radius search limit, needs ~340 grid queries to cover country. HTTP 503 rate limiting.
 6. **Valhalla multi-PBF bug**: SIGABRT with `vector::_M_range_check` when building from multiple PBFs. Must merge with `osmium merge` first.
 7. **Valhalla tiles need monthly rebuilds** from OSM data

@@ -8,6 +8,8 @@ import { Client } from "pg";
 const hasDocker = process.env.SKIP_INTEGRATION !== "1";
 const d = hasDocker ? describe : describe.skip;
 
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+
 const OLD_STATS_SQL = `
   SELECT
     s.country,
@@ -72,11 +74,11 @@ d("stats GET handler (integration)", () => {
       if (pricesEach === 0) continue;
       await client.query(
         `INSERT INTO fuel_prices (station_id, fuel_type, reported_at)
-         SELECT s.id, 'F' || p, TIMESTAMPTZ '2026-11-01 00:00:00+00' + (p || ' hours')::interval
+         SELECT s.id, 'F' || p, $3::timestamptz + (p || ' hours')::interval
                 + (row_number() OVER (ORDER BY s.external_id) || ' minutes')::interval
          FROM stations s CROSS JOIN generate_series(1, $2::int) p
          WHERE s.country = $1 AND ($1 <> 'DE' OR split_part(s.external_id, '-', 2)::int % 2 = 0)`,
-        [country, pricesEach],
+        [country, pricesEach, daysAgo(10)],
       );
     }
 
@@ -119,13 +121,14 @@ d("stats GET handler (integration)", () => {
 
   it("dates a country by its sources' last confirmation when that is later than every row", async () => {
     try {
+      const confirmed = daysAgo(1);
       await client.query(`
         INSERT INTO price_sources (country, source, confirmed_at) VALUES
-          ('ES', 'test', '2026-11-20T00:00:00Z'),  -- later than every ES row: wins
-          ('DE', 'test', '2026-10-01T00:00:00Z'),  -- older than the rows: ignored
-          ('IT', 'test', NULL),                     -- source dates its own rows
-          ('US', 'test', '2026-11-20T00:00:00Z')   -- no prices: contributes nothing
-      `);
+          ('ES', 'test', $1),    -- later than every ES row: wins
+          ('DE', 'test', $2),    -- older than the rows: ignored
+          ('IT', 'test', NULL),  -- source dates its own rows
+          ('US', 'test', $1)     -- no prices: contributes nothing
+      `, [confirmed, daysAgo(20)]);
       // The route keeps its rows for 300 s in the module; load a fresh copy.
       delete (globalThis as { prisma?: unknown }).prisma;
       vi.resetModules();
@@ -137,12 +140,33 @@ d("stats GET handler (integration)", () => {
       const before = new Map(old.rows.map((r) => [r.country, r.last_update?.toISOString() ?? null]));
       const at = new Map(body.countries.map((c) => [c.code, c.lastUpdate]));
 
-      expect(at.get("ES")).toBe("2026-11-20T00:00:00.000Z");
+      expect(at.get("ES")).toBe(confirmed);
       expect(at.get("DE")).toBe(before.get("DE"));
       expect(at.get("IT")).toBe(before.get("IT"));
       expect(at.get("US")).toBeNull();
     } finally {
       await client.query(`DELETE FROM price_sources`);
+    }
+  });
+
+  it("counts no fuel price over 30 days old, but every EV price, and keeps the last date", async () => {
+    const old = daysAgo(31);
+    try {
+      await client.query("UPDATE fuel_prices SET reported_at = $1 WHERE fuel_type IN ('F1', 'F2')", [old]);
+      await client.query(`UPDATE fuel_prices SET fuel_type = 'EV'
+        WHERE station_id IN (SELECT id FROM stations WHERE country = 'IT')`);
+      delete (globalThis as { prisma?: unknown }).prisma;
+      vi.resetModules();
+      const fresh = (await import("./route")).GET as unknown as () => Promise<Response>;
+      const body = (await (await fresh()).json()) as {
+        countries: Array<{ code: string; stations: number; prices: number; lastUpdate: string | null }>;
+      };
+      const at = new Map(body.countries.map((c) => [c.code, c]));
+      expect(at.get("ES")).toMatchObject({ stations: 30, prices: 30 }); // F3 only
+      expect(at.get("FR")).toMatchObject({ stations: 10, prices: 0, lastUpdate: old });
+      expect(at.get("IT")).toMatchObject({ prices: 10 });
+    } finally {
+      await client.query("UPDATE fuel_prices SET reported_at = $1", [daysAgo(10)]);
     }
   });
 

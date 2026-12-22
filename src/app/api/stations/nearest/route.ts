@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { priceSortRates, stationPrice, stationRates } from "@/lib/exchange-rates";
 import { prisma } from "@/lib/db";
+import { currentSourceSql, freshFuelPriceSql } from "@/lib/price-freshness";
 import { fuelTypeEnum } from "@/types/fuel";
 import type { EvFees, StationsGeoJSONCollection, StationGeoJSON } from "@/types/station";
 
@@ -100,7 +101,8 @@ export async function GET(request: NextRequest) {
 
     // For prices following the source marker, age is GREATEST(reported_at, price_sources.confirmed_at): a
     // scraper run rewrites only the prices that changed, and confirmed_at is
-    // when its source last vouched for the rest.
+    // when its source last vouched for the rest. A station with no fresh price
+    // for the fuel is left out before LIMIT, so it takes nobody's place.
     const rows: NearestStationRow[] = isEV
       ? await prisma.$queryRawUnsafe(
           `
@@ -168,6 +170,8 @@ export async function GET(request: NextRequest) {
             LEFT JOIN price_sources ps ON ps.country = s.country AND ps.source = p.source AND p.use_source_time
             WHERE p.station_id = s.id
               AND p.fuel_type = $5
+              AND ${freshFuelPriceSql("p", "ps")}
+              AND ${currentSourceSql("p")}
             ORDER BY 3 DESC NULLS LAST
             LIMIT 1
           ) fp ON true
