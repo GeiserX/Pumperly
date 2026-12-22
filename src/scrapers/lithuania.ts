@@ -62,14 +62,14 @@ export function vilniusTime(value: unknown): Date | null {
   return null;
 }
 
-const clean = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+const clean = (s: unknown) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim() : "");
 const number = (v: unknown) => (typeof v === "string" && v.trim() ? Number(v) : typeof v === "number" ? v : NaN);
 
 export class LithuaniaScraper extends BaseScraper {
   readonly country = "LT";
   readonly source = "lea_lt";
 
-  async fetch(): Promise<{ stations: RawStation[]; prices: RawFuelPrice[] }> {
+  async fetch(): Promise<{ complete: boolean; stations: RawStation[]; prices: RawFuelPrice[] }> {
     const res = await fetch(PRICES_URL, {
       headers: { Accept: "application/json", "User-Agent": "Pumperly/1.0" },
       signal: AbortSignal.timeout(60_000),
@@ -81,12 +81,21 @@ export class LithuaniaScraper extends BaseScraper {
 
     const stations = new Map<string, RawStation>();
     const prices: RawFuelPrice[] = [];
+    // Rows LEA lists but we cannot read. They are not gone, so a run with any
+    // of them must not remove what is missing from it.
+    let unreadable = 0;
 
     for (const s of data as Array<LeaStation | null>) {
-      if (!s || typeof s !== "object") continue;
+      if (!s || typeof s !== "object") {
+        unreadable++;
+        continue;
+      }
       const lat = number(s.latitude);
       const lon = number(s.longitude);
-      if (!(lat >= LAT_MIN && lat <= LAT_MAX && lon >= LON_MIN && lon <= LON_MAX)) continue;
+      if (!(lat >= LAT_MIN && lat <= LAT_MAX && lon >= LON_MIN && lon <= LON_MAX)) {
+        unreadable++;
+        continue;
+      }
 
       const externalId = `lt-lea-${lat.toFixed(5)},${lon.toFixed(5)}`;
       if (stations.has(externalId)) continue;
@@ -109,10 +118,14 @@ export class LithuaniaScraper extends BaseScraper {
 
       for (const [code, entry] of Object.entries(s.prices ?? {})) {
         const fuelType = FUEL_MAP.get(code);
-        const price = number(entry?.price);
+        if (!fuelType || entry?.price == null) continue; // not a fuel we show, or not sold here
+        const price = number(entry.price);
         // Without a report time we cannot say how old the price is.
-        const reportedAt = vilniusTime(entry?.submitted_at);
-        if (!fuelType || !(price > 0) || !reportedAt) continue;
+        const reportedAt = vilniusTime(entry.submitted_at);
+        if (!(price > 0) || !reportedAt) {
+          unreadable++;
+          continue;
+        }
         prices.push({
           stationExternalId: externalId,
           fuelType,
@@ -123,7 +136,7 @@ export class LithuaniaScraper extends BaseScraper {
       }
     }
 
-    console.log(`[${this.source}] Processed ${stations.size} stations, ${prices.length} prices`);
-    return { stations: [...stations.values()], prices };
+    console.log(`[${this.source}] Processed ${stations.size} stations, ${prices.length} prices, ${unreadable} unreadable`);
+    return { complete: unreadable === 0, stations: [...stations.values()], prices };
   }
 }

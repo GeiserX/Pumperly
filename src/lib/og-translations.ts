@@ -112,7 +112,7 @@ export const OG_TRANSLATIONS: Record<Locale, OgStrings> = {
   sr: {
     title: "Pumperly - Planer Energetskih Ruta",
     description:
-      "Pronađite najjeftinije benzinske i stanice za punjenje na vašoj ruti. Cene u realnom vremenu u 23 zemalja.",
+      "Pronađite najjeftinije benzinske i stanice za punjenje na vašoj ruti. Cene u realnom vremenu u 23 zemlje.",
     imageSubtitle: "Najjeftinije gorivo i EV punjenje na vašoj ruti",
     ogLocale: "sr_RS",
   },

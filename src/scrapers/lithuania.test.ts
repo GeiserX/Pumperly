@@ -39,7 +39,8 @@ describe("LithuaniaScraper", () => {
   };
 
   it("maps stations and dates each price with its own report time", async () => {
-    const { stations, prices } = await run({ data: [station()] });
+    const { complete, stations, prices } = await run({ data: [station()] });
+    expect(complete).toBe(true);
 
     expect(stations).toEqual([{
       externalId: "lt-lea-54.40334,24.03722",
@@ -69,6 +70,23 @@ describe("LithuaniaScraper", () => {
     ] });
     expect(stations.map((s) => s.externalId)).toEqual(["lt-lea-54.40334,24.03722", "lt-lea-55.00000,24.03722"]);
     expect(prices).toEqual([]);
+  });
+
+  it.each([
+    ["a row that is not a station", null],
+    ["a station with no usable position", station({ latitude: "x" })],
+    ["a price with no usable time", station({ latitude: 55, prices: { dyzelinas: { price: 1.6, submitted_at: "soon" } } })],
+    ["a price that is not a number", station({ latitude: 55, prices: { snd: { price: "?", submitted_at: "2026-12-22 10:00:00" } } })],
+  ])("does not claim a complete listing with %s", async (_name, bad) => {
+    const { complete, prices } = await run({ data: [station(), bad] });
+    expect(complete).toBe(false);
+    expect(prices).toHaveLength(2);
+  });
+
+  it("reads a station whose text fields are not text", async () => {
+    const { complete, stations } = await run({ data: [station({ address: 123, gas_station_name: {}, municipality: 5 })] });
+    expect(complete).toBe(true);
+    expect(stations).toMatchObject([{ brand: "AB Orlen Baltics Retail", address: "", city: "" }]);
   });
 
   it("fails loudly on an HTTP error or a changed payload", async () => {
