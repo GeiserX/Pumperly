@@ -180,6 +180,8 @@ This is the full file you copied, [`.env.example`](<https://github.com/GeiserX/P
 > # Per-country overrides (hours), e.g.:
 > # PUMPERLY_SCRAPE_INTERVAL_FR=0.5
 > # PUMPERLY_SCRAPE_INTERVAL_DE=1
+> # Sources that block scrapers (src/scrapers/blocked.ts) only run when set here, e.g.:
+> # PUMPERLY_SCRAPE_INTERVAL_NO=6
 >
 > # ---------------------------------------------------------------------------
 > # External Services (optional — features degrade gracefully without them)
@@ -530,6 +532,7 @@ Pumperly's code is AGPL-3.0-or-later. The prices and charger locations it shows 
 | [DGEG](<https://geiserx.github.io/Pumperly/data/fuel-sources/index.md#portugal>) | Portugal, fuel | Non-commercial use only. |
 | [Mapa REVE](<https://geiserx.github.io/Pumperly/data/ev-sources/index.md#mapa-reve>) | Spain, chargers, only when `PUMPERLY_REVE_API_KEY` is set | Non-commercial use only. Credit Red Eléctrica de España, and do not alter or misrepresent the data. |
 | [Consumer Protection Service](<https://geiserx.github.io/Pumperly/data/fuel-sources/index.md#cyprus>) | Cyprus, fuel | CC BY-SA 4.0. Credit the source. Data you derive from it must be shared under the same licence. |
+| [Lithuanian Energy Agency (LEA)](<https://geiserx.github.io/Pumperly/data/fuel-sources/index.md#lithuania>) | Lithuania, fuel | Credit VšĮ Lietuvos energetikos agentūra with a link to www.ena.lt, and name the filling station operators as the primary source. |
 | [Open Charge Map](<https://geiserx.github.io/Pumperly/data/ev-sources/index.md#open-charge-map>) | Chargers in every country that uses it | Open Database License (ODbL). Credit Open Charge Map. A database you derive from it must stay under the ODbL. |
 | [BNetzA Ladesäulenregister](<https://geiserx.github.io/Pumperly/data/ev-sources/index.md#bnetza>) | Germany, chargers | CC BY 4.0. Credit "Bundesnetzagentur.de". |
 | OpenStreetMap, through the OpenFreeMap tiles and through Valhalla and Photon | The map, routes and address search | ODbL. Credit "© OpenStreetMap contributors". |

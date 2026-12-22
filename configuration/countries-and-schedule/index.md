@@ -48,7 +48,7 @@ Static datasets are registered from [`src/scrapers/data/index.ts`](<https://gith
 
 [`PUMPERLY_ENABLED_COUNTRIES`](<https://geiserx.github.io/Pumperly/reference/environment-variables/index.md#pumperly_enabled_countries>) picks which scraper keys run.
 
-When it is **unset or empty**, every scraper key runs. That is every fuel country, `AU_NSW`, every `EV_` key including `EV_US`, and any static dataset.
+When it is **unset or empty**, every scraper key runs. That is every fuel country except the [blocked ones](<#blocked-sources>), `AU_NSW`, every `EV_` key including `EV_US`, and any static dataset.
 
 When it is **set**, the value is a comma-separated list. These rules apply:
 
@@ -78,7 +78,7 @@ The value also sets the `enabledCountries` list that [`/api/config`](<https://ge
 >
 > **Removing a country does not remove its stations**
 >
-> The map reads stations straight from the database and does not filter them by country. Taking a country out of the list stops its scrapers, but its stations and last prices stay visible. To remove them, delete the rows. Prices are deleted with their stations.
+> The map reads stations straight from the database and does not filter them by country. Taking a country out of the list stops its scrapers, but its stations stay visible, and so do its fuel prices until they are 30 days old. To remove them, delete the rows. Prices are deleted with their stations.
 >
 > ```
 > DELETE FROM stations WHERE country = 'XX';
@@ -86,7 +86,7 @@ The value also sets the `enabledCountries` list that [`/api/config`](<https://ge
 >
 > Replace `XX` with the country code. Back up first: see [Backing up the database](<https://geiserx.github.io/Pumperly/operations/backup-and-restore/index.md>).
 
-Some sources are blocked or paused upstream, so a country can be enabled and still get no fresh prices. [Coverage and status](<https://geiserx.github.io/Pumperly/data/coverage/index.md>) lists them.
+Some sources are blocked upstream, so a country can be enabled and still get no fresh prices. [Coverage and status](<https://geiserx.github.io/Pumperly/data/coverage/index.md>) lists them.
 
 ## Spain and Germany: one EV source each
 
@@ -132,9 +132,10 @@ Each official source deletes the other sources' rows for its country once it has
 Each scraper key gets an interval in hours. The first rule that applies wins:
 
 1. [`PUMPERLY_SCRAPE_INTERVAL_<KEY>`](<https://geiserx.github.io/Pumperly/reference/environment-variables/index.md#pumperly_scrape_interval_key>) for that key, for example `PUMPERLY_SCRAPE_INTERVAL_FR`.
-2. [`PUMPERLY_SCRAPE_INTERVAL_HOURS`](<https://geiserx.github.io/Pumperly/reference/environment-variables/index.md#pumperly_scrape_interval_hours>), if it is above 0.
-3. The key's default, from `DEFAULT_INTERVALS` in [`src/instrumentation-node.ts`](<https://github.com/GeiserX/Pumperly/blob/main/src/instrumentation-node.ts>).
-4. 12 hours, for a key with no default, such as a static dataset.
+2. Off, for a key whose source is [blocked](<#blocked-sources>).
+3. [`PUMPERLY_SCRAPE_INTERVAL_HOURS`](<https://geiserx.github.io/Pumperly/reference/environment-variables/index.md#pumperly_scrape_interval_hours>), if it is above 0.
+4. The key's default, from `DEFAULT_INTERVALS` in [`src/instrumentation-node.ts`](<https://github.com/GeiserX/Pumperly/blob/main/src/instrumentation-node.ts>).
+5. 12 hours, for a key with no default, such as a static dataset.
 
 The defaults follow how often each source changes:
 
@@ -143,9 +144,16 @@ The defaults follow how often each source changes:
 | 1 hour | `FR`, `DE`, `EV_ES_REVE` |
 | 2 hours | `AT` |
 | 4 hours | `GB` |
-| 6 hours | `SI`, `NL`, `BE`, `DK`, `NO`, `IS`, `CY`, `EV_DE_OCPDB` |
+| 6 hours | `SI`, `NL`, `BE`, `DK`, `LT`, `IS`, `EV_DE_OCPDB` |
+| Off | `BA`, `BG`, `CH`, `CY`, `CZ`, `EE`, `HU`, `IE`, `LV`, `MK`, `NO`, `PL`, `SE`, `SK`, `TR` |
 | 12 hours | every other fuel key, including `AU_NSW` |
 | 24 hours | every `EV_<CC>` key and `EV_DE_BNETZA` |
+
+### Blocked sources
+
+Some sources refuse scrapers or no longer exist. Their scrapers are listed in [`src/scrapers/blocked.ts`](<https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/blocked.ts>), and the scheduler leaves them out so that it does not send requests that cannot work. [Coverage and status](<https://geiserx.github.io/Pumperly/data/coverage/index.md#status-notes>) gives the reason for each one.
+
+To turn one back on, give its key an interval, for example `PUMPERLY_SCRAPE_INTERVAL_NO=6`. The global interval does not turn them on.
 
 ### Turning scraping off
 
@@ -165,10 +173,10 @@ Intervals are in hours and may be decimals. `0.5` is every 30 minutes.
 services:
   app:
     environment:
-      PUMPERLY_SCRAPE_INTERVAL_HOURS: "6"      # every scraper every 6 h
+      PUMPERLY_SCRAPE_INTERVAL_HOURS: "6"      # every running scraper every 6 h
       PUMPERLY_SCRAPE_INTERVAL_FR: "0.5"       # France every 30 min
       PUMPERLY_SCRAPE_INTERVAL_EV_ES_REVE: "1" # keep REVE hourly
-      PUMPERLY_SCRAPE_INTERVAL_NO: "0"         # never scrape Norway
+      PUMPERLY_SCRAPE_INTERVAL_AR: "0"         # never scrape Argentina
 ```
 
 ```
@@ -179,7 +187,7 @@ extraEnv:
     value: "0.5"
   - name: PUMPERLY_SCRAPE_INTERVAL_EV_ES_REVE
     value: "1"
-  - name: PUMPERLY_SCRAPE_INTERVAL_NO
+  - name: PUMPERLY_SCRAPE_INTERVAL_AR
     value: "0"
 ```
 
@@ -187,7 +195,7 @@ extraEnv:
 >
 > **A global interval also moves REVE**
 >
-> `PUMPERLY_SCRAPE_INTERVAL_HOURS` applies to every key, including `EV_ES_REVE`. REVE's API allows five requests an hour, so its scraper is built to run hourly. The page window advances once per configured interval. Longer intervals slow the backfill. Shorter intervals can hit the hourly rate limit. If you set a global interval and use REVE, add `PUMPERLY_SCRAPE_INTERVAL_EV_ES_REVE=1`.
+> `PUMPERLY_SCRAPE_INTERVAL_HOURS` applies to every running key, including `EV_ES_REVE`. REVE's API allows five requests an hour, so its scraper is built to run hourly. The page window advances once per configured interval. Longer intervals slow the backfill. Shorter intervals can hit the hourly rate limit. If you set a global interval and use REVE, add `PUMPERLY_SCRAPE_INTERVAL_EV_ES_REVE=1`.
 
 > [!NOTE]
 >
@@ -205,13 +213,14 @@ npm run scraper:run -- --country=ES,EV_ES
 npm run scraper:run -- --country=all
 ```
 
-The CLI differs from the scheduler in five ways:
+The CLI differs from the scheduler in these ways:
 
 - It ignores `PUMPERLY_ENABLED_COUNTRIES` and every interval.
 - An unknown key stops it with an error that lists the valid keys.
 - `AU` runs both Australian scrapers, Western Australia and New South Wales.
 - It has no `AU_NSW` key and does not run `STATIC_` datasets.
 - `all` keeps one EV source each for Spain and Germany, as the scheduler does. Naming `EV_ES` or `EV_DE` directly runs it anyway.
+- `all` leaves out the [blocked sources](<#blocked-sources>). Naming one directly runs it.
 
 The Docker image ships the built app only, not the scraper CLI. See [Run from source](<https://geiserx.github.io/Pumperly/development/index.md#run-from-source>).
 
@@ -244,28 +253,28 @@ The Docker image ships the built app only, not the scraper CLI. See [Run from so
 > | `LU` | Luxembourg | `E10` | 12 h |
 > | `RO` | Romania | `B7` | 12 h |
 > | `GR` | Greece | `B7` | 12 h |
-> | `IE` | Ireland | `B7` | 12 h |
+> | `IE` | Ireland | `B7` | Off |
 > | `HR` | Croatia | `B7` | 12 h |
-> | `CH` | Switzerland | `E5` | 12 h |
-> | `PL` | Poland | `E5` | 12 h |
-> | `CZ` | Czech Republic | `E5` | 12 h |
-> | `HU` | Hungary | `E5` | 12 h |
-> | `BG` | Bulgaria | `B7` | 12 h |
-> | `SK` | Slovakia | `E5` | 12 h |
+> | `CH` | Switzerland | `E5` | Off |
+> | `PL` | Poland | `E5` | Off |
+> | `CZ` | Czech Republic | `E5` | Off |
+> | `HU` | Hungary | `E5` | Off |
+> | `BG` | Bulgaria | `B7` | Off |
+> | `SK` | Slovakia | `E5` | Off |
 > | `DK` | Denmark | `E10` | 6 h |
-> | `SE` | Sweden | `E5` | 12 h |
-> | `NO` | Norway | `E5` | 6 h |
+> | `SE` | Sweden | `E5` | Off |
+> | `NO` | Norway | `E5` | Off |
 > | `RS` | Serbia | `E5` | 12 h |
 > | `FI` | Finland | `E10` | 12 h |
-> | `EE` | Estonia | `E5` | 12 h |
-> | `LV` | Latvia | `E5` | 12 h |
-> | `LT` | Lithuania | `E5` | 12 h |
-> | `BA` | Bosnia and Herzegovina | `B7` | 12 h |
-> | `MK` | North Macedonia | `B7` | 12 h |
-> | `TR` | Turkey | `B7` | 12 h |
+> | `EE` | Estonia | `E5` | Off |
+> | `LV` | Latvia | `E5` | Off |
+> | `LT` | Lithuania | `E5` | 6 h |
+> | `BA` | Bosnia and Herzegovina | `B7` | Off |
+> | `MK` | North Macedonia | `B7` | Off |
+> | `TR` | Turkey | `B7` | Off |
 > | `MD` | Moldova | `B7` | 12 h |
 > | `IS` | Iceland | `B7` | 6 h |
-> | `CY` | Cyprus | `E5` | 6 h |
+> | `CY` | Cyprus | `E5` | Off |
 > | `TW` | Taiwan | `E5` | 12 h |
 > | `AU` | Australia | `E10` | 12 h, and 12 h for `AU_NSW` |
 > | `AR` | Argentina | `E5` | 12 h |

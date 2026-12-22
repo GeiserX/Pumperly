@@ -2313,7 +2313,7 @@
 <ol>
 <li>You type a place. Pumperly asks Photon for matching places.</li>
 <li>When the start and the destination are both known, Pumperly asks Valhalla for a route. Without stops it asks for up to two alternatives as well.</li>
-<li>For every route, the database returns the stations within the <a href="#search-radius">search radius</a> that have a price for your fuel. On the EV layer it returns every charger in range.</li>
+<li>For every route, the database returns the stations within the <a href="#search-radius">search radius</a> that have a price for your fuel from the last 30 days. On the EV layer it returns every charger in range.</li>
 <li>For the selected route, Pumperly asks Valhalla how many extra minutes each station costs. Results stream in station by station.</li>
 <li>The side panel lists the stations. The map shows the same stations.</li>
 </ol>
@@ -2604,7 +2604,7 @@
 </tr>
 <tr>
 <td>No stations found along this route</td>
-<td>No station within the search radius has a price for your fuel. On the EV layer, no charger is in range.</td>
+<td>No station within the search radius has a price for your fuel from the last 30 days. On the EV layer, no charger is in range.</td>
 </tr>
 <tr>
 <td>Failed to load stations</td>

@@ -2405,7 +2405,7 @@
 <tr>
 <td><code>totals.prices</code></td>
 <td>number</td>
-<td>All rows in <code>fuel_prices</code>.</td>
+<td>All EV prices, and the fuel prices <a href="../glossary/#stale-price">confirmed in the last 30 days</a>.</td>
 </tr>
 <tr>
 <td><code>countries[]</code></td>
@@ -2430,12 +2430,12 @@
 <tr>
 <td><code>countries[].prices</code></td>
 <td>number</td>
-<td>Price rows for that country's stations.</td>
+<td>The same count for that country's stations.</td>
 </tr>
 <tr>
 <td><code>countries[].lastUpdate</code></td>
 <td>string or <code>null</code></td>
-<td>ISO 8601 time a source last confirmed a price in this country: the newest <code>GREATEST(reported_at, confirmed_at)</code> (see <a href="../data-model/#price_sources">Data model</a>). <code>null</code> when the country has no prices, as with EV-only coverage.</td>
+<td>ISO 8601 time a source last confirmed a price in this country: the newest <code>GREATEST(reported_at, confirmed_at)</code> (see <a href="../data-model/#price_sources">Data model</a>). It counts old prices too, so it shows how long a country has had no update. <code>null</code> when the country has no prices, as with EV-only coverage.</td>
 </tr>
 <tr>
 <td><code>config</code></td>
@@ -2489,7 +2489,7 @@
 </table>
 <p><strong>What it selects:</strong></p>
 <ul>
-<li>For a fuel other than <code>EV</code>, a station is returned only if it has at least one price for that fuel. The price shown is the newest one by its <code>reportedAt</code>.</li>
+<li>For a fuel other than <code>EV</code>, a station is returned only if it has at least one price for that fuel. The price shown is the newest one by its <code>reportedAt</code>. When that price was last confirmed more than 30 days ago, the station has no <code>price</code> and no <code>reportedAt</code>. See <a href="../glossary/#stale-price">Stale price</a>.</li>
 <li>For <code>EV</code>, it returns every station whose type is <code>ev_charger</code> or <code>both</code>, priced or not. A charger with an <code>EV</code> price row carries its newest <code>price</code> per kWh, its <code>currency</code>, <code>reportedAt</code> and any <code>evFees</code>. Unpriced chargers have no <code>price</code> and no <code>reportedAt</code>, and their <code>currency</code> is <code>EUR</code> and means nothing.</li>
 </ul>
 <p><strong>Limit:</strong> at most 20,000 features. The query has no <code>ORDER BY</code>, so a box with more stations returns an arbitrary 20,000. The <code>FeatureCollection</code> carries a top-level <code>"truncated": true</code> only when more matches exist. An exact fit omits the field. Ask for a smaller box if you need them all.</p>
@@ -2541,7 +2541,7 @@
 </tr>
 </tbody>
 </table>
-<p>The same selection rules as <a href="#stations"><code>/api/stations</code></a> apply: stations must have a price for the fuel, or be chargers when <code>fuel=EV</code>.</p>
+<p>The same selection rules as <a href="#stations"><code>/api/stations</code></a> apply: stations must have a price for the fuel, or be chargers when <code>fuel=EV</code>. One rule is stricter: a station whose fuel price is over 30 days old is left out.</p>
 <p>Each feature carries <code>distanceKm</code>. PostGIS measures the distance from the query point in metres using <code>ST_Distance</code> on geography values. The API converts it to kilometres and rounds to three decimal places. The server applies <code>sort=price</code> across the whole radius before <code>limit</code>. Lower <code>priceEur</code> comes first. Prices without a conversion and unpriced chargers come last. Ties use the unrounded distance, nearest first.</p>
 <p>For both this endpoint and <a href="#route-stations">route stations</a>, <code>priceEur</code> is the native unit price divided by the currency’s <a href="#exchange-rates">exchange rate</a>, without rounding or additional EV fees. The server uses the same fixed estimates and cached rates as the rates endpoint. Station searches use the current table while it refreshes in the background. Only <code>sort=price</code> waits for a first table, unless a refresh failed in the last five minutes. Nearest responses bypass shared caching when a priced result lacks a euro value or when a price sort has no exchange rate table, even if only euro prices made the cut. Euro prices always keep their value. Without a rate, <code>priceEur</code> is <code>null</code>. On older servers that omit this field, compare prices only within a single currency.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">"https://pumperly.com/api/stations/nearest?lat=40.4168&amp;lon=-3.7038&amp;radius_km=5&amp;fuel=E5&amp;limit=3"</span>
@@ -2821,7 +2821,7 @@
 </tr>
 </tbody>
 </table>
-<p>A station is in the <a href="../glossary/#corridor">corridor</a> when its true distance to the line, measured on the globe, is at most <code>corridorKm</code>. The distance to the line is used only for filtering and is absent from the feature. Selection by fuel follows the same rules as <a href="#stations"><code>/api/stations</code></a>.</p>
+<p>A station is in the <a href="../glossary/#corridor">corridor</a> when its true distance to the line, measured on the globe, is at most <code>corridorKm</code>. The distance to the line is used only for filtering and is absent from the feature. Selection by fuel follows the same rules as <a href="#stations"><code>/api/stations</code></a>, except that a station whose fuel price is over 30 days old is left out.</p>
 <p><strong>Response:</strong> a <code>FeatureCollection</code> of <a href="#the-station-feature">station features</a>, each with an extra <code>routeFraction</code>. The server projects the station onto the supplied line in longitude and latitude. It sums haversine segment lengths along the supplied line, using the projected share of the current segment. It divides that distance by the full length to give a fraction from <code>0</code> at the start to <code>1</code> at the end. A zero-length line gives <code>0</code>. Multiply the fraction by the route distance in kilometres to estimate the kilometre marker. Features come sorted by <code>routeFraction</code>. Clients projecting their own points must use the same haversine distances along the line to stay consistent with <code>routeFraction</code>.</p>
 <p><strong>Limit:</strong> at most 5,000 features. The cut keeps the first 5,000 along the route, so a long route with a wide corridor can lose its far end. The <code>FeatureCollection</code> includes top-level <code>"truncated": true</code> only when more matches exist. An exact fit omits the field.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://localhost:3000/api/route-stations<span class="w"> </span><span class="se">\</span>
@@ -3010,7 +3010,7 @@
 <tr>
 <td><code>price</code></td>
 <td>no</td>
-<td>Latest price for <code>fuelType</code>, in <code>currency</code>. Per kWh for <code>EV</code>. Absent on unpriced EV chargers.</td>
+<td>Latest price for <code>fuelType</code>, in <code>currency</code>. Per kWh for <code>EV</code>. Absent on unpriced EV chargers, and on stations whose fuel price is over 30 days old.</td>
 </tr>
 <tr>
 <td><code>priceEur</code></td>

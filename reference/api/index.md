@@ -119,13 +119,13 @@ Returns how many stations and price rows the database holds, per country, plus t
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `totals.stations` | number | All stations, fuel and EV. |
-| `totals.prices` | number | All rows in `fuel_prices`. |
+| `totals.prices` | number | All EV prices, and the fuel prices [confirmed in the last 30 days](<https://geiserx.github.io/Pumperly/reference/glossary/index.md#stale-price>). |
 | `countries[]` | array | One object per country present in the database, most stations first. |
 | `countries[].code` | string | Country code. |
 | `countries[].name` | string | Country name, or the code if Pumperly has no name for it. |
 | `countries[].stations` | number | Stations in that country, EV chargers included. |
-| `countries[].prices` | number | Price rows for that country's stations. |
-| `countries[].lastUpdate` | string or `null` | ISO 8601 time a source last confirmed a price in this country: the newest `GREATEST(reported_at, confirmed_at)` (see [Data model](<https://geiserx.github.io/Pumperly/reference/data-model/index.md#price_sources>)). `null` when the country has no prices, as with EV-only coverage. |
+| `countries[].prices` | number | The same count for that country's stations. |
+| `countries[].lastUpdate` | string or `null` | ISO 8601 time a source last confirmed a price in this country: the newest `GREATEST(reported_at, confirmed_at)` (see [Data model](<https://geiserx.github.io/Pumperly/reference/data-model/index.md#price_sources>)). It counts old prices too, so it shows how long a country has had no update. `null` when the country has no prices, as with EV-only coverage. |
 | `config` | object | `defaultCountry`, `enabledCountries` (a plain list of codes), `defaultFuel`, `center` and `zoom`. |
 
 `countries` lists every country with rows in the database, enabled or not. A country you disable keeps its rows until something deletes them.
@@ -167,7 +167,7 @@ Returns the stations inside a rectangle that sell one fuel, each with its latest
 
 **What it selects:**
 
-- For a fuel other than `EV`, a station is returned only if it has at least one price for that fuel. The price shown is the newest one by its `reportedAt`.
+- For a fuel other than `EV`, a station is returned only if it has at least one price for that fuel. The price shown is the newest one by its `reportedAt`. When that price was last confirmed more than 30 days ago, the station has no `price` and no `reportedAt`. See [Stale price](<https://geiserx.github.io/Pumperly/reference/glossary/index.md#stale-price>).
 - For `EV`, it returns every station whose type is `ev_charger` or `both`, priced or not. A charger with an `EV` price row carries its newest `price` per kWh, its `currency`, `reportedAt` and any `evFees`. Unpriced chargers have no `price` and no `reportedAt`, and their `currency` is `EUR` and means nothing.
 
 **Limit:** at most 20,000 features. The query has no `ORDER BY`, so a box with more stations returns an arbitrary 20,000. The `FeatureCollection` carries a top-level `"truncated": true` only when more matches exist. An exact fit omits the field. Ask for a smaller box if you need them all.
@@ -195,7 +195,7 @@ Returns stations within a radius, nearest first by default. The web app requests
 | `limit` | no | An integer from 1 to 50. Defaults to `5`. |
 | `sort` | no | `distance` (default) or `price`. |
 
-The same selection rules as [`/api/stations`](<#stations>) apply: stations must have a price for the fuel, or be chargers when `fuel=EV`.
+The same selection rules as [`/api/stations`](<#stations>) apply: stations must have a price for the fuel, or be chargers when `fuel=EV`. One rule is stricter: a station whose fuel price is over 30 days old is left out.
 
 Each feature carries `distanceKm`. PostGIS measures the distance from the query point in metres using `ST_Distance` on geography values. The API converts it to kilometres and rounds to three decimal places. The server applies `sort=price` across the whole radius before `limit`. Lower `priceEur` comes first. Prices without a conversion and unpriced chargers come last. Ties use the unrounded distance, nearest first.
 
@@ -347,7 +347,7 @@ Returns the stations within a set distance of a route line, ordered from the sta
 | `fuel` | yes | A fuel code. |
 | `corridorKm` | no | Corridor half-width in km, 0.5 to 50. Defaults to `5`. |
 
-A station is in the [corridor](<https://geiserx.github.io/Pumperly/reference/glossary/index.md#corridor>) when its true distance to the line, measured on the globe, is at most `corridorKm`. The distance to the line is used only for filtering and is absent from the feature. Selection by fuel follows the same rules as [`/api/stations`](<#stations>).
+A station is in the [corridor](<https://geiserx.github.io/Pumperly/reference/glossary/index.md#corridor>) when its true distance to the line, measured on the globe, is at most `corridorKm`. The distance to the line is used only for filtering and is absent from the feature. Selection by fuel follows the same rules as [`/api/stations`](<#stations>), except that a station whose fuel price is over 30 days old is left out.
 
 **Response:** a `FeatureCollection` of [station features](<#the-station-feature>), each with an extra `routeFraction`. The server projects the station onto the supplied line in longitude and latitude. It sums haversine segment lengths along the supplied line, using the projected share of the current segment. It divides that distance by the full length to give a fraction from `0` at the start to `1` at the end. A zero-length line gives `0`. Multiply the fraction by the route distance in kilometres to estimate the kilometre marker. Features come sorted by `routeFraction`. Clients projecting their own points must use the same haversine distances along the line to stay consistent with `routeFraction`.
 
@@ -454,7 +454,7 @@ curl -sN -X POST http://localhost:3000/api/route-detour \
 | `address`, `city` | yes | As the source gives them. |
 | `fuelType` | yes | The fuel code you asked for. |
 | `currency` | yes | ISO 4217 code of `price`. `EUR` on unpriced EV chargers, where it carries no meaning. |
-| `price` | no | Latest price for `fuelType`, in `currency`. Per kWh for `EV`. Absent on unpriced EV chargers. |
+| `price` | no | Latest price for `fuelType`, in `currency`. Per kWh for `EV`. Absent on unpriced EV chargers, and on stations whose fuel price is over 30 days old. |
 | `priceEur` | priced features on nearest and route searches | Number in euros per unit, or `null` if conversion is unavailable. |
 | `reportedAt` | no | ISO 8601 time Pumperly's scraper last confirmed the price: the later of when the value was stored and when its source's last successful run saw it unchanged. It is not a time the source published. For OCPDB prices it is when the operator feed last refreshed. Absent on unpriced EV chargers. |
 | `powerKw` | no | EV chargers only: highest single-connector power in kW. Absent when the source publishes none. |

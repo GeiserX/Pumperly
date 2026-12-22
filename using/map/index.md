@@ -90,7 +90,7 @@ This keeps one very cheap or very expensive outlier from flattening the colours 
 
 When the 5th and 95th percentile are less than 0.02 apart, Pumperly widens the scale to 0.01 on each side of their midpoint. Otherwise a handful of nearly equal prices would span the whole scale.
 
-A station with no price is grey. On fuel layers this is rare. On the EV layer every dot is grey.
+A station with no price is grey. On fuel layers, that is a station whose price nobody has confirmed for more than 30 days. In a country whose [source is blocked](<https://geiserx.github.io/Pumperly/data/coverage/index.md#status-notes>), every station can be grey. On the EV layer every dot is grey.
 
 The **price legend** in the bottom-left corner shows the colour bar. The prices under its ends are the cheapest and the most expensive station the map draws: stations hidden by the max-price filter, or on a route by the max detour filter, do not count. The colours still spread over the 5th to 95th percentile, so stations beyond either percentile show the end colour. The legend is hidden when no station on screen has a price.
 
@@ -137,7 +137,7 @@ From top to bottom the popup shows:
 
    - The price, labelled per litre (`/L`).
    - The fuel name.
-   - How long ago Pumperly last fetched the price from its source: "Updated just now", "Updated 12 min", "Updated 7h" or "Updated 3d".
+   - How long ago Pumperly last fetched the price from its source: "Updated just now", "Updated 12 min", "Updated 7h" or "Updated 3d". A fuel price over 30 days old is not shown, and the popup says that the station has no price.
    - When the price was converted to your currency, a `≈` in front of it and a line under it with the original price and the exchange rate. See [Currency](<#currency>).
 4. Four buttons:
 
@@ -226,7 +226,7 @@ The **Stats** button opens a panel with the size of the data behind the map. It 
 | Part | What it shows |
 | --- | --- |
 | Stations | The total number of stations, including EV chargers |
-| Prices | The total number of stored price rows |
+| Prices | The number of prices the map can show. Fuel prices [over 30 days old](<https://geiserx.github.io/Pumperly/reference/glossary/index.md#stale-price>) do not count. |
 | Per-country table | Each country's flag, code, name and station count, and how long ago Pumperly last stored a price for it |
 
 A country with no prices, such as one with only EV chargers, shows a dash in the last column. The panel loads its numbers the first time you open it.

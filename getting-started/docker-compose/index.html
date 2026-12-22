@@ -2523,70 +2523,72 @@
 <a id="__codelineno-4-47" name="__codelineno-4-47" href="#__codelineno-4-47"></a><span class="c1"># Per-country overrides (hours), e.g.:</span>
 <a id="__codelineno-4-48" name="__codelineno-4-48" href="#__codelineno-4-48"></a><span class="c1"># PUMPERLY_SCRAPE_INTERVAL_FR=0.5</span>
 <a id="__codelineno-4-49" name="__codelineno-4-49" href="#__codelineno-4-49"></a><span class="c1"># PUMPERLY_SCRAPE_INTERVAL_DE=1</span>
-<a id="__codelineno-4-50" name="__codelineno-4-50" href="#__codelineno-4-50"></a>
-<a id="__codelineno-4-51" name="__codelineno-4-51" href="#__codelineno-4-51"></a><span class="c1"># ---------------------------------------------------------------------------</span>
-<a id="__codelineno-4-52" name="__codelineno-4-52" href="#__codelineno-4-52"></a><span class="c1"># External Services (optional — features degrade gracefully without them)</span>
+<a id="__codelineno-4-50" name="__codelineno-4-50" href="#__codelineno-4-50"></a><span class="c1"># Sources that block scrapers (src/scrapers/blocked.ts) only run when set here, e.g.:</span>
+<a id="__codelineno-4-51" name="__codelineno-4-51" href="#__codelineno-4-51"></a><span class="c1"># PUMPERLY_SCRAPE_INTERVAL_NO=6</span>
+<a id="__codelineno-4-52" name="__codelineno-4-52" href="#__codelineno-4-52"></a>
 <a id="__codelineno-4-53" name="__codelineno-4-53" href="#__codelineno-4-53"></a><span class="c1"># ---------------------------------------------------------------------------</span>
-<a id="__codelineno-4-54" name="__codelineno-4-54" href="#__codelineno-4-54"></a>
-<a id="__codelineno-4-55" name="__codelineno-4-55" href="#__codelineno-4-55"></a><span class="c1"># Valhalla routing engine (enables route planning)</span>
-<a id="__codelineno-4-56" name="__codelineno-4-56" href="#__codelineno-4-56"></a><span class="c1"># VALHALLA_URL=http://pumperly-valhalla:8002</span>
-<a id="__codelineno-4-57" name="__codelineno-4-57" href="#__codelineno-4-57"></a>
-<a id="__codelineno-4-58" name="__codelineno-4-58" href="#__codelineno-4-58"></a><span class="c1"># Photon geocoding (enables address autocomplete)</span>
-<a id="__codelineno-4-59" name="__codelineno-4-59" href="#__codelineno-4-59"></a><span class="c1"># PHOTON_URL=http://pumperly-photon:2322</span>
-<a id="__codelineno-4-60" name="__codelineno-4-60" href="#__codelineno-4-60"></a>
-<a id="__codelineno-4-61" name="__codelineno-4-61" href="#__codelineno-4-61"></a><span class="c1"># ---------------------------------------------------------------------------</span>
-<a id="__codelineno-4-62" name="__codelineno-4-62" href="#__codelineno-4-62"></a><span class="c1"># API Keys (only needed for specific country scrapers)</span>
+<a id="__codelineno-4-54" name="__codelineno-4-54" href="#__codelineno-4-54"></a><span class="c1"># External Services (optional — features degrade gracefully without them)</span>
+<a id="__codelineno-4-55" name="__codelineno-4-55" href="#__codelineno-4-55"></a><span class="c1"># ---------------------------------------------------------------------------</span>
+<a id="__codelineno-4-56" name="__codelineno-4-56" href="#__codelineno-4-56"></a>
+<a id="__codelineno-4-57" name="__codelineno-4-57" href="#__codelineno-4-57"></a><span class="c1"># Valhalla routing engine (enables route planning)</span>
+<a id="__codelineno-4-58" name="__codelineno-4-58" href="#__codelineno-4-58"></a><span class="c1"># VALHALLA_URL=http://pumperly-valhalla:8002</span>
+<a id="__codelineno-4-59" name="__codelineno-4-59" href="#__codelineno-4-59"></a>
+<a id="__codelineno-4-60" name="__codelineno-4-60" href="#__codelineno-4-60"></a><span class="c1"># Photon geocoding (enables address autocomplete)</span>
+<a id="__codelineno-4-61" name="__codelineno-4-61" href="#__codelineno-4-61"></a><span class="c1"># PHOTON_URL=http://pumperly-photon:2322</span>
+<a id="__codelineno-4-62" name="__codelineno-4-62" href="#__codelineno-4-62"></a>
 <a id="__codelineno-4-63" name="__codelineno-4-63" href="#__codelineno-4-63"></a><span class="c1"># ---------------------------------------------------------------------------</span>
-<a id="__codelineno-4-64" name="__codelineno-4-64" href="#__codelineno-4-64"></a>
-<a id="__codelineno-4-65" name="__codelineno-4-65" href="#__codelineno-4-65"></a><span class="c1"># Germany (Tankerkoenig) — free key from https://creativecommons.tankerkoenig.de</span>
-<a id="__codelineno-4-66" name="__codelineno-4-66" href="#__codelineno-4-66"></a><span class="c1"># TANKERKOENIG_API_KEY=</span>
-<a id="__codelineno-4-67" name="__codelineno-4-67" href="#__codelineno-4-67"></a>
-<a id="__codelineno-4-68" name="__codelineno-4-68" href="#__codelineno-4-68"></a><span class="c1"># OpenChargeMap — EV charging data, free key from https://openchargemap.org</span>
-<a id="__codelineno-4-69" name="__codelineno-4-69" href="#__codelineno-4-69"></a><span class="c1"># PUMPERLY_OCM_API_KEY=</span>
-<a id="__codelineno-4-70" name="__codelineno-4-70" href="#__codelineno-4-70"></a>
-<a id="__codelineno-4-71" name="__codelineno-4-71" href="#__codelineno-4-71"></a><span class="c1"># Spain EV chargers (Mapa REVE) — the official registry every Spanish charge</span>
-<a id="__codelineno-4-72" name="__codelineno-4-72" href="#__codelineno-4-72"></a><span class="c1"># point operator must file into. Free key, request it at</span>
-<a id="__codelineno-4-73" name="__codelineno-4-73" href="#__codelineno-4-73"></a><span class="c1"># https://www.mapareve.es/api-contacto (keys expire after ~1 year).</span>
-<a id="__codelineno-4-74" name="__codelineno-4-74" href="#__codelineno-4-74"></a><span class="c1"># When set, Spain's EV data comes from REVE instead of OpenChargeMap. The</span>
-<a id="__codelineno-4-75" name="__codelineno-4-75" href="#__codelineno-4-75"></a><span class="c1"># existing OpenChargeMap rows for Spain stay put during the backfill (so the</span>
-<a id="__codelineno-4-76" name="__codelineno-4-76" href="#__codelineno-4-76"></a><span class="c1"># map is never empty) and are deleted once REVE reaches 95% of the registry.</span>
-<a id="__codelineno-4-77" name="__codelineno-4-77" href="#__codelineno-4-77"></a><span class="c1"># Note: the API allows only 5 requests/hour of 100 locations each, so the</span>
-<a id="__codelineno-4-78" name="__codelineno-4-78" href="#__codelineno-4-78"></a><span class="c1"># first full load of ~14.5k chargers takes about 37 hours at the default 4</span>
-<a id="__codelineno-4-79" name="__codelineno-4-79" href="#__codelineno-4-79"></a><span class="c1"># pages per run (~30 hours if you raise it to 5). It fills in the background</span>
-<a id="__codelineno-4-80" name="__codelineno-4-80" href="#__codelineno-4-80"></a><span class="c1"># — nothing to do but wait, and expect duplicate Spanish pins until it lands.</span>
-<a id="__codelineno-4-81" name="__codelineno-4-81" href="#__codelineno-4-81"></a><span class="c1"># PUMPERLY_REVE_API_KEY=</span>
-<a id="__codelineno-4-82" name="__codelineno-4-82" href="#__codelineno-4-82"></a>
-<a id="__codelineno-4-83" name="__codelineno-4-83" href="#__codelineno-4-83"></a><span class="c1"># Pages fetched per hourly run (default 4). Values above 5 are clamped to 5,</span>
-<a id="__codelineno-4-84" name="__codelineno-4-84" href="#__codelineno-4-84"></a><span class="c1"># the API's published hourly limit.</span>
-<a id="__codelineno-4-85" name="__codelineno-4-85" href="#__codelineno-4-85"></a><span class="c1"># PUMPERLY_REVE_PAGES_PER_RUN=4</span>
-<a id="__codelineno-4-86" name="__codelineno-4-86" href="#__codelineno-4-86"></a>
-<a id="__codelineno-4-87" name="__codelineno-4-87" href="#__codelineno-4-87"></a><span class="c1"># Denmark (FuelPrices.dk)</span>
-<a id="__codelineno-4-88" name="__codelineno-4-88" href="#__codelineno-4-88"></a><span class="c1"># FUELPRICES_DK_API_KEY=</span>
-<a id="__codelineno-4-89" name="__codelineno-4-89" href="#__codelineno-4-89"></a>
-<a id="__codelineno-4-90" name="__codelineno-4-90" href="#__codelineno-4-90"></a><span class="c1"># Set to 0 to disable EV charger scraping (default: enabled when OCM key is set)</span>
-<a id="__codelineno-4-91" name="__codelineno-4-91" href="#__codelineno-4-91"></a><span class="c1"># PUMPERLY_EV_ENABLED=1</span>
-<a id="__codelineno-4-92" name="__codelineno-4-92" href="#__codelineno-4-92"></a>
-<a id="__codelineno-4-93" name="__codelineno-4-93" href="#__codelineno-4-93"></a><span class="c1"># Germany EV chargers: which source supplies them. Defaults to "ocpdb", the Open</span>
-<a id="__codelineno-4-94" name="__codelineno-4-94" href="#__codelineno-4-94"></a><span class="c1"># ChargePoint Database via MobiData BW: the BNetzA register merged with the</span>
-<a id="__codelineno-4-95" name="__codelineno-4-95" href="#__codelineno-4-95"></a><span class="c1"># operators' own feeds, plus ad-hoc €/kWh prices. No API key, no signup.</span>
-<a id="__codelineno-4-96" name="__codelineno-4-96" href="#__codelineno-4-96"></a><span class="c1"># "bnetza" uses the BNetzA Ladesäulenregister alone (no prices), "ocm" keeps</span>
-<a id="__codelineno-4-97" name="__codelineno-4-97" href="#__codelineno-4-97"></a><span class="c1"># OpenChargeMap. Only one ever runs. ocpdb and bnetza retire the other</span>
-<a id="__codelineno-4-98" name="__codelineno-4-98" href="#__codelineno-4-98"></a><span class="c1"># sources' German rows on their first healthy run; ocm does not, so switching</span>
-<a id="__codelineno-4-99" name="__codelineno-4-99" href="#__codelineno-4-99"></a><span class="c1"># to it leaves the `ocpdb-`/`bnetza-` rows behind to delete by hand.</span>
-<a id="__codelineno-4-100" name="__codelineno-4-100" href="#__codelineno-4-100"></a><span class="c1"># PUMPERLY_DE_EV_SOURCE=ocpdb</span>
-<a id="__codelineno-4-101" name="__codelineno-4-101" href="#__codelineno-4-101"></a>
-<a id="__codelineno-4-102" name="__codelineno-4-102" href="#__codelineno-4-102"></a><span class="c1"># Stations a run must refresh before the OCPDB scraper is allowed to prune</span>
-<a id="__codelineno-4-103" name="__codelineno-4-103" href="#__codelineno-4-103"></a><span class="c1"># stale rows or retire the BNetzA/OpenChargeMap German ones.</span>
-<a id="__codelineno-4-104" name="__codelineno-4-104" href="#__codelineno-4-104"></a><span class="c1"># PUMPERLY_OCPDB_MIN_STATIONS=10000</span>
-<a id="__codelineno-4-105" name="__codelineno-4-105" href="#__codelineno-4-105"></a>
-<a id="__codelineno-4-106" name="__codelineno-4-106" href="#__codelineno-4-106"></a><span class="c1"># Days an OCPDB operator feed may go without refreshing before its prices are</span>
-<a id="__codelineno-4-107" name="__codelineno-4-107" href="#__codelineno-4-107"></a><span class="c1"># ignored (its chargers then show unpriced). Failed feeds are always ignored.</span>
-<a id="__codelineno-4-108" name="__codelineno-4-108" href="#__codelineno-4-108"></a><span class="c1"># PUMPERLY_OCPDB_MAX_FEED_AGE_DAYS=3</span>
-<a id="__codelineno-4-109" name="__codelineno-4-109" href="#__codelineno-4-109"></a>
-<a id="__codelineno-4-110" name="__codelineno-4-110" href="#__codelineno-4-110"></a><span class="c1"># Stations a run must refresh before the BNetzA scraper is allowed to prune</span>
-<a id="__codelineno-4-111" name="__codelineno-4-111" href="#__codelineno-4-111"></a><span class="c1"># stale rows or retire OpenChargeMap's German ones. A safety floor: a degraded</span>
-<a id="__codelineno-4-112" name="__codelineno-4-112" href="#__codelineno-4-112"></a><span class="c1"># fetch must not be able to delete a working map.</span>
-<a id="__codelineno-4-113" name="__codelineno-4-113" href="#__codelineno-4-113"></a><span class="c1"># PUMPERLY_BNETZA_MIN_STATIONS=10000</span>
+<a id="__codelineno-4-64" name="__codelineno-4-64" href="#__codelineno-4-64"></a><span class="c1"># API Keys (only needed for specific country scrapers)</span>
+<a id="__codelineno-4-65" name="__codelineno-4-65" href="#__codelineno-4-65"></a><span class="c1"># ---------------------------------------------------------------------------</span>
+<a id="__codelineno-4-66" name="__codelineno-4-66" href="#__codelineno-4-66"></a>
+<a id="__codelineno-4-67" name="__codelineno-4-67" href="#__codelineno-4-67"></a><span class="c1"># Germany (Tankerkoenig) — free key from https://creativecommons.tankerkoenig.de</span>
+<a id="__codelineno-4-68" name="__codelineno-4-68" href="#__codelineno-4-68"></a><span class="c1"># TANKERKOENIG_API_KEY=</span>
+<a id="__codelineno-4-69" name="__codelineno-4-69" href="#__codelineno-4-69"></a>
+<a id="__codelineno-4-70" name="__codelineno-4-70" href="#__codelineno-4-70"></a><span class="c1"># OpenChargeMap — EV charging data, free key from https://openchargemap.org</span>
+<a id="__codelineno-4-71" name="__codelineno-4-71" href="#__codelineno-4-71"></a><span class="c1"># PUMPERLY_OCM_API_KEY=</span>
+<a id="__codelineno-4-72" name="__codelineno-4-72" href="#__codelineno-4-72"></a>
+<a id="__codelineno-4-73" name="__codelineno-4-73" href="#__codelineno-4-73"></a><span class="c1"># Spain EV chargers (Mapa REVE) — the official registry every Spanish charge</span>
+<a id="__codelineno-4-74" name="__codelineno-4-74" href="#__codelineno-4-74"></a><span class="c1"># point operator must file into. Free key, request it at</span>
+<a id="__codelineno-4-75" name="__codelineno-4-75" href="#__codelineno-4-75"></a><span class="c1"># https://www.mapareve.es/api-contacto (keys expire after ~1 year).</span>
+<a id="__codelineno-4-76" name="__codelineno-4-76" href="#__codelineno-4-76"></a><span class="c1"># When set, Spain's EV data comes from REVE instead of OpenChargeMap. The</span>
+<a id="__codelineno-4-77" name="__codelineno-4-77" href="#__codelineno-4-77"></a><span class="c1"># existing OpenChargeMap rows for Spain stay put during the backfill (so the</span>
+<a id="__codelineno-4-78" name="__codelineno-4-78" href="#__codelineno-4-78"></a><span class="c1"># map is never empty) and are deleted once REVE reaches 95% of the registry.</span>
+<a id="__codelineno-4-79" name="__codelineno-4-79" href="#__codelineno-4-79"></a><span class="c1"># Note: the API allows only 5 requests/hour of 100 locations each, so the</span>
+<a id="__codelineno-4-80" name="__codelineno-4-80" href="#__codelineno-4-80"></a><span class="c1"># first full load of ~14.5k chargers takes about 37 hours at the default 4</span>
+<a id="__codelineno-4-81" name="__codelineno-4-81" href="#__codelineno-4-81"></a><span class="c1"># pages per run (~30 hours if you raise it to 5). It fills in the background</span>
+<a id="__codelineno-4-82" name="__codelineno-4-82" href="#__codelineno-4-82"></a><span class="c1"># — nothing to do but wait, and expect duplicate Spanish pins until it lands.</span>
+<a id="__codelineno-4-83" name="__codelineno-4-83" href="#__codelineno-4-83"></a><span class="c1"># PUMPERLY_REVE_API_KEY=</span>
+<a id="__codelineno-4-84" name="__codelineno-4-84" href="#__codelineno-4-84"></a>
+<a id="__codelineno-4-85" name="__codelineno-4-85" href="#__codelineno-4-85"></a><span class="c1"># Pages fetched per hourly run (default 4). Values above 5 are clamped to 5,</span>
+<a id="__codelineno-4-86" name="__codelineno-4-86" href="#__codelineno-4-86"></a><span class="c1"># the API's published hourly limit.</span>
+<a id="__codelineno-4-87" name="__codelineno-4-87" href="#__codelineno-4-87"></a><span class="c1"># PUMPERLY_REVE_PAGES_PER_RUN=4</span>
+<a id="__codelineno-4-88" name="__codelineno-4-88" href="#__codelineno-4-88"></a>
+<a id="__codelineno-4-89" name="__codelineno-4-89" href="#__codelineno-4-89"></a><span class="c1"># Denmark (FuelPrices.dk)</span>
+<a id="__codelineno-4-90" name="__codelineno-4-90" href="#__codelineno-4-90"></a><span class="c1"># FUELPRICES_DK_API_KEY=</span>
+<a id="__codelineno-4-91" name="__codelineno-4-91" href="#__codelineno-4-91"></a>
+<a id="__codelineno-4-92" name="__codelineno-4-92" href="#__codelineno-4-92"></a><span class="c1"># Set to 0 to disable EV charger scraping (default: enabled when OCM key is set)</span>
+<a id="__codelineno-4-93" name="__codelineno-4-93" href="#__codelineno-4-93"></a><span class="c1"># PUMPERLY_EV_ENABLED=1</span>
+<a id="__codelineno-4-94" name="__codelineno-4-94" href="#__codelineno-4-94"></a>
+<a id="__codelineno-4-95" name="__codelineno-4-95" href="#__codelineno-4-95"></a><span class="c1"># Germany EV chargers: which source supplies them. Defaults to "ocpdb", the Open</span>
+<a id="__codelineno-4-96" name="__codelineno-4-96" href="#__codelineno-4-96"></a><span class="c1"># ChargePoint Database via MobiData BW: the BNetzA register merged with the</span>
+<a id="__codelineno-4-97" name="__codelineno-4-97" href="#__codelineno-4-97"></a><span class="c1"># operators' own feeds, plus ad-hoc €/kWh prices. No API key, no signup.</span>
+<a id="__codelineno-4-98" name="__codelineno-4-98" href="#__codelineno-4-98"></a><span class="c1"># "bnetza" uses the BNetzA Ladesäulenregister alone (no prices), "ocm" keeps</span>
+<a id="__codelineno-4-99" name="__codelineno-4-99" href="#__codelineno-4-99"></a><span class="c1"># OpenChargeMap. Only one ever runs. ocpdb and bnetza retire the other</span>
+<a id="__codelineno-4-100" name="__codelineno-4-100" href="#__codelineno-4-100"></a><span class="c1"># sources' German rows on their first healthy run; ocm does not, so switching</span>
+<a id="__codelineno-4-101" name="__codelineno-4-101" href="#__codelineno-4-101"></a><span class="c1"># to it leaves the `ocpdb-`/`bnetza-` rows behind to delete by hand.</span>
+<a id="__codelineno-4-102" name="__codelineno-4-102" href="#__codelineno-4-102"></a><span class="c1"># PUMPERLY_DE_EV_SOURCE=ocpdb</span>
+<a id="__codelineno-4-103" name="__codelineno-4-103" href="#__codelineno-4-103"></a>
+<a id="__codelineno-4-104" name="__codelineno-4-104" href="#__codelineno-4-104"></a><span class="c1"># Stations a run must refresh before the OCPDB scraper is allowed to prune</span>
+<a id="__codelineno-4-105" name="__codelineno-4-105" href="#__codelineno-4-105"></a><span class="c1"># stale rows or retire the BNetzA/OpenChargeMap German ones.</span>
+<a id="__codelineno-4-106" name="__codelineno-4-106" href="#__codelineno-4-106"></a><span class="c1"># PUMPERLY_OCPDB_MIN_STATIONS=10000</span>
+<a id="__codelineno-4-107" name="__codelineno-4-107" href="#__codelineno-4-107"></a>
+<a id="__codelineno-4-108" name="__codelineno-4-108" href="#__codelineno-4-108"></a><span class="c1"># Days an OCPDB operator feed may go without refreshing before its prices are</span>
+<a id="__codelineno-4-109" name="__codelineno-4-109" href="#__codelineno-4-109"></a><span class="c1"># ignored (its chargers then show unpriced). Failed feeds are always ignored.</span>
+<a id="__codelineno-4-110" name="__codelineno-4-110" href="#__codelineno-4-110"></a><span class="c1"># PUMPERLY_OCPDB_MAX_FEED_AGE_DAYS=3</span>
+<a id="__codelineno-4-111" name="__codelineno-4-111" href="#__codelineno-4-111"></a>
+<a id="__codelineno-4-112" name="__codelineno-4-112" href="#__codelineno-4-112"></a><span class="c1"># Stations a run must refresh before the BNetzA scraper is allowed to prune</span>
+<a id="__codelineno-4-113" name="__codelineno-4-113" href="#__codelineno-4-113"></a><span class="c1"># stale rows or retire OpenChargeMap's German ones. A safety floor: a degraded</span>
+<a id="__codelineno-4-114" name="__codelineno-4-114" href="#__codelineno-4-114"></a><span class="c1"># fetch must not be able to delete a working map.</span>
+<a id="__codelineno-4-115" name="__codelineno-4-115" href="#__codelineno-4-115"></a><span class="c1"># PUMPERLY_BNETZA_MIN_STATIONS=10000</span>
 </code></pre></div>
 </details>
 <p>Only <code>DATABASE_URL</code> is required. The default value already matches the shipped compose file: user <code>pumperly</code>, password <code>pumperly</code>, host <code>pumperly-db</code>, port 5432. The app reaches the database by its container name on the compose network.</p>
@@ -2988,6 +2990,11 @@
 <td><a href="../../data/fuel-sources/#cyprus">Consumer Protection Service</a></td>
 <td>Cyprus, fuel</td>
 <td>CC BY-SA 4.0. Credit the source. Data you derive from it must be shared under the same licence.</td>
+</tr>
+<tr>
+<td><a href="../../data/fuel-sources/#lithuania">Lithuanian Energy Agency (LEA)</a></td>
+<td>Lithuania, fuel</td>
+<td>Credit VšĮ Lietuvos energetikos agentūra with a link to www.ena.lt, and name the filling station operators as the primary source.</td>
 </tr>
 <tr>
 <td><a href="../../data/ev-sources/#open-charge-map">Open Charge Map</a></td>

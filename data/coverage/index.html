@@ -974,6 +974,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#alternatives-checked" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What was checked instead
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1973,6 +1984,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#alternatives-checked" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What was checked instead
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2077,22 +2099,26 @@
 <td>Works once you set an API key. Without it, every run fails and writes nothing.</td>
 </tr>
 <tr>
-<td><strong>Paused</strong></td>
-<td>Still scheduled, but the source refuses the request. Each run fails before it writes anything.</td>
+<td><strong>Running, partial</strong></td>
+<td>Works, but the source covers only some of the country's stations.</td>
 </tr>
 <tr>
 <td><strong>Blocked</strong></td>
-<td>The source actively turns scrapers away. Each run fails and writes nothing.</td>
+<td>The source turns scrapers away. The scraper is not scheduled unless you <a href="#choosing-what-runs">turn it on</a>.</td>
 </tr>
 <tr>
 <td><strong>Down</strong></td>
-<td>The source no longer answers, or does not answer from where the server runs. Each run fails and writes nothing.</td>
+<td>The source is gone. The scraper is not scheduled unless you <a href="#choosing-what-runs">turn it on</a>.</td>
+</tr>
+<tr>
+<td><strong>Down from Europe</strong></td>
+<td>The source does not answer European servers. The scraper is scheduled, because it works from other places.</td>
 </tr>
 </tbody>
 </table>
-<p>A run that fails never deletes data. The prices from the last good run stay on the map, and each station's popup shows how old its price is. <a href="#what-a-failing-source-looks-like">What a failing source looks like</a> explains how to spot one.</p>
+<p>A run that fails never deletes data. The prices from the last good run stay in the database, each with its date. The map shows a fuel price for up to 30 days after its last confirmation. After that the station stays on the map in grey, without a price. <a href="#what-a-failing-source-looks-like">What a failing source looks like</a> explains how to spot one.</p>
 <h2 id="fuel-prices">Fuel prices<a class="headerlink" href="#fuel-prices" title="Permanent link">&para;</a></h2>
-<p>The <strong>key</strong> column is the name the scheduler and the logs use for the scraper. The <strong>every</strong> column is the default interval between runs, from <code>DEFAULT_INTERVALS</code> in <a href="https://github.com/GeiserX/Pumperly/blob/main/src/instrumentation-node.ts"><code>src/instrumentation-node.ts</code></a>. The <strong>default fuel</strong> column is the fuel the map selects when it opens on that country, from <a href="https://github.com/GeiserX/Pumperly/blob/main/src/lib/config.ts"><code>src/lib/config.ts</code></a>.</p>
+<p>The <strong>key</strong> column is the name the scheduler and the logs use for the scraper. The <strong>every</strong> column is the default interval between runs, from <code>DEFAULT_INTERVALS</code> in <a href="https://github.com/GeiserX/Pumperly/blob/main/src/instrumentation-node.ts"><code>src/instrumentation-node.ts</code></a>. <strong>Off</strong> means the scraper does not run by default, because it is listed in <a href="https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/blocked.ts"><code>src/scrapers/blocked.ts</code></a>. The <strong>default fuel</strong> column is the fuel the map selects when it opens on that country, from <a href="https://github.com/GeiserX/Pumperly/blob/main/src/lib/config.ts"><code>src/lib/config.ts</code></a>.</p>
 <h3 id="europe">Europe<a class="headerlink" href="#europe" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -2130,18 +2156,18 @@
 <td><code>BA</code></td>
 <td><a href="../fuel-sources/#fuelo">Fuelo.net</a></td>
 <td>BAM</td>
-<td>12 h</td>
+<td>Off</td>
 <td>B7</td>
-<td>Paused</td>
+<td>Blocked</td>
 </tr>
 <tr>
 <td>Bulgaria</td>
 <td><code>BG</code></td>
 <td><a href="../fuel-sources/#fuelo">Fuelo.net</a></td>
 <td>EUR</td>
-<td>12 h</td>
+<td>Off</td>
 <td>B7</td>
-<td>Paused</td>
+<td>Blocked</td>
 </tr>
 <tr>
 <td>Croatia</td>
@@ -2157,18 +2183,18 @@
 <td><code>CY</code></td>
 <td><a href="../fuel-sources/#cyprus">Consumer Protection Service observatory</a></td>
 <td>EUR</td>
-<td>6 h</td>
+<td>Off</td>
 <td>E5</td>
-<td>Running</td>
+<td>Blocked</td>
 </tr>
 <tr>
 <td>Czech Republic</td>
 <td><code>CZ</code></td>
 <td><a href="../fuel-sources/#fuelo">Fuelo.net</a></td>
 <td>CZK</td>
-<td>12 h</td>
+<td>Off</td>
 <td>E5</td>
-<td>Paused</td>
+<td>Blocked</td>
 </tr>
 <tr>
 <td>Denmark</td>
@@ -2184,9 +2210,9 @@
 <td><code>EE</code></td>
 <td><a href="../fuel-sources/#fuelo">Fuelo.net</a></td>
 <td>EUR</td>
-<td>12 h</td>
+<td>Off</td>
 <td>E5</td>
-<td>Paused</td>
+<td>Blocked</td>
 </tr>
 <tr>
 <td>Finland</td>
@@ -2229,9 +2255,9 @@
 <td><code>HU</code></td>
 <td><a href="../fuel-sources/#fuelo">Fuelo.net</a></td>
 <td>HUF</td>
-<td>12 h</td>
+<td>Off</td>
 <td>E5</td>
-<td>Paused</td>
+<td>Blocked</td>
 </tr>
 <tr>
 <td>Iceland</td>
@@ -2247,7 +2273,7 @@
 <td><code>IE</code></td>
 <td><a href="../fuel-sources/#ireland">Pick A Pump</a></td>
 <td>EUR</td>
-<td>12 h</td>
+<td>Off</td>
 <td>B7</td>
 <td>Blocked</td>
 </tr>
@@ -2265,18 +2291,18 @@
 <td><code>LV</code></td>
 <td><a href="../fuel-sources/#fuelo">Fuelo.net</a></td>
 <td>EUR</td>
-<td>12 h</td>
+<td>Off</td>
 <td>E5</td>
-<td>Paused</td>
+<td>Blocked</td>
 </tr>
 <tr>
 <td>Lithuania</td>
 <td><code>LT</code></td>
-<td><a href="../fuel-sources/#fuelo">Fuelo.net</a></td>
+<td><a href="../fuel-sources/#lithuania">Lithuanian Energy Agency (LEA)</a></td>
 <td>EUR</td>
-<td>12 h</td>
+<td>6 h</td>
 <td>E5</td>
-<td>Paused</td>
+<td>Running</td>
 </tr>
 <tr>
 <td>Luxembourg</td>
@@ -2310,16 +2336,16 @@
 <td><code>MK</code></td>
 <td><a href="../fuel-sources/#fuelo">Fuelo.net</a></td>
 <td>MKD</td>
-<td>12 h</td>
+<td>Off</td>
 <td>B7</td>
-<td>Paused</td>
+<td>Blocked</td>
 </tr>
 <tr>
 <td>Norway</td>
 <td><code>NO</code></td>
 <td><a href="../fuel-sources/#norway">DrivstoffAppen</a></td>
 <td>NOK</td>
-<td>6 h</td>
+<td>Off</td>
 <td>E5</td>
 <td>Down</td>
 </tr>
@@ -2328,9 +2354,9 @@
 <td><code>PL</code></td>
 <td><a href="../fuel-sources/#fuelo">Fuelo.net</a></td>
 <td>PLN</td>
-<td>12 h</td>
+<td>Off</td>
 <td>E5</td>
-<td>Paused</td>
+<td>Blocked</td>
 </tr>
 <tr>
 <td>Portugal</td>
@@ -2364,9 +2390,9 @@
 <td><code>SK</code></td>
 <td><a href="../fuel-sources/#fuelo">Fuelo.net</a></td>
 <td>EUR</td>
-<td>12 h</td>
+<td>Off</td>
 <td>E5</td>
-<td>Paused</td>
+<td>Blocked</td>
 </tr>
 <tr>
 <td>Slovenia</td>
@@ -2391,27 +2417,27 @@
 <td><code>SE</code></td>
 <td><a href="../fuel-sources/#sweden">bensinpriser.nu</a></td>
 <td>SEK</td>
-<td>12 h</td>
+<td>Off</td>
 <td>E5</td>
-<td>Running</td>
+<td>Blocked</td>
 </tr>
 <tr>
 <td>Switzerland</td>
 <td><code>CH</code></td>
 <td><a href="../fuel-sources/#fuelo">Fuelo.net</a></td>
 <td>CHF</td>
-<td>12 h</td>
+<td>Off</td>
 <td>E5</td>
-<td>Paused</td>
+<td>Blocked</td>
 </tr>
 <tr>
 <td>Turkey</td>
 <td><code>TR</code></td>
 <td><a href="../fuel-sources/#fuelo">Fuelo.net</a></td>
 <td>TRY</td>
-<td>12 h</td>
+<td>Off</td>
 <td>B7</td>
-<td>Paused</td>
+<td>Blocked</td>
 </tr>
 <tr>
 <td>United Kingdom</td>
@@ -2420,7 +2446,7 @@
 <td>GBP</td>
 <td>4 h</td>
 <td>E5</td>
-<td>Running</td>
+<td>Running, partial</td>
 </tr>
 </tbody>
 </table>
@@ -2488,14 +2514,87 @@
 </table>
 <p>The United States has no fuel prices. It has <a href="#ev-charging">EV charging locations only</a>.</p>
 <h3 id="status-notes">Notes on the statuses<a class="headerlink" href="#status-notes" title="Permanent link">&para;</a></h3>
-<p><strong>Paused: the twelve Fuelo countries.</strong> Switzerland, Poland, the Czech Republic, Hungary, Bulgaria, Slovakia, Estonia, Latvia, Lithuania, Bosnia and Herzegovina, North Macedonia and Turkey all come from Fuelo.net. Fuelo answers the scraper's station-list request with HTTP 403, and its <code>robots.txt</code> disallows the endpoint. Pumperly respects that. The scraper stays scheduled, fails on its first request, and the prices it last wrote stay frozen on the map. No replacement source is in place for these countries.</p>
-<p><strong>Blocked: Ireland.</strong> Pick A Pump rejects scrapers with HTTP 403, and its <code>robots.txt</code> disallows them. No open alternative source exists, so Irish prices stay frozen.</p>
-<p><strong>Down: Norway.</strong> The DrivstoffAppen public API is retired. Its old endpoints answer HTTP 404, and its successor requires authorisation Pumperly cannot obtain. Norway has no official station-level price dataset. The scraper keeps sending one request per run, so Norway recovers on its own if the public API returns.</p>
+<p>These statuses were last checked in December 2026.</p>
+<p><strong>Blocked: the eleven Fuelo countries.</strong> Switzerland, Poland, the Czech Republic, Hungary, Bulgaria, Slovakia, Estonia, Latvia, Bosnia and Herzegovina, North Macedonia and Turkey all come from Fuelo.net. Since 26 June 2026 Fuelo answers the station-list request with HTTP 403, and its <code>robots.txt</code> disallows the endpoint. Pumperly respects that. <a href="#alternatives-checked">What was checked instead</a> lists the other sources looked at for these countries.</p>
+<p><strong>Blocked: Sweden.</strong> bensinpriser.nu changed its map feed in November 2026. The feed now holds a price level from 0 to 3 for each station, not a price. The station pages that still show prices sit behind a bot check.</p>
+<p><strong>Blocked: Cyprus.</strong> The Consumer Protection Service replaced its price form in October 2026. The <a href="https://petroleumprices.meci.gov.cy/">new site</a> asks for a captcha. The service also offers an XML feed <a href="https://www.data.gov.cy/dataset/432">on application</a>.</p>
+<p><strong>Blocked: Ireland.</strong> Pick A Pump rejects scrapers with HTTP 403, and its <code>robots.txt</code> disallows them. No open alternative was found.</p>
+<p><strong>Down: Norway.</strong> The DrivstoffAppen public API is retired. Its old endpoints answer HTTP 404, and its successor requires authorisation Pumperly cannot obtain. Norway has no official station-level price dataset.</p>
+<p><strong>Partial: United Kingdom.</strong> The retailers' voluntary feeds are being replaced by the statutory <a href="https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email">Fuel Finder</a> scheme, and several have been switched off or no longer change. Pumperly reads the six that are still kept up. Fuel Finder covers every station, but it needs a GOV.UK One Login account, and Pumperly has no scraper for it yet.</p>
 <p><strong>Down from Europe: Argentina.</strong> The government server at <code>datos.energia.gob.ar</code> drops connections from European addresses. The scraper works from a server in the Americas.</p>
 <p><strong>Needs a key: Germany.</strong> The Tankerkoenig API requires a free <code>TANKERKOENIG_API_KEY</code>. Without it, every German fuel run fails. German EV chargers need no key.</p>
 <p><strong>Needs a key: Denmark.</strong> FuelPrices.dk requires a free <code>FUELPRICES_DK_API_KEY</code>. Without the key, the scraper falls back to the DrivstoffAppen API, which is the same retired API as Norway's, so the fallback fails too.</p>
 <p><strong>Needs a key: New South Wales.</strong> FuelCheck requires both <code>NSW_FUEL_API_KEY</code> and <code>NSW_FUEL_API_SECRET</code>. Without them only Western Australian prices update. The two Australian states are separate scrapers, so one failing never touches the other's prices.</p>
 <p><a href="../../configuration/api-keys/">API keys</a> explains how to get each key and where to set it.</p>
+<h3 id="alternatives-checked">What was checked instead<a class="headerlink" href="#alternatives-checked" title="Permanent link">&para;</a></h3>
+<p>A replacement needs current prices for each station, open access and terms that allow reuse. In December 2026 Lithuania was the only blocked country with such a source. None was found for the others:</p>
+<table>
+<thead>
+<tr>
+<th>Country</th>
+<th>What exists</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bosnia and Herzegovina</td>
+<td>The Federation's price API needs a login.</td>
+</tr>
+<tr>
+<td>Bulgaria</td>
+<td>The revenue agency publishes daily averages.</td>
+</tr>
+<tr>
+<td>Czech Republic</td>
+<td>Price caps. The ministry's station data is not published.</td>
+</tr>
+<tr>
+<td>Estonia</td>
+<td>Only proposals for a register.</td>
+</tr>
+<tr>
+<td>Hungary</td>
+<td>Monthly averages from the tax authority.</td>
+</tr>
+<tr>
+<td>Ireland</td>
+<td>The consumer authority is studying a price comparison scheme.</td>
+</tr>
+<tr>
+<td>Latvia</td>
+<td>Averages per company on the open data portal.</td>
+</tr>
+<tr>
+<td>North Macedonia</td>
+<td>One national maximum price.</td>
+</tr>
+<tr>
+<td>Norway</td>
+<td>No register. Monthly national averages only.</td>
+</tr>
+<tr>
+<td>Poland</td>
+<td>National price caps.</td>
+</tr>
+<tr>
+<td>Slovakia</td>
+<td>Averages and caps.</td>
+</tr>
+<tr>
+<td>Sweden</td>
+<td>Only a proposal for a register.</td>
+</tr>
+<tr>
+<td>Switzerland</td>
+<td>Crowdsourced prices with no open licence.</td>
+</tr>
+<tr>
+<td>Turkey</td>
+<td>Prices per province and distributor, with no reuse terms found.</td>
+</tr>
+</tbody>
+</table>
+<p>If you know of an official source that is missing here, please <a href="https://github.com/GeiserX/Pumperly/issues">open an issue</a>.</p>
 <h2 id="ev-charging">EV charging<a class="headerlink" href="#ev-charging" title="Permanent link">&para;</a></h2>
 <p>EV chargers come from three sources. Every fuel country above also gets EV chargers, and so does the United States.</p>
 <table>
@@ -2549,7 +2648,7 @@
 <h2 id="community-datasets">Community datasets<a class="headerlink" href="#community-datasets" title="Permanent link">&para;</a></h2>
 <p>Places with no source to scrape can be added as committed data files under <a href="https://github.com/GeiserX/Pumperly/tree/main/src/scrapers/data"><code>src/scrapers/data/</code></a>. Each dataset registers its own scraper, keyed <code>STATIC_&lt;SOURCE&gt;</code>, and writes only its own rows. The repository ships with no datasets registered yet. <a href="https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/data/README.md"><code>src/scrapers/data/README.md</code></a> explains the format, and <a href="../adding-a-country/">Adding a country</a> covers the wider process.</p>
 <h2 id="choosing-what-runs">Choosing what runs<a class="headerlink" href="#choosing-what-runs" title="Permanent link">&para;</a></h2>
-<p>By default every fuel scraper runs, including both Australian states. Each country also gets one EV source: Open Charge Map everywhere, including the United States, except that Germany uses OCPDB and Spain uses Mapa REVE when its key is set. These settings narrow that down:</p>
+<p>By default every fuel scraper runs, including both Australian states, except the Blocked and Down ones. Each country also gets one EV source: Open Charge Map everywhere, including the United States, except that Germany uses OCPDB and Spain uses Mapa REVE when its key is set. These settings narrow that down:</p>
 <table>
 <thead>
 <tr>
@@ -2568,11 +2667,11 @@
 </tr>
 <tr>
 <td><code>PUMPERLY_SCRAPE_INTERVAL_&lt;KEY&gt;</code></td>
-<td>Sets one scraper's interval in hours, using the key from the tables above. <code>0</code> stops that scraper.</td>
+<td>Sets one scraper's interval in hours, using the key from the tables above. <code>0</code> stops that scraper. A positive value also turns on a Blocked or Down scraper.</td>
 </tr>
 <tr>
 <td><code>PUMPERLY_SCRAPE_INTERVAL_HOURS</code></td>
-<td>Sets the interval for every scraper that has no per-key override. <code>0</code> stops all automatic scraping.</td>
+<td>Sets the interval for every scraper that has no per-key override. <code>0</code> stops all automatic scraping. It does not turn on a Blocked or Down scraper.</td>
 </tr>
 </tbody>
 </table>
@@ -2581,8 +2680,12 @@
 <p><code>PUMPERLY_ENABLED_COUNTRIES</code> matches scraper keys exactly. <code>AU</code> enables the Western Australia scraper only. To keep New South Wales, list <code>AU_NSW</code> as well, for example <code>PUMPERLY_ENABLED_COUNTRIES=AU,AU_NSW</code>.</p>
 </div>
 <div class="admonition tip">
-<p class="admonition-title">Stop requests to sources that refuse them</p>
-<p>A Paused, Blocked or Down scraper still sends requests on every run. To stop them, set its interval to <code>0</code>. For example, <code>PUMPERLY_SCRAPE_INTERVAL_IE=0</code> stops the Irish scraper, and <code>PUMPERLY_SCRAPE_INTERVAL_AU_NSW=0</code> stops New South Wales if you have no key. The last prices those scrapers wrote stay in the database.</p>
+<p class="admonition-title">Turn a blocked source back on</p>
+<p>When a source opens again, set its interval. For example, <code>PUMPERLY_SCRAPE_INTERVAL_NO=6</code> runs the Norwegian scraper every 6 hours.</p>
+</div>
+<div class="admonition tip">
+<p class="admonition-title">Stop requests that cannot work for you</p>
+<p>A scraper with a missing key or an unreachable source still runs and fails each time. <code>PUMPERLY_SCRAPE_INTERVAL_AU_NSW=0</code> stops New South Wales if you have no key, and <code>PUMPERLY_SCRAPE_INTERVAL_AR=0</code> stops Argentina if your server is in Europe. The last prices those scrapers wrote stay in the database.</p>
 </div>
 <p><a href="../../configuration/countries-and-schedule/">Countries and scrape schedule</a> covers these settings in full, and <a href="../../reference/environment-variables/">Environment variables</a> lists their defaults.</p>
 <h2 id="what-a-failing-source-looks-like">What a failing source looks like<a class="headerlink" href="#what-a-failing-source-looks-like" title="Permanent link">&para;</a></h2>
@@ -2590,13 +2693,13 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>[scraper] FR: OK — 1234 stations, 5678 prices in 12.3s
 </code></pre></div>
 <p>A failing run reports its error count instead, and the scraper's own lines above it say why:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>[scraper] IE: 1 error(s) — 0 stations, 0 prices in 12.3s
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>[scraper] AR: 1 error(s) — 0 stations, 0 prices in 12.3s
 </code></pre></div>
 <p>The flow below shows what each outcome does to the data.</p>
 <pre class="mermaid"><code>flowchart TD
     A[Scheduled run starts] --&gt; B{Source answers&lt;br&gt;with usable data?}
     B -- No --&gt; C[Run fails, error logged]
-    C --&gt; D[Nothing written.&lt;br&gt;Last prices stay on the map]
+    C --&gt; D[Nothing written.&lt;br&gt;Last prices stay in the database]
     B -- Yes --&gt; E[Prices checked against&lt;br&gt;plausible ranges]
     E --&gt; F[Stations upserted.&lt;br&gt;This source's prices synced in one transaction]</code></pre>
 <p>A source that returns an answer with no stations in it is treated as a failure too, so an empty reply can never wipe a country. <a href="../how-scrapers-work/">How scrapers work</a> explains the full run, and <a href="../../operations/troubleshooting/">Monitoring and troubleshooting</a> covers reading the logs.</p>

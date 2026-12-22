@@ -2671,6 +2671,7 @@
 <li>A failure in this cleanup is added to the run's errors as <code>Cleanup: &lt;message&gt;</code>. It does not undo the new data.</li>
 </ol>
 <p>After the first successful handover the retired sources have no rows left, so later runs delete nothing. The step is safe to leave in place.</p>
+<p>Lithuania uses a simpler form that deletes nothing. <code>REPLACED_SOURCES</code> in <a href="https://github.com/GeiserX/Pumperly/blob/main/src/lib/price-freshness.ts"><code>src/lib/price-freshness.ts</code></a> lists <code>fuelo_lt</code>, and the map leaves out the stations that only have prices from it.</p>
 <p>The EV scrapers use variations of the same idea, because EV rows are never removed by the base class:</p>
 <table>
 <thead>

@@ -2588,7 +2588,7 @@
 </tr>
 </tbody>
 </table>
-<p>A run that finds no change writes only this row. Readers show <code>GREATEST(fuel_prices.reported_at, price_sources.confirmed_at)</code>, so a price that has not changed in a week still reads as confirmed by the last run. When a source fails, <code>confirmed_at</code> stops moving, and its prices age on the map as before.</p>
+<p>A run that finds no change writes only this row. Readers show <code>GREATEST(fuel_prices.reported_at, price_sources.confirmed_at)</code>, so a price that has not changed in a week still reads as confirmed by the last run. When a source fails, <code>confirmed_at</code> stops moving, and its prices age. After 30 days the map no longer shows them. The rows stay. See <a href="../glossary/#stale-price">Stale price</a>.</p>
 <h2 id="indexes-and-constraints">Indexes and constraints<a class="headerlink" href="#indexes-and-constraints" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2661,6 +2661,10 @@
 <tr>
 <td><code>bensinpriser</code> (Sweden)</td>
 <td><code>se-bp-&lt;station id&gt;</code></td>
+</tr>
+<tr>
+<td><code>lea_lt</code> (Lithuania)</td>
+<td><code>lt-lea-&lt;latitude&gt;,&lt;longitude&gt;</code>, rounded to 5 decimals. The source has no station id.</td>
 </tr>
 <tr>
 <td><code>nsw_fuelcheck</code> (New South Wales)</td>
@@ -2763,7 +2767,7 @@
 <p>The full sequence, including the guards that stop a bad run from deleting data, is in <a href="../../data/how-scrapers-work/">How scrapers work</a>.</p>
 <p>Prices are updated in place, not appended. The database holds the current price per station, fuel and source, not a price history.</p>
 <h2 id="reading-the-newest-price">Reading the newest price<a class="headerlink" href="#reading-the-newest-price" title="Permanent link">&para;</a></h2>
-<p>To query the data yourself, join each station to its newest price for one fuel. This is the pattern the app's own station endpoints use:</p>
+<p>To query the data yourself, join each station to its newest price for one fuel. This is the pattern the app's own station endpoints use, without their <a href="../glossary/#stale-price">30-day limit</a>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">brand</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">city</span><span class="p">,</span><span class="w"> </span><span class="n">fp</span><span class="p">.</span><span class="n">price</span><span class="p">,</span><span class="w"> </span><span class="n">fp</span><span class="p">.</span><span class="n">currency</span><span class="p">,</span><span class="w"> </span><span class="n">fp</span><span class="p">.</span><span class="n">reported_at</span>
 <a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="k">FROM</span><span class="w"> </span><span class="n">stations</span><span class="w"> </span><span class="n">s</span>
 <a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="k">JOIN</span><span class="w"> </span><span class="k">LATERAL</span><span class="w"> </span><span class="p">(</span>

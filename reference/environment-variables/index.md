@@ -119,8 +119,8 @@ A scraper key names one scheduled scraper. Most are a country code (`ES`). The o
 | Variable | Default | Read by | Notes |
 | --- | --- | --- | --- |
 | `PUMPERLY_ENABLED_COUNTRIES` | unset, meaning every scraper | `src/instrumentation-node.ts`, `src/lib/config.ts` | Comma-separated scraper keys. Case and spaces do not matter. A plain country code also enables that country's `EV_` scraper. Unknown codes are ignored without a warning. An empty value means unset. A value where nothing matches schedules nothing. [Choosing countries](<https://geiserx.github.io/Pumperly/configuration/countries-and-schedule/index.md#choosing-countries>) has the full rules. |
-| `PUMPERLY_SCRAPE_INTERVAL_HOURS` | unset, meaning each scraper's own default | `src/instrumentation-node.ts` | Hours between runs, for every scraper at once. Decimals work. `0` turns off all automatic scraping, including scrapers that have their own override. Positive intervals must be at least 1 minute and at most about 596 hours. Empty, malformed, negative or out-of-range values log a warning and leave each scraper on its default schedule. |
-| `PUMPERLY_SCRAPE_INTERVAL_<KEY>` | the scraper's default, see [How often scrapers run](<https://geiserx.github.io/Pumperly/configuration/countries-and-schedule/index.md#how-often-scrapers-run>) | `src/instrumentation-node.ts` | Hours between runs for one scraper key, for example `PUMPERLY_SCRAPE_INTERVAL_FR=0.5` or `PUMPERLY_SCRAPE_INTERVAL_EV_ES_REVE=1`. Beats the global interval. `0` or a negative value turns that scraper off. Positive intervals have the same limits as the global setting. Empty, malformed or out-of-range overrides log a warning and fall back to the global interval or the scraper’s default. |
+| `PUMPERLY_SCRAPE_INTERVAL_HOURS` | unset, meaning each scraper's own default | `src/instrumentation-node.ts` | Hours between runs, for every scraper at once, except those whose source is [blocked](<https://geiserx.github.io/Pumperly/configuration/countries-and-schedule/index.md#blocked-sources>). Decimals work. `0` turns off all automatic scraping, including scrapers that have their own override. Positive intervals must be at least 1 minute and at most about 596 hours. Empty, malformed, negative or out-of-range values log a warning and leave each scraper on its default schedule. |
+| `PUMPERLY_SCRAPE_INTERVAL_<KEY>` | the scraper's default, see [How often scrapers run](<https://geiserx.github.io/Pumperly/configuration/countries-and-schedule/index.md#how-often-scrapers-run>) | `src/instrumentation-node.ts` | Hours between runs for one scraper key, for example `PUMPERLY_SCRAPE_INTERVAL_FR=0.5` or `PUMPERLY_SCRAPE_INTERVAL_EV_ES_REVE=1`. Beats the global interval. It also turns on a scraper whose source is [blocked](<https://geiserx.github.io/Pumperly/configuration/countries-and-schedule/index.md#blocked-sources>). `0` or a negative value turns that scraper off. Positive intervals have the same limits as the global setting. Empty, malformed or out-of-range overrides log a warning and fall back to the global interval or the scraper’s default. An invalid override does not turn on a blocked scraper. |
 
 ## Price validation
 
@@ -312,6 +312,8 @@ This is `.env.example` as it ships. Where its comments differ from the tables ab
 > # Per-country overrides (hours), e.g.:
 > # PUMPERLY_SCRAPE_INTERVAL_FR=0.5
 > # PUMPERLY_SCRAPE_INTERVAL_DE=1
+> # Sources that block scrapers (src/scrapers/blocked.ts) only run when set here, e.g.:
+> # PUMPERLY_SCRAPE_INTERVAL_NO=6
 >
 > # ---------------------------------------------------------------------------
 > # External Services (optional — features degrade gracefully without them)

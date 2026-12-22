@@ -2056,7 +2056,7 @@
 </p>
 
 <hr />
-<p><strong>Pumperly</strong> is an open-source map of fuel prices and EV chargers with a route planner on top. Pick a destination and it draws the route, lists every station along it with its price and the minutes a stop would add, and plans the cheapest places to fill up. Prices come straight from government and community sources in 22 countries, with no key to set. Use it at <a href="https://pumperly.com">pumperly.com</a> or <a href="getting-started/docker-compose/">run your own copy with Docker Compose</a> and read <a href="using/routes/">Planning a route</a> to see what it does with a trip.</p>
+<p><strong>Pumperly</strong> is an open-source map of fuel prices and EV chargers with a route planner on top. Pick a destination and it draws the route, lists every station along it with its price and the minutes a stop would add, and plans the cheapest places to fill up. Prices come straight from government and community sources in 21 countries, with no key to set. Use it at <a href="https://pumperly.com">pumperly.com</a> or <a href="getting-started/docker-compose/">run your own copy with Docker Compose</a> and read <a href="using/routes/">Planning a route</a> to see what it does with a trip.</p>
 <p><a class="md-button md-button--primary" href="https://pumperly.com">Open pumperly.com</a>
 <a class="md-button" href="getting-started/docker-compose/">Run it yourself</a></p>
 <div class="grid cards">
@@ -2107,7 +2107,7 @@
 <h2 id="what-it-shows">What it shows<a class="headerlink" href="#what-it-shows" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Fuel stations with their latest prices for the fuel you choose: diesel, petrol, LPG, CNG, LNG, hydrogen, HVO and AdBlue. See <a href="reference/fuel-types/">Fuel types</a>.</li>
-<li>Live prices from 22 countries with no key to set, and from two more with a free key. 39 countries are supported in all; <a href="data/coverage/">Coverage and status</a> lists each one, its source and whether the source works today.</li>
+<li>Live prices from 21 countries with no key to set, and from two more with a free key. 39 countries are supported in all; <a href="data/coverage/">Coverage and status</a> lists each one, its source and whether the source works today.</li>
 <li>EV chargers from the official registries of Spain and Germany and from <a href="https://openchargemap.org">Open Charge Map</a> elsewhere. See <a href="using/ev-charging/">EV charging</a>.</li>
 <li>A station's popup: brand, address, price, when it was last updated, directions, and a link to share. See <a href="using/map/#station-popup">Station popup</a>.</li>
 <li>Routes with up to five stops and up to three alternatives, when Valhalla is configured; address search as you type, when Photon is configured.</li>
@@ -2157,7 +2157,7 @@
 <li>It has EV charging prices for Germany only. Elsewhere the sources publish charger locations, not tariffs.</li>
 <li>It has no fuel prices for the United States, only chargers. No national price feed exists.</li>
 <li>It does not route without Valhalla, and its search box finds nothing without Photon. The shipped compose file starts neither.</li>
-<li>It does not store prices for a paused or blocked source. The last good prices stay on the map, and each popup says how old they are.</li>
+<li>It does not get new prices from a blocked source. The map shows a fuel price for up to 30 days after its last confirmation. After that the station is grey and has no price.</li>
 </ul>
 <h2 id="privacy">Privacy<a class="headerlink" href="#privacy" title="Permanent link">&para;</a></h2>
 <ul>

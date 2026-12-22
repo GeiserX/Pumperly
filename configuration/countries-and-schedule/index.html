@@ -1198,6 +1198,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#blocked-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Blocked sources
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#turning-scraping-off" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1985,6 +1996,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#blocked-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Blocked sources
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#turning-scraping-off" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2150,7 +2172,7 @@
 <p>Static datasets are registered from <a href="https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/data/index.ts"><code>src/scrapers/data/index.ts</code></a>. The list is empty in the shipped code. <a href="https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/data/README.md"><code>src/scrapers/data/README.md</code></a> explains how one is added.</p>
 <h2 id="choosing-countries">Choosing countries<a class="headerlink" href="#choosing-countries" title="Permanent link">&para;</a></h2>
 <p><a href="../../reference/environment-variables/#pumperly_enabled_countries"><code>PUMPERLY_ENABLED_COUNTRIES</code></a> picks which scraper keys run.</p>
-<p>When it is <strong>unset or empty</strong>, every scraper key runs. That is every fuel country, <code>AU_NSW</code>, every <code>EV_</code> key including <code>EV_US</code>, and any static dataset.</p>
+<p>When it is <strong>unset or empty</strong>, every scraper key runs. That is every fuel country except the <a href="#blocked-sources">blocked ones</a>, <code>AU_NSW</code>, every <code>EV_</code> key including <code>EV_US</code>, and any static dataset.</p>
 <p>When it is <strong>set</strong>, the value is a comma-separated list. These rules apply:</p>
 <ol>
 <li>Case and surrounding spaces do not matter. <code>es, fr</code> is the same as <code>ES,FR</code>.</li>
@@ -2203,12 +2225,12 @@
 <p>The value also sets the <code>enabledCountries</code> list that <a href="../../reference/api/"><code>/api/config</code></a> and <code>/api/stats</code> report. That list only holds the 39 fuel-price country codes, so <code>US</code>, <code>AU_NSW</code> and <code>EV_</code> entries never appear in it.</p>
 <div class="admonition warning">
 <p class="admonition-title">Removing a country does not remove its stations</p>
-<p>The map reads stations straight from the database and does not filter them by country. Taking a country out of the list stops its scrapers, but its stations and last prices stay visible. To remove them, delete the rows. Prices are deleted with their stations.</p>
+<p>The map reads stations straight from the database and does not filter them by country. Taking a country out of the list stops its scrapers, but its stations stay visible, and so do its fuel prices until they are 30 days old. To remove them, delete the rows. Prices are deleted with their stations.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">DELETE</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">stations</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">country</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'XX'</span><span class="p">;</span>
 </code></pre></div>
 <p>Replace <code>XX</code> with the country code. Back up first: see <a href="../../operations/backup-and-restore/">Backing up the database</a>.</p>
 </div>
-<p>Some sources are blocked or paused upstream, so a country can be enabled and still get no fresh prices. <a href="../../data/coverage/">Coverage and status</a> lists them.</p>
+<p>Some sources are blocked upstream, so a country can be enabled and still get no fresh prices. <a href="../../data/coverage/">Coverage and status</a> lists them.</p>
 <h2 id="spain-and-germany-ev-sources">Spain and Germany: one EV source each<a class="headerlink" href="#spain-and-germany-ev-sources" title="Permanent link">&para;</a></h2>
 <p>Spain and Germany each have more than one possible charger source: Open Charge Map, which is crowdsourced, and an official one. Germany has two official ones, the BNetzA register and OCPDB, which contains that register. The sources overlap heavily, so running two would put two pins on most chargers. The scheduler always keeps exactly one per country. Listing several keys does not change that.</p>
 <table>
@@ -2262,6 +2284,7 @@
 <p>Each scraper key gets an interval in hours. The first rule that applies wins:</p>
 <ol>
 <li><a href="../../reference/environment-variables/#pumperly_scrape_interval_key"><code>PUMPERLY_SCRAPE_INTERVAL_&lt;KEY&gt;</code></a> for that key, for example <code>PUMPERLY_SCRAPE_INTERVAL_FR</code>.</li>
+<li>Off, for a key whose source is <a href="#blocked-sources">blocked</a>.</li>
 <li><a href="../../reference/environment-variables/#pumperly_scrape_interval_hours"><code>PUMPERLY_SCRAPE_INTERVAL_HOURS</code></a>, if it is above 0.</li>
 <li>The key's default, from <code>DEFAULT_INTERVALS</code> in <a href="https://github.com/GeiserX/Pumperly/blob/main/src/instrumentation-node.ts"><code>src/instrumentation-node.ts</code></a>.</li>
 <li>12 hours, for a key with no default, such as a static dataset.</li>
@@ -2289,7 +2312,11 @@
 </tr>
 <tr>
 <td>6 hours</td>
-<td><code>SI</code>, <code>NL</code>, <code>BE</code>, <code>DK</code>, <code>NO</code>, <code>IS</code>, <code>CY</code>, <code>EV_DE_OCPDB</code></td>
+<td><code>SI</code>, <code>NL</code>, <code>BE</code>, <code>DK</code>, <code>LT</code>, <code>IS</code>, <code>EV_DE_OCPDB</code></td>
+</tr>
+<tr>
+<td>Off</td>
+<td><code>BA</code>, <code>BG</code>, <code>CH</code>, <code>CY</code>, <code>CZ</code>, <code>EE</code>, <code>HU</code>, <code>IE</code>, <code>LV</code>, <code>MK</code>, <code>NO</code>, <code>PL</code>, <code>SE</code>, <code>SK</code>, <code>TR</code></td>
 </tr>
 <tr>
 <td>12 hours</td>
@@ -2301,6 +2328,9 @@
 </tr>
 </tbody>
 </table>
+<h3 id="blocked-sources">Blocked sources<a class="headerlink" href="#blocked-sources" title="Permanent link">&para;</a></h3>
+<p>Some sources refuse scrapers or no longer exist. Their scrapers are listed in <a href="https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/blocked.ts"><code>src/scrapers/blocked.ts</code></a>, and the scheduler leaves them out so that it does not send requests that cannot work. <a href="../../data/coverage/#status-notes">Coverage and status</a> gives the reason for each one.</p>
+<p>To turn one back on, give its key an interval, for example <code>PUMPERLY_SCRAPE_INTERVAL_NO=6</code>. The global interval does not turn them on.</p>
 <h3 id="turning-scraping-off">Turning scraping off<a class="headerlink" href="#turning-scraping-off" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -2333,10 +2363,10 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">services</span><span class="p">:</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">app</span><span class="p">:</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">environment</span><span class="p">:</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">      </span><span class="nt">PUMPERLY_SCRAPE_INTERVAL_HOURS</span><span class="p">:</span><span class="w"> </span><span class="s">"6"</span><span class="w">      </span><span class="c1"># every scraper every 6 h</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">      </span><span class="nt">PUMPERLY_SCRAPE_INTERVAL_HOURS</span><span class="p">:</span><span class="w"> </span><span class="s">"6"</span><span class="w">      </span><span class="c1"># every running scraper every 6 h</span>
 <a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">      </span><span class="nt">PUMPERLY_SCRAPE_INTERVAL_FR</span><span class="p">:</span><span class="w"> </span><span class="s">"0.5"</span><span class="w">       </span><span class="c1"># France every 30 min</span>
 <a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">      </span><span class="nt">PUMPERLY_SCRAPE_INTERVAL_EV_ES_REVE</span><span class="p">:</span><span class="w"> </span><span class="s">"1"</span><span class="w"> </span><span class="c1"># keep REVE hourly</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">      </span><span class="nt">PUMPERLY_SCRAPE_INTERVAL_NO</span><span class="p">:</span><span class="w"> </span><span class="s">"0"</span><span class="w">         </span><span class="c1"># never scrape Norway</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">      </span><span class="nt">PUMPERLY_SCRAPE_INTERVAL_AR</span><span class="p">:</span><span class="w"> </span><span class="s">"0"</span><span class="w">         </span><span class="c1"># never scrape Argentina</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
@@ -2347,7 +2377,7 @@
 <a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">"0.5"</span>
 <a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PUMPERLY_SCRAPE_INTERVAL_EV_ES_REVE</span>
 <a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">"1"</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PUMPERLY_SCRAPE_INTERVAL_NO</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PUMPERLY_SCRAPE_INTERVAL_AR</span>
 <a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">"0"</span>
 </code></pre></div>
 </div>
@@ -2355,7 +2385,7 @@
 </div>
 <div class="admonition warning">
 <p class="admonition-title">A global interval also moves REVE</p>
-<p><code>PUMPERLY_SCRAPE_INTERVAL_HOURS</code> applies to every key, including <code>EV_ES_REVE</code>. REVE's API allows five requests an hour, so its scraper is built to run hourly. The page window advances once per configured interval. Longer intervals slow the backfill. Shorter intervals can hit the hourly rate limit. If you set a global interval and use REVE, add <code>PUMPERLY_SCRAPE_INTERVAL_EV_ES_REVE=1</code>.</p>
+<p><code>PUMPERLY_SCRAPE_INTERVAL_HOURS</code> applies to every running key, including <code>EV_ES_REVE</code>. REVE's API allows five requests an hour, so its scraper is built to run hourly. The page window advances once per configured interval. Longer intervals slow the backfill. Shorter intervals can hit the hourly rate limit. If you set a global interval and use REVE, add <code>PUMPERLY_SCRAPE_INTERVAL_EV_ES_REVE=1</code>.</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Interval limits</p>
@@ -2367,13 +2397,14 @@
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>npm<span class="w"> </span>run<span class="w"> </span>scraper:run<span class="w"> </span>--<span class="w"> </span>--country<span class="o">=</span>ES,EV_ES
 <a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>npm<span class="w"> </span>run<span class="w"> </span>scraper:run<span class="w"> </span>--<span class="w"> </span>--country<span class="o">=</span>all
 </code></pre></div>
-<p>The CLI differs from the scheduler in five ways:</p>
+<p>The CLI differs from the scheduler in these ways:</p>
 <ul>
 <li>It ignores <code>PUMPERLY_ENABLED_COUNTRIES</code> and every interval.</li>
 <li>An unknown key stops it with an error that lists the valid keys.</li>
 <li><code>AU</code> runs both Australian scrapers, Western Australia and New South Wales.</li>
 <li>It has no <code>AU_NSW</code> key and does not run <code>STATIC_</code> datasets.</li>
 <li><code>all</code> keeps one EV source each for Spain and Germany, as the scheduler does. Naming <code>EV_ES</code> or <code>EV_DE</code> directly runs it anyway.</li>
+<li><code>all</code> leaves out the <a href="#blocked-sources">blocked sources</a>. Naming one directly runs it.</li>
 </ul>
 <p>The Docker image ships the built app only, not the scraper CLI. See <a href="../../development/#run-from-source">Run from source</a>.</p>
 <h2 id="default-country-and-fuel">Default country and fuel<a class="headerlink" href="#default-country-and-fuel" title="Permanent link">&para;</a></h2>
@@ -2478,7 +2509,7 @@
 <td><code>IE</code></td>
 <td>Ireland</td>
 <td><code>B7</code></td>
-<td>12 h</td>
+<td>Off</td>
 </tr>
 <tr>
 <td><code>HR</code></td>
@@ -2490,37 +2521,37 @@
 <td><code>CH</code></td>
 <td>Switzerland</td>
 <td><code>E5</code></td>
-<td>12 h</td>
+<td>Off</td>
 </tr>
 <tr>
 <td><code>PL</code></td>
 <td>Poland</td>
 <td><code>E5</code></td>
-<td>12 h</td>
+<td>Off</td>
 </tr>
 <tr>
 <td><code>CZ</code></td>
 <td>Czech Republic</td>
 <td><code>E5</code></td>
-<td>12 h</td>
+<td>Off</td>
 </tr>
 <tr>
 <td><code>HU</code></td>
 <td>Hungary</td>
 <td><code>E5</code></td>
-<td>12 h</td>
+<td>Off</td>
 </tr>
 <tr>
 <td><code>BG</code></td>
 <td>Bulgaria</td>
 <td><code>B7</code></td>
-<td>12 h</td>
+<td>Off</td>
 </tr>
 <tr>
 <td><code>SK</code></td>
 <td>Slovakia</td>
 <td><code>E5</code></td>
-<td>12 h</td>
+<td>Off</td>
 </tr>
 <tr>
 <td><code>DK</code></td>
@@ -2532,13 +2563,13 @@
 <td><code>SE</code></td>
 <td>Sweden</td>
 <td><code>E5</code></td>
-<td>12 h</td>
+<td>Off</td>
 </tr>
 <tr>
 <td><code>NO</code></td>
 <td>Norway</td>
 <td><code>E5</code></td>
-<td>6 h</td>
+<td>Off</td>
 </tr>
 <tr>
 <td><code>RS</code></td>
@@ -2556,37 +2587,37 @@
 <td><code>EE</code></td>
 <td>Estonia</td>
 <td><code>E5</code></td>
-<td>12 h</td>
+<td>Off</td>
 </tr>
 <tr>
 <td><code>LV</code></td>
 <td>Latvia</td>
 <td><code>E5</code></td>
-<td>12 h</td>
+<td>Off</td>
 </tr>
 <tr>
 <td><code>LT</code></td>
 <td>Lithuania</td>
 <td><code>E5</code></td>
-<td>12 h</td>
+<td>6 h</td>
 </tr>
 <tr>
 <td><code>BA</code></td>
 <td>Bosnia and Herzegovina</td>
 <td><code>B7</code></td>
-<td>12 h</td>
+<td>Off</td>
 </tr>
 <tr>
 <td><code>MK</code></td>
 <td>North Macedonia</td>
 <td><code>B7</code></td>
-<td>12 h</td>
+<td>Off</td>
 </tr>
 <tr>
 <td><code>TR</code></td>
 <td>Turkey</td>
 <td><code>B7</code></td>
-<td>12 h</td>
+<td>Off</td>
 </tr>
 <tr>
 <td><code>MD</code></td>
@@ -2604,7 +2635,7 @@
 <td><code>CY</code></td>
 <td>Cyprus</td>
 <td><code>E5</code></td>
-<td>6 h</td>
+<td>Off</td>
 </tr>
 <tr>
 <td><code>TW</code></td>

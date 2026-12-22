@@ -294,6 +294,8 @@ async run(): Promise<ScraperResult> {
 
 After the first successful handover the retired sources have no rows left, so later runs delete nothing. The step is safe to leave in place.
 
+Lithuania uses a simpler form that deletes nothing. `REPLACED_SOURCES` in [`src/lib/price-freshness.ts`](<https://github.com/GeiserX/Pumperly/blob/main/src/lib/price-freshness.ts>) lists `fuelo_lt`, and the map leaves out the stations that only have prices from it.
+
 The EV scrapers use variations of the same idea, because EV rows are never removed by the base class:
 
 | Scraper | Retires | Condition |

@@ -11,7 +11,7 @@ One table per kind of source. The pages under Data sources explain each source i
 | Germany | Tankerkoenig (MTS-K) | Government API | Hourly |
 | Italy | MIMIT | Government CSV | Every 12h |
 | Austria | E-Control | Government API | Every 2h |
-| UK | CMA Open Data | Government feeds | Every 4h |
+| UK | Retailer feeds under the CMA scheme | Retailer open data | Every 4h; six retailers only |
 | Portugal | DGEG | Government API | Every 12h |
 | Slovenia | goriva.si | Government API | Every 6h |
 | Netherlands | ANWB | Commercial API | Every 6h |
@@ -19,18 +19,19 @@ One table per kind of source. The pages under Data sources explain each source i
 | Luxembourg | ANWB | Commercial API | Every 12h |
 | Romania | Peco Online | Community | Every 12h |
 | Greece | FuelGR | Community API | Every 12h |
-| Ireland | Pick A Pump | Community API | Blocked: the site now rejects scrapers (Cloudflare 403, robots disallow); no open alternative |
+| Ireland | Pick A Pump | Community API | Blocked: the site rejects scrapers (Cloudflare 403, robots disallow). Not scheduled |
 | Croatia | MZOE | Government API | Every 12h |
 | Denmark | FuelPrices.dk | Commercial API | Every 6h |
-| Norway | DrivstoffAppen | Government-mandated | Down: the public API was retired in 2026; drivstoffprisene.no needs a client id |
-| Sweden | [bensinpriser.nu](<https://bensinpriser.nu>) | Community | Every 12h |
+| Norway | DrivstoffAppen | Government-mandated | Down: the public API was retired in 2026. Not scheduled |
+| Sweden | [bensinpriser.nu](<https://bensinpriser.nu>) | Community | Blocked since November 2026: the open feed no longer holds prices. Not scheduled |
 | Serbia | NIS / CenaGoriva.com | National | Every 12h |
 | Finland | polttoaine.net | Community | Every 12h |
 | Iceland | [Gasvaktin](<https://github.com/gasvaktin/gasvaktin>) | Community (MIT) | Every 6h |
-| Cyprus | [Consumer Protection Service observatory](<https://eforms.eservices.cyprus.gov.cy/MCIT/MCIT/PetroleumPrices>) | Government (CC BY-SA 4.0) | Every 6h |
+| Cyprus | [Consumer Protection Service observatory](<https://petroleumprices.meci.gov.cy/>) | Government (CC BY-SA 4.0) | Blocked since October 2026: the new site asks for a captcha. Not scheduled |
+| Lithuania | [Lithuanian Energy Agency (LEA)](<https://www.ena.lt>) | Government API | Every 6h |
 | Taiwan | [CPC Corporation open data](<https://data.gov.tw/dataset/6339>) | Government list price (OGDL v1.0) | Every 12h |
-| Switzerland, Poland, Czech Republic, Hungary, Bulgaria, Slovakia, Estonia, Latvia, Lithuania, Bosnia, North Macedonia | [Fuelo.net](<https://fuelo.net>) | Community | Paused since June 2026: Fuelo blocks the map endpoint; prices are frozen and no replacement is confirmed |
-| Turkey | [Fuelo.net](<https://fuelo.net>) | Community | Paused since June 2026: Fuelo blocks the map endpoint; prices are frozen and no replacement is confirmed |
+| Switzerland, Poland, Czech Republic, Hungary, Bulgaria, Slovakia, Estonia, Latvia, Bosnia, North Macedonia | [Fuelo.net](<https://fuelo.net>) | Community | Blocked since June 2026: Fuelo refuses the map endpoint. Not scheduled, and no open replacement was found |
+| Turkey | [Fuelo.net](<https://fuelo.net>) | Community | Blocked since June 2026: Fuelo refuses the map endpoint. Not scheduled, and no open replacement was found |
 | Moldova | ANRE | Government | Every 12h |
 | Australia (WA + NSW) | FuelWatch / FuelCheck | Government API | Every 12h (NSW needs `NSW_FUEL_API_KEY`; without it only WA updates) |
 | Argentina | Secretaria de Energia | Government API | Down from Europe: datos.energia.gob.ar drops connections from EU addresses |
