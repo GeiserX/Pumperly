@@ -451,7 +451,18 @@ Under the Competition and Markets Authority's open data scheme, large retailers 
 | API key | None |
 | Licence | Open Government Licence v3.0 |
 
-The feeds read are Asda, Esso, Morrisons, SGN, JET and Moto.
+State of the six feeds on 22 December 2026:
+
+| Feed | Stations | Last update | Adds current prices |
+|---|---|---|---|
+| Asda | 790 | 22 December 2026 | Yes |
+| Esso | 197 | 22 December 2026 | Yes |
+| SGN | 113 | 20 December 2026 | Yes |
+| JET | 11 | 24 November 2026 | Only until the prices are 30 days old |
+| Moto | 47 | 6 November 2026 | No, the prices are over 30 days old |
+| Morrisons | 1 | 21 December 2026 | No, its only station is in Gibraltar, outside the area the scraper keeps |
+
+Pumperly hides prices more than 30 days old. If JET or Moto updates its feed again, its prices come back without a code change.
 
 The scheme was voluntary, and the statutory [Fuel Finder](https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email) is replacing it. BP, Tesco, Sainsbury's, MFG, Rontec, Ascona and Karan were dropped in December 2026, because their feeds were gone or had not changed for months. Fuel Finder needs a GOV.UK One Login account, and Pumperly has no scraper for it yet.
 
