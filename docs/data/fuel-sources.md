@@ -460,7 +460,7 @@ State of the six feeds on 22 December 2026:
 | SGN | 113 | 20 December 2026 | Yes |
 | JET | 11 | 24 November 2026 | Only until the prices are 30 days old |
 | Moto | 47 | 6 November 2026 | No, the prices are over 30 days old |
-| Morrisons | 1 | 21 December 2026 | No, its only station is in Gibraltar, outside the area the scraper keeps |
+| Morrisons | 1 | 22 December 2026 | No, its only station is in Gibraltar, outside the area the scraper keeps |
 
 Pumperly hides prices more than 30 days old. If JET or Moto updates its feed again, its prices come back without a code change.
 
