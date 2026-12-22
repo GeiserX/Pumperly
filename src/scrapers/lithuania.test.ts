@@ -76,6 +76,9 @@ describe("LithuaniaScraper", () => {
     ["a row that is not a station", null],
     ["a station with no usable position", station({ latitude: "x" })],
     ["a price with no usable time", station({ latitude: 55, prices: { dyzelinas: { price: 1.6, submitted_at: "soon" } } })],
+    ["a price entry that is not an object", station({ latitude: 55, prices: { dyzelinas: "unavailable" } })],
+    ["a price entry with no price field", station({ latitude: 55, prices: { dyzelinas: {} } })],
+    ["a price list that is not an object", station({ latitude: 55, prices: "unavailable" })],
     ["a price that is not a number", station({ latitude: 55, prices: { snd: { price: "?", submitted_at: "2026-12-22 10:00:00" } } })],
   ])("does not claim a complete listing with %s", async (_name, bad) => {
     const { complete, prices } = await run({ data: [station(), bad] });

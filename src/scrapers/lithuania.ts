@@ -116,9 +116,18 @@ export class LithuaniaScraper extends BaseScraper {
         stationType: "fuel",
       });
 
+      if (s.prices != null && (typeof s.prices !== "object" || Array.isArray(s.prices))) {
+        unreadable++;
+        continue;
+      }
       for (const [code, entry] of Object.entries(s.prices ?? {})) {
         const fuelType = FUEL_MAP.get(code);
-        if (!fuelType || entry?.price == null) continue; // not a fuel we show, or not sold here
+        if (!fuelType || entry === null) continue; // not a fuel we show, or not sold here
+        if (typeof entry !== "object" || !("price" in entry)) {
+          unreadable++;
+          continue;
+        }
+        if (entry.price === null) continue; // not sold here
         const price = number(entry.price);
         // Without a report time we cannot say how old the price is.
         const reportedAt = vilniusTime(entry.submitted_at);

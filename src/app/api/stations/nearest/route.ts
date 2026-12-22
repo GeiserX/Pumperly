@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { priceSortRates, stationPrice, stationRates } from "@/lib/exchange-rates";
 import { prisma } from "@/lib/db";
-import { freshFuelPriceSql } from "@/lib/price-freshness";
+import { currentSourceSql, freshFuelPriceSql } from "@/lib/price-freshness";
 import { fuelTypeEnum } from "@/types/fuel";
 import type { EvFees, StationsGeoJSONCollection, StationGeoJSON } from "@/types/station";
 
@@ -171,6 +171,7 @@ export async function GET(request: NextRequest) {
             WHERE p.station_id = s.id
               AND p.fuel_type = $5
               AND ${freshFuelPriceSql("p", "ps")}
+              AND ${currentSourceSql("p")}
             ORDER BY 3 DESC NULLS LAST
             LIMIT 1
           ) fp ON true

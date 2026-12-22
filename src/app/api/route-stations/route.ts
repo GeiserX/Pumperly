@@ -3,7 +3,7 @@ import { z } from "zod";
 import { stationPrice, stationRates } from "@/lib/exchange-rates";
 import { buildRouteFractionConverter } from "@/lib/route-geometry";
 import { prisma } from "@/lib/db";
-import { freshFuelPriceSql } from "@/lib/price-freshness";
+import { currentSourceSql, freshFuelPriceSql } from "@/lib/price-freshness";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { fuelTypeEnum } from "@/types/fuel";
 import type { EvFees, StationsGeoJSONCollection, StationGeoJSON } from "@/types/station";
@@ -168,6 +168,7 @@ export async function POST(request: NextRequest) {
             LEFT JOIN price_sources ps ON ps.country = s.country AND ps.source = p.source AND p.use_source_time
             WHERE p.station_id = s.id AND p.fuel_type = $5
               AND ${freshFuelPriceSql("p", "ps")}
+              AND ${currentSourceSql("p")}
             ORDER BY 3 DESC NULLS LAST LIMIT 1
           ) fp ON true
           WHERE s.geom && ST_Expand(r.g::geometry, $2, $3)
