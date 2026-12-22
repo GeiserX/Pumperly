@@ -223,9 +223,13 @@ function SourcesContent() {
         <li><strong>Sweden</strong> (since November 2026) &mdash; bensinpriser.nu</li>
         <li><strong>Cyprus</strong> (since October 2026) &mdash; Consumer Protection Service, Retail Fuel Price Observatory (CC BY-SA 4.0)</li>
         <li><strong>Norway</strong> (since May 2026) &mdash; Drivstoffappen</li>
-        <li><strong>Argentina</strong> (since May 2026) &mdash; Secretaria de Energia, datos.gob.ar</li>
-        <li><strong>Australia (NSW)</strong> (since March 2026) &mdash; FuelCheck, NSW Government (api.onegov.nsw.gov.au)</li>
         <li><strong>Ireland</strong> &mdash; PickAPump.ie</li>
+      </ul>
+
+      <h3>Sources that work only under a condition</h3>
+      <ul>
+        <li><strong>Argentina</strong> &mdash; Secretaria de Energia, datos.gob.ar. The source answers only servers in the Americas. pumperly.com has had no new prices since May 2026.</li>
+        <li><strong>Australia (NSW)</strong> &mdash; FuelCheck, NSW Government (api.onegov.nsw.gov.au). The source needs a key. pumperly.com has had no new prices since March 2026.</li>
       </ul>
 
       <h3>EV charging data</h3>
