@@ -17,7 +17,7 @@ Every source on this page carries one of these labels. The label describes what 
 | **Down** | The source is gone. The scraper is not scheduled unless you [turn it on](#choosing-what-runs). |
 | **Down from Europe** | The source does not answer European servers. The scraper is scheduled, because it works from other places. |
 
-A run that fails never deletes data. The prices from the last good run stay in the database, each with its date. [What a failing source looks like](#what-a-failing-source-looks-like) explains how to spot one.
+A run that fails never deletes data. The prices from the last good run stay in the database, each with its date. The map shows a fuel price for up to 30 days after its last confirmation. After that the station stays on the map in grey, without a price. [What a failing source looks like](#what-a-failing-source-looks-like) explains how to spot one.
 
 ## Fuel prices {#fuel-prices}
 

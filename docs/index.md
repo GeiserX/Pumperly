@@ -137,7 +137,7 @@ flowchart LR
 - It has EV charging prices for Germany only. Elsewhere the sources publish charger locations, not tariffs.
 - It has no fuel prices for the United States, only chargers. No national price feed exists.
 - It does not route without Valhalla, and its search box finds nothing without Photon. The shipped compose file starts neither.
-- It does not get new prices from a blocked source. The last good prices stay in the database with their date.
+- It does not get new prices from a blocked source. The map shows a fuel price for up to 30 days after its last confirmation. After that the station is grey and has no price.
 
 ## Privacy
 

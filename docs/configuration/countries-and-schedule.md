@@ -75,7 +75,7 @@ With [`PUMPERLY_EV_ENABLED=0`](../reference/environment-variables.md#pumperly_ev
 The value also sets the `enabledCountries` list that [`/api/config`](../reference/api.md) and `/api/stats` report. That list only holds the 39 fuel-price country codes, so `US`, `AU_NSW` and `EV_` entries never appear in it.
 
 !!! warning "Removing a country does not remove its stations"
-    The map reads stations straight from the database and does not filter them by country. Taking a country out of the list stops its scrapers, but its stations and last prices stay visible. To remove them, delete the rows. Prices are deleted with their stations.
+    The map reads stations straight from the database and does not filter them by country. Taking a country out of the list stops its scrapers, but its stations stay visible, and so do its fuel prices until they are 30 days old. To remove them, delete the rows. Prices are deleted with their stations.
 
     ```sql
     DELETE FROM stations WHERE country = 'XX';

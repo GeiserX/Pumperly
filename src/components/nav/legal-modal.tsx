@@ -217,7 +217,7 @@ function SourcesContent() {
       </ul>
 
       <h3>Sources that no longer update</h3>
-      <p>These sources closed or refuse automated access. Pumperly has no current prices from them.</p>
+      <p>These sources closed or refuse automated access. Pumperly has no current prices from them. A fuel price that has not been confirmed for 30 days is not shown.</p>
       <ul>
         <li><strong>Fuelo.net</strong> (since June 2026) &mdash; Bosnia and Herzegovina, Bulgaria, Czech Republic, Estonia, Hungary, Latvia, North Macedonia, Poland, Slovakia, Switzerland, Turkey</li>
         <li><strong>Sweden</strong> (since November 2026) &mdash; bensinpriser.nu</li>

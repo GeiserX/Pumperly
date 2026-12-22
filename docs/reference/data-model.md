@@ -177,7 +177,7 @@ One row per country and price source. Each successful price write of a run sets 
 | `source` | `varchar(50)` | No | The `source` of the price rows. |
 | `confirmed_at` | `timestamptz` | Yes | When the source last confirmed its prices for this country, changed or not. `null` when the source dates its own rows (OCPDB): those keep the upstream time in `reported_at`. |
 
-A run that finds no change writes only this row. Readers show `GREATEST(fuel_prices.reported_at, price_sources.confirmed_at)`, so a price that has not changed in a week still reads as confirmed by the last run. When a source fails, `confirmed_at` stops moving, and its prices age on the map as before.
+A run that finds no change writes only this row. Readers show `GREATEST(fuel_prices.reported_at, price_sources.confirmed_at)`, so a price that has not changed in a week still reads as confirmed by the last run. When a source fails, `confirmed_at` stops moving, and its prices age. After 30 days the map no longer shows them. The rows stay. See [Stale price](glossary.md#stale-price).
 
 ## Indexes and constraints
 
@@ -252,7 +252,7 @@ Prices are updated in place, not appended. The database holds the current price 
 
 ## Reading the newest price
 
-To query the data yourself, join each station to its newest price for one fuel. This is the pattern the app's own station endpoints use:
+To query the data yourself, join each station to its newest price for one fuel. This is the pattern the app's own station endpoints use, without their [30-day limit](glossary.md#stale-price):
 
 ```sql
 SELECT s.name, s.brand, s.city, fp.price, fp.currency, fp.reported_at

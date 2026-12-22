@@ -226,11 +226,14 @@ d("route-stations POST handler against PostGIS (integration)", () => {
       const body = (await res.json()) as { features: Array<{ properties: { reportedAt?: string } }> };
       return body.features[0].properties.reportedAt;
     };
-    await client.query(`UPDATE fuel_prices SET reported_at = '2026-03-01T08:00:00Z'`);
+    const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+    const reported = daysAgo(3);
+    const confirmed = daysAgo(2);
+    await client.query(`UPDATE fuel_prices SET reported_at = $1`, [reported]);
     try {
-      expect(await ask()).toBe("2026-03-01T08:00:00.000Z");
-      await client.query(`INSERT INTO price_sources VALUES ('ES', 'test', '2026-03-01T10:00:00Z')`);
-      expect(await ask()).toBe("2026-03-01T10:00:00.000Z");
+      expect(await ask()).toBe(reported);
+      await client.query(`INSERT INTO price_sources VALUES ('ES', 'test', $1)`, [confirmed]);
+      expect(await ask()).toBe(confirmed);
     } finally {
       await client.query(`DELETE FROM price_sources`);
     }
@@ -273,5 +276,27 @@ d("route-stations POST handler against PostGIS (integration)", () => {
   it("DEG_PAD stays in lockstep with the corridor constant", () => {
     // Guards against the test silently diverging from route.ts's bbox-pad math.
     expect(DEG_PAD).toBeCloseTo((CORRIDOR_METERS / 1000 / 111.32) * 1.2, 12);
+  });
+
+  it("leaves out a station whose price is over 30 days old, until its source confirms it", async () => {
+    const names = async () => {
+      const res = await POST(
+        makeRequest({ geometry: { type: "LineString", coordinates: ROUTE }, fuel: "E5", corridorKm: CORRIDOR_KM }),
+      );
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { features: Array<{ properties: { name: string } }> };
+      return body.features.map((f) => f.properties.name);
+    };
+    try {
+      await client.query("UPDATE fuel_prices SET reported_at = now() - interval '29 days'");
+      expect(await names()).toContain("Repsol Centro");
+      await client.query("UPDATE fuel_prices SET reported_at = now() - interval '31 days'");
+      expect(await names()).toEqual([]);
+      await client.query("INSERT INTO price_sources VALUES ('ES', 'test', now())");
+      expect(await names()).toContain("Repsol Centro");
+    } finally {
+      await client.query("DELETE FROM price_sources");
+      await client.query("UPDATE fuel_prices SET reported_at = now()");
+    }
   });
 });

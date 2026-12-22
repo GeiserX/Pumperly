@@ -148,6 +148,8 @@ Mix of Fuelo.net scrapers (`src/scrapers/fuelo.ts`), dedicated scrapers (ANWB, P
 
 **Blocked sources**: `src/scrapers/blocked.ts` lists the scrapers the scheduler and `--country=all` leave out. Set `PUMPERLY_SCRAPE_INTERVAL_XX=12` to turn one back on; the global interval does not. A search in Dec 2026 found no other open per-station source for them; `docs/data/coverage.md` records what exists per country, so read it before searching again.
 
+**Stale prices**: a fuel price whose last confirmation (`GREATEST(reported_at, confirmed_at)`) is over 30 days old is never shown as current. `/api/stations` returns the station without a price, `/api/stations/nearest` and `/api/route-stations` leave it out, and `/api/stats` does not count it. The cutoff and the SQL live in `src/lib/price-freshness.ts`; any new fuel price query must use them. EV queries do not. The rows stay in the database.
+
 **Fuelo Dependency Note**: Research (Mar 2026) confirmed no viable government API alternatives exist for most Fuelo countries. Only DE, ES, AT, FR, DK, IT, GB, PT, SI have true government/official APIs. The EU AFIR Delegated Regulation 2024/1557 should eventually require station-level price data from EU member states, but implementation is incomplete as of 2026. Bosnia's FMT EOPC API (`fmteopc.azurewebsites.net`) has full station-level data but requires authentication.
 
 ---

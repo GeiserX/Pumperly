@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { freshFuelPriceSql } from "@/lib/price-freshness";
 import { getConfig, COUNTRIES } from "@/lib/config";
 
 interface CountStats {
@@ -15,7 +16,9 @@ interface CountStats {
 // each call. The same numbers come out of two hash aggregates with no sort.
 // For prices following the source marker, age is GREATEST(reported_at, confirmed_at): runs write only the
 // prices that changed, and price_sources records when each source last
-// confirmed the rest.
+// confirmed the rest. `prices` counts what the map can show: every EV tariff
+// and the fresh fuel prices. last_update stays the true last date, so a frozen
+// country shows how long it has been frozen.
 const STATS_SQL = `
   WITH st AS (
     SELECT country, COUNT(*)::int AS stations
@@ -23,7 +26,8 @@ const STATS_SQL = `
     GROUP BY country
   ),
   pr AS (
-    SELECT s.country, COUNT(*)::int AS prices, MAX(GREATEST(fp.reported_at, ps.confirmed_at)) AS last_update
+    SELECT s.country, COUNT(*) FILTER (WHERE fp.fuel_type = 'EV' OR ${freshFuelPriceSql("fp", "ps")})::int AS prices,
+      MAX(GREATEST(fp.reported_at, ps.confirmed_at)) AS last_update
     FROM fuel_prices fp
     JOIN stations s ON s.id = fp.station_id
     LEFT JOIN price_sources ps ON ps.country = s.country AND ps.source = fp.source AND fp.use_source_time

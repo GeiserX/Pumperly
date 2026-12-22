@@ -270,7 +270,7 @@ Things to know:
 
 - **Stations have no id upstream.** The scraper identifies each station by its coordinates, rounded to 5 decimal places (about 1 m).
 - **Each price has its own date.** The scraper stores the time the operator submitted it, read as Lithuanian local time.
-- **It replaced Fuelo.net.** Prices with the old source key, `fuelo_lt`, stay in the database.
+- **It replaced Fuelo.net.** Prices with the old source key, `fuelo_lt`, stay in the database, and the map hides them.
 
 ### Mexico {#mexico}
 

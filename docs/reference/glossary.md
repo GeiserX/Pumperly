@@ -127,6 +127,10 @@ The name a scraper is scheduled and configured under. Fuel scrapers use the coun
 
 The place a scraper gets its data from: a government feed, a commercial API or a community site. Each price row stores its source name, such as `miteco` for Spain's ministry or `anwb` for the Netherlands, Belgium and Luxembourg. EV sources store no prices. A scraper run replaces only the prices of its own source in its own country, so sources never overwrite each other. See [Data sources](../data/coverage.md).
 
+## Stale price {#stale-price}
+
+A fuel price that its source last confirmed more than 30 days ago. Pumperly keeps it in the database but does not show it. On the map the station is grey and has no price. The lists of nearby stations and of stations along a route leave it out, so it cannot be the cheapest or a planned stop. The limit is `FUEL_PRICE_MAX_AGE_DAYS` in [`src/lib/price-freshness.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/lib/price-freshness.ts). EV charger prices have no such limit.
+
 ## Static dataset {#static-dataset}
 
 Station data committed to the repository instead of fetched from the network. Each one is scheduled like a scraper under a `STATIC_<SOURCE>` key. See [Adding a country](../data/adding-a-country.md).
