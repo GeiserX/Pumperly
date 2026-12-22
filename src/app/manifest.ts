@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Pumperly",
     short_name: "Pumperly",
     description:
-      "Find the cheapest fuel & EV charging stations along your route. Real-time prices across 36 countries.",
+      "Find the cheapest fuel & EV charging stations along your route. Real-time prices across 23 countries.",
     start_url: "/",
     display: "standalone",
     background_color: "#0c111b",

@@ -19,7 +19,7 @@ hide:
 
 ---
 
-**Pumperly** is an open-source map of fuel prices and EV chargers with a route planner on top. Pick a destination and it draws the route, lists every station along it with its price and the minutes a stop would add, and plans the cheapest places to fill up. Prices come straight from government and community sources in 22 countries, with no key to set. Use it at [pumperly.com](https://pumperly.com) or [run your own copy with Docker Compose](getting-started/docker-compose.md) and read [Planning a route](using/routes.md) to see what it does with a trip.
+**Pumperly** is an open-source map of fuel prices and EV chargers with a route planner on top. Pick a destination and it draws the route, lists every station along it with its price and the minutes a stop would add, and plans the cheapest places to fill up. Prices come straight from government and community sources in 21 countries, with no key to set. Use it at [pumperly.com](https://pumperly.com) or [run your own copy with Docker Compose](getting-started/docker-compose.md) and read [Planning a route](using/routes.md) to see what it does with a trip.
 
 [Open pumperly.com](https://pumperly.com){ .md-button .md-button--primary }
 [Run it yourself](getting-started/docker-compose.md){ .md-button }
@@ -84,7 +84,7 @@ Open **Plan fuel stops**, give it your tank size, consumption and how full you s
 ## What it shows
 
 - Fuel stations with their latest prices for the fuel you choose: diesel, petrol, LPG, CNG, LNG, hydrogen, HVO and AdBlue. See [Fuel types](reference/fuel-types.md).
-- Live prices from 22 countries with no key to set, and from two more with a free key. 39 countries are supported in all; [Coverage and status](data/coverage.md) lists each one, its source and whether the source works today.
+- Live prices from 21 countries with no key to set, and from two more with a free key. 39 countries are supported in all; [Coverage and status](data/coverage.md) lists each one, its source and whether the source works today.
 - EV chargers from the official registries of Spain and Germany and from [Open Charge Map](https://openchargemap.org) elsewhere. See [EV charging](using/ev-charging.md).
 - A station's popup: brand, address, price, when it was last updated, directions, and a link to share. See [Station popup](using/map.md#station-popup).
 - Routes with up to five stops and up to three alternatives, when Valhalla is configured; address search as you type, when Photon is configured.
@@ -137,7 +137,7 @@ flowchart LR
 - It has EV charging prices for Germany only. Elsewhere the sources publish charger locations, not tariffs.
 - It has no fuel prices for the United States, only chargers. No national price feed exists.
 - It does not route without Valhalla, and its search box finds nothing without Photon. The shipped compose file starts neither.
-- It does not store prices for a paused or blocked source. The last good prices stay on the map, and each popup says how old they are.
+- It does not get new prices from a blocked source. The last good prices stay in the database with their date.
 
 ## Privacy
 

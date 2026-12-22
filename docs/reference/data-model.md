@@ -208,6 +208,7 @@ To keep sources apart, scrapers prefix the upstream id with a short tag. Some ex
 | Source | `external_id` form |
 | --- | --- |
 | `bensinpriser` (Sweden) | `se-bp-<station id>` |
+| `lea_lt` (Lithuania) | `lt-lea-<latitude>,<longitude>`, rounded to 5 decimals. The source has no station id. |
 | `nsw_fuelcheck` (New South Wales) | `nsw_<station code>` |
 | `ocm` (OpenChargeMap, every country) | `ocm-<POI id>` |
 | `reve` (Mapa REVE, Spain) | `reve-<location id>` |

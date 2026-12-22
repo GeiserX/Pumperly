@@ -96,7 +96,7 @@ The cost is stale data. The prices on the map keep the age of the last good run,
 
 A line such as `[<source>] Fatal error: <Source> HTTP 403` means the source refuses the request. Some sources block automated clients, some forbid them in their terms or `robots.txt`, and some refuse whole network ranges.
 
-Do not try to work around a block. A source that blocks Pumperly stays down until the source changes its mind or offers an official way in, such as an API with a key. Check [Coverage and status](../data/coverage.md) for sources known to be blocked.
+Do not try to work around a block. A source that blocks Pumperly stays down until the source changes its mind or offers an official way in, such as an API with a key. [Coverage and status](../data/coverage.md) lists the sources known to be blocked. Their scrapers are [off by default](../configuration/countries-and-schedule.md#blocked-sources).
 
 To stop the failing runs, turn the country off with `PUMPERLY_SCRAPE_INTERVAL_<KEY>=0`, for example `PUMPERLY_SCRAPE_INTERVAL_IE=0`. Its last prices stay on the map.
 

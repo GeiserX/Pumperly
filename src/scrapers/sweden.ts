@@ -6,6 +6,11 @@ import type { FuelType } from "../types/station";
 // ---------------------------------------------------------------------------
 // Sweden — bensinpriser.nu bulk map feed
 // ---------------------------------------------------------------------------
+// BLOCKED since November 2026, see blocked.ts. /karta/data now answers
+// `{stations, thresholds}` where each fuel holds a price level from 0 to 3
+// instead of a price, and the station pages answer a Cloudflare challenge.
+// Everything below describes the feed as it was.
+//
 // The previous source (DrivstoffAppen, api.drivstoffappen.no/api/v1) was
 // retired upstream. As of 2026-09-21 every /api/v1/* path answers
 // `HTTP 404 {"statusCode":404,"message":"Endpoint not found"}`, including the

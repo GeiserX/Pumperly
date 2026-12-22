@@ -57,7 +57,7 @@ The short code Pumperly uses for a fuel, such as `B7` for diesel or `E10` for pe
 
 ## Fuelo.net {#fuelo}
 
-A community-sourced fuel price site that covers many countries in Europe and nearby. One shared Pumperly scraper reads it for twelve countries, among them Switzerland, Poland and the Czech Republic. Fuelo.net currently refuses those requests, so these countries are paused. See [Fuel price sources](../data/fuel-sources.md#fuelo) and [Coverage and status](../data/coverage.md).
+A community-sourced fuel price site that covers many countries in Europe and nearby. One shared Pumperly scraper reads it for eleven countries, among them Switzerland, Poland and the Czech Republic. Fuelo.net refuses those requests, so these scrapers are off by default. See [Fuel price sources](../data/fuel-sources.md#fuelo) and [Coverage and status](../data/coverage.md).
 
 ## GeoJSON {#geojson}
 

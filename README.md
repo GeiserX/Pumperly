@@ -5,7 +5,7 @@
 <h1 align="center">Pumperly</h1>
 
 <p align="center">
-  <strong>Open-source fuel and EV route planner with live prices from 22 countries. Self-hostable.</strong>
+  <strong>Open-source fuel and EV route planner with live prices from 21 countries. Self-hostable.</strong>
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
   <a href="https://owndata.club/projects/pumperly/"><img src="https://owndata.club/assets/badge/member.svg" alt="Member of OwnDataClub"></a>
 </p>
 
-Pumperly is a map of fuel prices and EV chargers with a route planner on top. Pick a destination and it draws the route, lists every station along it with its price and the minutes a stop would add, and plans the cheapest places to fill up. Prices come from government and community sources in 22 countries with no key to set. **Try it at [pumperly.com](https://pumperly.com)**, or run your own copy with Docker Compose.
+Pumperly is a map of fuel prices and EV chargers with a route planner on top. Pick a destination and it draws the route, lists every station along it with its price and the minutes a stop would add, and plans the cheapest places to fill up. Prices come from government and community sources in 21 countries with no key to set. **Try it at [pumperly.com](https://pumperly.com)**, or run your own copy with Docker Compose.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/GeiserX/Pumperly/main/docs/images/screenshots/route-planner.png" alt="A diesel route from Lisbon to Porto with the refuel planner open: one numbered stop on the map, the fuel level before and after it, and the total fuel cost" width="900"/>
@@ -28,7 +28,7 @@ Pumperly is a map of fuel prices and EV chargers with a route planner on top. Pi
 - Shows every station on the map coloured by price, green for the cheapest 5% on screen to purple for the most expensive.
 - Lists the stations along your route with the extra minutes each one costs, and hides the ones past the detour you allow.
 - Plans the cheapest fuel stops for the trip from your tank size, consumption and how full you start.
-- Keeps prices fresh from 22 countries with no API key, and from two more with a free key. Supports 39 countries in all, each listed with its status.
+- Keeps prices fresh from 21 countries with no API key, and from two more with a free key. Supports 39 countries in all, each listed with its status.
 - Shows EV chargers from the official registries of Spain and Germany and from Open Charge Map everywhere else.
 - Converts prices into 37 currencies with the European Central Bank's daily rates, and speaks 17 languages.
 - Makes any station or route a link you can share.

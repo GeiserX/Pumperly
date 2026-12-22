@@ -99,7 +99,6 @@ describe("UKScraper", () => {
         .mockResolvedValueOnce(feed("e", "2026-05-01"))
         .mockResolvedValueOnce(feed("f", "2027-01-01T10:30:00Z"))
         .mockResolvedValueOnce(feed("c", "29/03/2026 01:30:00")) // skipped spring hour
-        .mockResolvedValueOnce(feed("g", "2026-11-24 10:15:30"))
         .mockImplementation(async () => new Response(null, { status: 503 }));
       const { prices, complete } = await scraper.fetch();
       expect(prices.map((p) => p.reportedAt?.toISOString())).toEqual([
@@ -108,10 +107,24 @@ describe("UKScraper", () => {
         "2026-04-30T23:00:00.000Z", "2026-04-30T23:00:00.000Z",
         "2026-04-30T23:00:00.000Z", "2026-04-30T23:00:00.000Z",
         "2026-12-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z",
-        undefined, undefined, undefined, undefined,
+        undefined, undefined,
       ]);
       expect(complete).toBe(false);
     }
+  });
+
+  it("never reports a complete listing, so dropped retailers keep their rows", async () => {
+    const { UKScraper } = await import("./uk");
+    vi.mocked(fetch).mockImplementation(async (url) => Response.json({
+      last_updated: "24/11/2026 10:15:30",
+      stations: [{
+        site_id: String(url), brand: "A", address: "", postcode: "",
+        location: { latitude: 52, longitude: -1 }, prices: { E10: 145 },
+      }],
+    }));
+    const { answeredPartitions, complete } = await new UKScraper().fetch();
+    expect(answeredPartitions).toEqual(["Asda", "Esso", "Morrisons", "SGN", "JET", "Moto"]);
+    expect(complete).toBe(false);
   });
 
   it("skips sentinel prices >= 900 pence", async () => {

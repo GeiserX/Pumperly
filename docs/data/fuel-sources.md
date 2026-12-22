@@ -161,32 +161,6 @@ Things to know:
 - **Prices outside 0.30 to 4.00 EUR per litre are dropped** before the shared checks run.
 - **The brand is the operator's name** with legal suffixes such as `d.d.` and `d.o.o.` removed.
 
-### Cyprus {#cyprus}
-
-The Consumer Protection Service runs a retail fuel price observatory. It is a web form that lists every station's pump price for one fuel at a time.
-
-| | |
-|---|---|
-| Source key | `cy_observatory` |
-| Scraper | [`src/scrapers/cyprus.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/cyprus.ts) |
-| Currency | EUR |
-| Every | 6 h |
-| API key | None |
-| Licence | CC BY-SA 4.0: credit the Consumer Protection Service and share derived data alike |
-
-| Observatory fuel | Code |
-|---|---|
-| 1, Unleaded 95 | `E5` |
-| 2, Unleaded 98 | `E5_98` |
-| 3, Diesel | `B7` |
-
-Things to know:
-
-- **Four requests per run.** The scraper loads the form once, then submits it once per fuel.
-- **Stations have no id upstream.** The scraper identifies each station by its coordinates, rounded to 5 decimal places (about 1 m).
-- **Coordinates come in two formats.** Most are decimal degrees. Some are degrees, minutes and seconds, such as `34°39'13.5"N 32°58'26.3"E`. The scraper reads both.
-- **Offline stations are skipped.** The observatory marks stations that stopped reporting, and their prices may be stale.
-
 ### France {#france}
 
 The French government publishes live pump prices on data.economie.gouv.fr, in the dataset `prix-des-carburants-en-france-flux-instantane-v2`. The scraper downloads the whole dataset in one bulk export.
@@ -272,6 +246,31 @@ Things to know:
 - **Unlisted names are matched by keyword.** The scraper checks `hvo` first and maps it to `HVO`. A name containing `gasolio` or `diesel` becomes `B7`, `benzina` or `super` becomes `E5`, `gpl` becomes `LPG`, `metano` or `gnc` becomes `CNG`, and `gnl` becomes `LNG`.
 - **Self-service and attended prices share a code.** The price file lists both, and the scraper stores both under the same fuel code. The map shows one of them.
 - **A price whose station is not in the registry file is skipped.**
+
+### Lithuania {#lithuania}
+
+The Lithuanian Energy Agency (LEA) collects the prices every filling station must report, and publishes them through an open API. One request returns the whole country.
+
+| | |
+|---|---|
+| Source key | `lea_lt` |
+| Scraper | [`src/scrapers/lithuania.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/lithuania.ts) |
+| Currency | EUR |
+| Every | 6 h |
+| API key | None |
+| Licence | [LEA's terms](https://www.ena.lt/eda/): credit VšĮ Lietuvos energetikos agentūra with a link to [www.ena.lt](https://www.ena.lt), and name the filling station operators as the primary source |
+
+| LEA fuel | Code |
+|---|---|
+| `benzinas_95` | `E5` |
+| `dyzelinas` | `B7` |
+| `snd` | `LPG` |
+
+Things to know:
+
+- **Stations have no id upstream.** The scraper identifies each station by its coordinates, rounded to 5 decimal places (about 1 m).
+- **Each price has its own date.** The scraper stores the time the operator submitted it, read as Lithuanian local time.
+- **It replaced Fuelo.net.** Prices with the old source key, `fuelo_lt`, stay in the database.
 
 ### Mexico {#mexico}
 
@@ -441,7 +440,7 @@ Things to know:
 
 ### United Kingdom {#united-kingdom}
 
-Under the Competition and Markets Authority's open data scheme, large retailers each publish a JSON feed of their station prices. The scraper reads 13 of them.
+Under the Competition and Markets Authority's open data scheme, large retailers each publish a JSON feed of their station prices. The scraper reads six of them.
 
 | | |
 |---|---|
@@ -452,7 +451,9 @@ Under the Competition and Markets Authority's open data scheme, large retailers 
 | API key | None |
 | Licence | Open Government Licence v3.0 |
 
-The feeds read are Asda, BP, Esso, Tesco, Morrisons, Sainsbury's, MFG, SGN, JET, Moto, Rontec, Ascona and Karan.
+The feeds read are Asda, Esso, Morrisons, SGN, JET and Moto.
+
+The scheme was voluntary, and the statutory [Fuel Finder](https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email) is replacing it. BP, Tesco, Sainsbury's, MFG, Rontec, Ascona and Karan were dropped in December 2026, because their feeds were gone or had not changed for months. Fuel Finder needs a GOV.UK One Login account, and Pumperly has no scraper for it yet.
 
 | Feed code | Code |
 |---|---|
@@ -465,7 +466,7 @@ Things to know:
 
 - **Shell is not included.** It publishes HTML instead of JSON.
 - **Prices arrive in pence per litre.** The scraper divides by 100. Values of 900 pence or more, or 1 penny or less, are placeholders and are skipped.
-- **A failed feed keeps its last prices.** Other retailers can still update prices and remove listings. The scraper uses each feed's update time, capped at the time of the scrape. Dates without a time mean midnight in London. A missing or unreadable timestamp falls back to scrape time.
+- **A failed feed keeps its last prices.** Other retailers can still update prices and remove listings. Prices from the dropped retailers stay in the database with their last date. The scraper uses each feed's update time, capped at the time of the scrape. Dates without a time mean midnight in London. A missing or unreadable timestamp falls back to scrape time.
 - **Northern Ireland is included.** Stations between 49–61° N and 11° W–2.5° E are kept.
 - **The feeds carry no town field.** The town stays empty.
 
@@ -655,58 +656,29 @@ Things to know:
 - **Stale or failed price data is refused.** The run aborts and keeps the stored stations and prices when the API fails, answers in another currency, was last updated more than 10 days ago, or announced its next price change more than 3 days ago.
 - **cenagoriva.rs is not used any more.** It was the price source until its domain expired on 1 December 2026.
 
-### Sweden {#sweden}
-
-bensinpriser.nu is Sweden's long-running community price site. Its map loads every station from one bulk JSON feed, and the scraper reads that feed in one request. The site's `robots.txt` allows every path.
-
-| | |
-|---|---|
-| Source key | `bensinpriser` |
-| Scraper | [`src/scrapers/sweden.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/sweden.ts) |
-| Currency | SEK |
-| Every | 12 h |
-| API key | None |
-
-| Feed field | Code |
-|---|---|
-| `price95` | `E5` |
-| `price98` | `E5_98` |
-| `priceDiesel` | `B7` |
-| `priceBiodiesel` | `HVO` |
-| `priceFordonsgas` | `CNG`, priced per kg |
-
-Things to know:
-
-- **Two fields are dropped on purpose.** `priceLpg` repeats the ethanol price byte for byte, and Swedish forecourts sell E85, not autogas. `priceEtanol` is E85, which has no fuel code. Filing it as `E10` would show an E85 price to drivers filtering for 95-octane E10.
-- **95-octane is stored as `E5`,** although Swedish 95 is an E10 blend. This matches Sweden's default fuel on the map.
-- **Only recently reported stations carry a price.** Stations without a report are dropped.
-- **`Övriga` means unbranded.** Those stations get no brand.
-- **Old Swedish data is cleaned up automatically.** After a run with no errors and at least 200 stations, the scraper deletes Swedish prices from two retired sources, `drivstoffappen` and `bensinpriser_nu`. It then deletes the stations left with no price.
-
 ## Sources that do not work today {#unavailable-sources}
 
-These scrapers are still in the code and still scheduled, but their sources refuse the requests. Each run fails and writes nothing, and the last prices stay on the map. [Coverage and status](coverage.md#choosing-what-runs) shows how to stop the requests.
+These scrapers are still in the code, but they are not scheduled, because their sources refuse the requests or are gone. Their last prices stay in the database. [Coverage and status](coverage.md#choosing-what-runs) shows how to turn one back on, and [what was checked instead](coverage.md#alternatives-checked).
 
-### Fuelo.net: twelve countries {#fuelo}
+### Fuelo.net: eleven countries {#fuelo}
 
-Fuelo.net is a pan-European fuel price site. One shared scraper, [`src/scrapers/fuelo.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/fuelo.ts), serves twelve countries, each through its own subdomain.
+Fuelo.net is a pan-European fuel price site. One shared scraper, [`src/scrapers/fuelo.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/fuelo.ts), serves eleven countries, each through its own subdomain.
 
-**Status: paused.** Fuelo answers the station-list request with HTTP 403, and its `robots.txt` disallows the endpoint. Pumperly respects that and does not work around it. No replacement source is in place.
+**Status: blocked.** Fuelo answers the station-list request with HTTP 403, and its `robots.txt` disallows the endpoint. Pumperly respects that and does not work around it. No open replacement was found.
 
 | Country | Scraper | Source key | Fallback currency | Every |
 |---|---|---|---|---|
-| Bosnia and Herzegovina | [`bosnia.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/bosnia.ts) | `fuelo_ba` | BAM | 12 h |
-| Bulgaria | [`bulgaria.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/bulgaria.ts) | `fuelo_bg` | EUR | 12 h |
-| Czech Republic | [`czech.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/czech.ts) | `fuelo_cz` | CZK | 12 h |
-| Estonia | [`estonia.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/estonia.ts) | `fuelo_ee` | EUR | 12 h |
-| Hungary | [`hungary.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/hungary.ts) | `fuelo_hu` | HUF | 12 h |
-| Latvia | [`latvia.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/latvia.ts) | `fuelo_lv` | EUR | 12 h |
-| Lithuania | [`lithuania.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/lithuania.ts) | `fuelo_lt` | EUR | 12 h |
-| North Macedonia | [`north-macedonia.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/north-macedonia.ts) | `fuelo_mk` | MKD | 12 h |
-| Poland | [`poland.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/poland.ts) | `fuelo_pl` | PLN | 12 h |
-| Slovakia | [`slovakia.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/slovakia.ts) | `fuelo_sk` | EUR | 12 h |
-| Switzerland | [`switzerland.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/switzerland.ts) | `fuelo_ch` | CHF | 12 h |
-| Turkey | [`turkey.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/turkey.ts) | `fuelo_tr` | TRY | 12 h |
+| Bosnia and Herzegovina | [`bosnia.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/bosnia.ts) | `fuelo_ba` | BAM | Off |
+| Bulgaria | [`bulgaria.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/bulgaria.ts) | `fuelo_bg` | EUR | Off |
+| Czech Republic | [`czech.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/czech.ts) | `fuelo_cz` | CZK | Off |
+| Estonia | [`estonia.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/estonia.ts) | `fuelo_ee` | EUR | Off |
+| Hungary | [`hungary.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/hungary.ts) | `fuelo_hu` | HUF | Off |
+| Latvia | [`latvia.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/latvia.ts) | `fuelo_lv` | EUR | Off |
+| North Macedonia | [`north-macedonia.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/north-macedonia.ts) | `fuelo_mk` | MKD | Off |
+| Poland | [`poland.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/poland.ts) | `fuelo_pl` | PLN | Off |
+| Slovakia | [`slovakia.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/slovakia.ts) | `fuelo_sk` | EUR | Off |
+| Switzerland | [`switzerland.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/switzerland.ts) | `fuelo_ch` | CHF | Off |
+| Turkey | [`turkey.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/turkey.ts) | `fuelo_tr` | TRY | Off |
 
 When the source answers, a run works in two phases. First, one request lists every station id and position inside the country's bounding box. Then one request per station reads its name, address and prices, with a short pause after every five stations. Station ids take the form `fuelo_<id>`, and the brand comes from the station's logo name.
 
@@ -729,6 +701,36 @@ Things to know:
 - **The currency comes from each price label,** such as `563,8 HUF/l` or `1,42 €/l`. The fallback currency applies only when the label shows none the scraper recognises.
 - **A lone dot is ambiguous.** In `1.518`, the dot is a decimal point for EUR, GBP, CHF, BGN, BAM, PLN and RON, and a thousands separator for every other currency. For HUF, `1.518` means 1518. The per-currency price check catches a misread value.
 
+### Cyprus {#cyprus}
+
+The Consumer Protection Service runs a retail fuel price observatory. It was a web form that listed every station's pump price for one fuel at a time.
+
+| | |
+|---|---|
+| Source key | `cy_observatory` |
+| Scraper | [`src/scrapers/cyprus.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/cyprus.ts) |
+| Currency | EUR |
+| Every | Off by default |
+| API key | None |
+| Licence | CC BY-SA 4.0: credit the Consumer Protection Service and share derived data alike |
+
+**Status: blocked.** The form went offline at the end of October 2026. The [new site](https://petroleumprices.meci.gov.cy/) asks for a captcha before it shows prices, and Pumperly does not work around it. The service also offers an XML feed [on application](https://www.data.gov.cy/dataset/432).
+
+The scraper reads the old form, and maps these fuels:
+
+| Observatory fuel | Code |
+|---|---|
+| 1, Unleaded 95 | `E5` |
+| 2, Unleaded 98 | `E5_98` |
+| 3, Diesel | `B7` |
+
+Things to know:
+
+- **Four requests per run.** The scraper loads the form once, then submits it once per fuel.
+- **Stations have no id upstream.** The scraper identifies each station by its coordinates, rounded to 5 decimal places (about 1 m).
+- **Coordinates come in two formats.** Most are decimal degrees. Some are degrees, minutes and seconds, such as `34°39'13.5"N 32°58'26.3"E`. The scraper reads both.
+- **Offline stations are skipped.** The observatory marks stations that stopped reporting, and their prices may be stale.
+
 ### Ireland {#ireland}
 
 Pick A Pump is an Irish price site where drivers report prices.
@@ -738,7 +740,7 @@ Pick A Pump is an Irish price site where drivers report prices.
 | Source key | `pickapump` |
 | Scraper | [`src/scrapers/ireland.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/ireland.ts) |
 | Currency | EUR |
-| Every | 12 h |
+| Every | Off by default |
 | API key | None |
 
 **Status: blocked.** Pick A Pump rejects scrapers with HTTP 403, and its `robots.txt` disallows them. No open alternative source exists.
@@ -764,10 +766,10 @@ DrivstoffAppen was Norway's main fuel price aggregator. It built on the country'
 | Source key | `drivstoffappen` |
 | Scraper | [`src/scrapers/norway.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/norway.ts) |
 | Currency | NOK |
-| Every | 6 h |
+| Every | Off by default |
 | API key | None |
 
-**Status: down.** The public API is retired. The endpoint that issued session tokens answers HTTP 404, and its successor requires authorisation that is not publicly available. The scraper still sends that one request each run, so Norway recovers on its own if the public API returns.
+**Status: down.** The public API is retired. The endpoint that issued session tokens answers HTTP 404, and its successor requires authorisation that is not publicly available.
 
 No replacement is adopted. The alternatives either forbid scraping, require credentials meant only for their own apps, or publish data that does not hold up. Statistics Norway publishes national monthly averages, not station prices.
 
@@ -781,3 +783,35 @@ When the source answers, the scraper maps these fuels:
 | 4, Frigårdsdiesel (farm diesel) | `B7` |
 | 7, HVO 100 | `HVO` |
 | 9, E-85 | Not used: no E85 code, and it is not E10 |
+
+### Sweden {#sweden}
+
+bensinpriser.nu is Sweden's long-running community price site. Its map loaded every station and price from one bulk JSON feed, and the scraper reads that feed in one request.
+
+| | |
+|---|---|
+| Source key | `bensinpriser` |
+| Scraper | [`src/scrapers/sweden.ts`](https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/sweden.ts) |
+| Currency | SEK |
+| Every | Off by default |
+| API key | None |
+
+**Status: blocked.** Since November 2026 the feed holds a price level from 0 to 3 for each station, not a price. The station pages that still show prices sit behind a bot check, and Pumperly does not work around it. Sweden has no official station-level source.
+
+When the feed holds prices, the scraper maps these fields:
+
+| Feed field | Code |
+|---|---|
+| `price95` | `E5` |
+| `price98` | `E5_98` |
+| `priceDiesel` | `B7` |
+| `priceBiodiesel` | `HVO` |
+| `priceFordonsgas` | `CNG`, priced per kg |
+
+Things to know:
+
+- **Two fields are dropped on purpose.** `priceLpg` repeats the ethanol price byte for byte, and Swedish forecourts sell E85, not autogas. `priceEtanol` is E85, which has no fuel code. Filing it as `E10` would show an E85 price to drivers filtering for 95-octane E10.
+- **95-octane is stored as `E5`,** although Swedish 95 is an E10 blend. This matches Sweden's default fuel on the map.
+- **Only recently reported stations carry a price.** Stations without a report are dropped.
+- **`Övriga` means unbranded.** Those stations get no brand.
+- **Old Swedish data is cleaned up automatically.** After a run with no errors and at least 200 stations, the scraper deletes Swedish prices from two retired sources, `drivstoffappen` and `bensinpriser_nu`. It then deletes the stations left with no price.
