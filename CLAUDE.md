@@ -99,7 +99,7 @@ The closest analog is **A Better Route Planner (ABRP)** for EVs — Pumperly doe
 | Italy | MIMIT CSV (pipe-delimited) | Daily | ~23,605 | None | ✅ Running |
 | Austria | E-Control API (per-district) | Real-time | ~920 | None | ✅ Running |
 | Germany | Tankerkoenig v4 API | Real-time | ~14,347 | Free API key | ✅ Running |
-| UK | CMA scheme (6 retailer JSON feeds still kept up) | Near real-time | ~1,150 | None | ⚠️ Partial; full coverage needs Fuel Finder (GOV.UK One Login) |
+| UK | CMA scheme (6 retailer JSON feeds read; only Asda, Esso and SGN updating regularly as of 2026-12-22) | Near real-time | ~1,150 | None | ⚠️ Partial; full coverage needs Fuel Finder (GOV.UK One Login) |
 | Slovenia | goriva.si REST API | Real-time | ~551 | None | ✅ Running |
 | Denmark | fuelprices.dk API | Real-time | ~3,000+ | Free API key | ✅ Running |
 
@@ -393,7 +393,7 @@ interface Scraper {
 
 **Italy (MIMIT)** — CSV downloads (pipe-delimited). Coordinates voluntary (~23,600 stations). Default scrape interval: 12h.
 
-**UK (CMA Feeds)** — 6 retailer JSON endpoints: Asda, Esso, Morrisons, SGN, JET, Moto. BP, Tesco, Sainsbury's, MFG, Rontec, Ascona and Karan were dropped in Dec 2026 (gone or frozen); their rows stay, so the scraper never reports a complete listing. All share schema `{last_updated, stations: [{site_id, brand, address, postcode, location, prices}]}`. Prices in GBP pence. Morrisons stores lat/lng as strings (needs `parseFloat`). Sentinel values ≥900 or ≤1 pence are filtered. Default scrape interval: 4h.
+**UK (CMA Feeds)** — 6 retailer JSON endpoints: Asda, Esso, Morrisons, SGN, JET, Moto. As of 2026-12-22 only Asda, Esso and SGN update regularly: JET last changed 2026-11-24, Moto 2026-11-06, and Morrisons lists one Gibraltar station, which the bounding box drops. BP, Tesco, Sainsbury's, MFG, Rontec, Ascona and Karan were dropped in Dec 2026 (gone or frozen); their rows stay, so the scraper never reports a complete listing. All share schema `{last_updated, stations: [{site_id, brand, address, postcode, location, prices}]}`. Prices in GBP pence. Morrisons stores lat/lng as strings (needs `parseFloat`). Sentinel values ≥900 or ≤1 pence are filtered. Default scrape interval: 4h.
 
 **Austria (E-Control)** — Base: `https://api.e-control.at/sprit/1.0/`. Real-time. API returns max 10 results per query — queries 117 political districts (Bezirke, `type=PB`) instead of 9 states to get full coverage (~920 stations). Uses `includeClosed=false` to exclude closed stations with no prices. Default scrape interval: 2h.
 

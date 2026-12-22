@@ -91,7 +91,7 @@ These statuses were last checked in December 2026.
 
 **Down: Norway.** The DrivstoffAppen public API is retired. Its old endpoints answer HTTP 404, and its successor requires authorisation Pumperly cannot obtain. Norway has no official station-level price dataset.
 
-**Partial: United Kingdom.** The retailers' voluntary feeds are being replaced by the statutory [Fuel Finder](https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email) scheme, and several have been switched off or no longer change. Pumperly reads the six that are still kept up. Fuel Finder covers every station, but it needs a GOV.UK One Login account, and Pumperly has no scraper for it yet.
+**Partial: United Kingdom.** The retailers' voluntary feeds are being replaced by the statutory [Fuel Finder](https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email) scheme, and several have been switched off or no longer change. Pumperly still reads six, but only Asda, Esso and SGN were updating regularly on 22 December 2026. See [the state of each feed](fuel-sources.md#united-kingdom). Fuel Finder covers every station, but it needs a GOV.UK One Login account, and Pumperly has no scraper for it yet.
 
 **Down from Europe: Argentina.** The government server at `datos.energia.gob.ar` drops connections from European addresses. The scraper works from a server in the Americas.
 
