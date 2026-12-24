@@ -19,14 +19,15 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { transformSync } from "esbuild";
-import { LEGACY_JS_POLYFILL } from "../src/lib/legacy-js-polyfill.mjs";
+import { LEGACY_JS_POLYFILL, maplibreWorkerDir } from "../src/lib/legacy-js-polyfill.mjs";
 
 export { LEGACY_JS_POLYFILL };
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const src = join(root, "node_modules", "maplibre-gl", "dist");
 const { version } = JSON.parse(readFileSync(join(root, "node_modules", "maplibre-gl", "package.json"), "utf8"));
-const dest = join(root, "public", "maplibre", version);
+const workerDir = maplibreWorkerDir(version);
+const dest = join(root, "public", "maplibre", workerDir);
 
 // The worker entry plus any chunk it imports relatively. Each keeps its exact name.
 const FILES = ["maplibre-gl-worker.mjs"];
@@ -67,7 +68,7 @@ function main() {
     writeFileSync(join(dest, file), out, "utf8");
   }
 
-  console.log(`[maplibre] built compat worker assets for v${version} -> public/maplibre/${version}/`);
+  console.log(`[maplibre] built compat worker assets for v${version} -> public/maplibre/${workerDir}/`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

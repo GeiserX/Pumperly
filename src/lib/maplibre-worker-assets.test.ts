@@ -94,10 +94,10 @@ it("builds an ES2019-compatible worker under the runtime version and caches vers
   const { getVersion } = await import("maplibre-gl");
   const ts = await import("typescript");
   const { default: config } = await import("../../next.config");
-  const { LEGACY_JS_POLYFILL } = await import("./legacy-js-polyfill.mjs");
+  const { LEGACY_JS_POLYFILL, maplibreWorkerDir } = await import("./legacy-js-polyfill.mjs");
 
   execFileSync(process.execPath, [COPY_SCRIPT]);
-  const built = readFileSync(join(ROOT, "public", "maplibre", getVersion(), WORKER_ENTRY), "utf8");
+  const built = readFileSync(join(ROOT, "public", "maplibre", maplibreWorkerDir(getVersion()), WORKER_ENTRY), "utf8");
 
   expect(built.startsWith(LEGACY_JS_POLYFILL)).toBe(true);
   expect(built).toContain("self.worker=");

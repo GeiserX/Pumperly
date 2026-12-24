@@ -16,6 +16,7 @@ import { RouteLayer } from "./route-layer";
 import { CountryMarkers } from "./country-markers";
 import { MapStatus, type MapStationsStatus } from "./map-status";
 import { useI18n } from "@/lib/i18n";
+import { maplibreWorkerDir } from "@/lib/legacy-js-polyfill.mjs";
 import { useConvertedStations, useCurrency } from "@/lib/currency";
 import { useTheme } from "@/lib/theme";
 import type { PlannedStopMarker } from "@/components/search/refuel-planner";
@@ -24,11 +25,13 @@ import type { PlannedStopMarker } from "@/components/search/refuel-planner";
 // import was NOT rewritten to the content-hashed filename, so it 404'd, the
 // worker never booted and the map painted only its background — with a green
 // build and no console error loud enough to notice. 6.13 made the worker
-// self-contained again; `public/maplibre/` holds it under its original name (see
-// scripts/copy-maplibre-worker.mjs). Module scope, browser-only: it must be set
-// before the first Map mounts, and there is no worker to configure during SSR.
+// self-contained again; `public/maplibre/` holds the ES2019-downleveled copy
+// under a compat-suffixed version directory (see scripts/copy-maplibre-worker.mjs)
+// so immutable caches never serve an older ES2022 worker. Module scope,
+// browser-only: it must be set before the first Map mounts, and there is no
+// worker to configure during SSR.
 if (typeof window !== "undefined") {
-  setWorkerUrl(`/maplibre/${getVersion()}/maplibre-gl-worker.mjs`);
+  setWorkerUrl(`/maplibre/${maplibreWorkerDir(getVersion())}/maplibre-gl-worker.mjs`);
 }
 
 const DEBOUNCE_MS = 100;

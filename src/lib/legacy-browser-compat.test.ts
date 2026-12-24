@@ -135,7 +135,24 @@ describe("postcss-legacy-compat", () => {
     expect(out).toContain("margin-right: 8px;");
   });
 
-  it("emits combined @supports transform fallbacks for translate/rotate/scale and skips @keyframes", async () => {
+  it("splits ::file-selector-button from grouped preflight rules and keeps transformed declarations", async () => {
+    const input = `
+      *, ::after, ::before, ::file-selector-button {
+        box-sizing: border-box;
+        margin-inline: 0;
+      }
+    `;
+    const out = await runPostcss(input);
+
+    expect(out).toContain("*, ::after, ::before");
+    expect(out).not.toMatch(/\*[^}]*::file-selector-button/);
+    expect(out).toContain("::file-selector-button");
+    expect(out).not.toContain("margin-inline");
+    expect(out.match(/margin-left: 0/g)).toHaveLength(2);
+    expect(out.match(/margin-right: 0/g)).toHaveLength(2);
+  });
+
+  it("emits combined @supports transform fallbacks for translate/rotate/scale, composes existing transform, and skips @keyframes", async () => {
     const input = `
       .move { translate: -50% -50%; scale: 0.95; rotate: 45deg; }
       .with-existing { translate: 10px; transform: skewX(5deg); }
@@ -145,7 +162,7 @@ describe("postcss-legacy-compat", () => {
 
     expect(out).toContain("@supports not (translate: 0)");
     expect(out).toContain("transform: translate(-50%, -50%) rotate(45deg) scale(0.95)");
-    expect(out).not.toContain("translateX(10px)");
+    expect(out).toContain("transform: translateX(10px) skewX(5deg)");
     // @keyframes must never contain an @supports at-rule
     const keyframesBlock = out.slice(out.indexOf("@keyframes bounce"));
     expect(keyframesBlock).not.toContain("@supports");

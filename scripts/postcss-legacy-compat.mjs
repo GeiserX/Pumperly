@@ -16,7 +16,7 @@
 import postcss from "postcss";
 
 const LAYER_ORDER_HINT = ["properties", "theme", "base", "components", "utilities"];
-const MODERN_ONLY_PSEUDO = /:(?:popover-open|open)\b/;
+const MODERN_ONLY_PSEUDO = /:(?:popover-open|open)\b|::file-selector-button\b/;
 
 /** Split a string by top-level commas (ignoring commas inside `()` or `[]`). */
 function splitTopLevel(str, delimiter = ",") {
@@ -431,33 +431,15 @@ export default function postcssLegacyCompat() {
       const pendingInserts = [];
 
       root.walkRules((rule) => {
-        // 1. Expand `:where()` and `:is()` selectors (Chrome < 88).
-        if (rule.selector.includes(":where(") || rule.selector.includes(":is(")) {
-          const expanded = expandSelectorList(rule.selector);
-          const modernOnly = expanded.filter((s) => MODERN_ONLY_PSEUDO.test(s));
-          const compatible = expanded.filter((s) => !MODERN_ONLY_PSEUDO.test(s));
-
-          if (compatible.length > 0 && modernOnly.length > 0) {
-            // Keep `:popover-open` / `:open` in separate rules so browsers
-            // below Chrome 114 don't discard the valid `[open]` selector.
-            rule.selector = compatible.join(", ");
-            for (const modernSel of modernOnly) {
-              const cloned = rule.clone({ selector: modernSel });
-              pendingInserts.push({ after: rule, node: cloned });
-            }
-          } else if (expanded.length > 0) {
-            rule.selector = expanded.join(", ");
-          }
-        }
-
-        // 2. Process declarations inside the rule.
+        // 1. Process declarations first so any cloned selector-split rules
+        // below automatically inherit every declaration transform.
         const inKeyframes = rule.parent?.type === "atrule" && rule.parent.name.endsWith("keyframes");
         const transformParts = { translate: null, rotate: null, scale: null };
         let hasTransformImportant = false;
-        let hasExistingTransform = false;
+        let existingTransform = null;
 
         rule.walkDecls((decl) => {
-          // 2a. Add `vh` fallback before any `dvh`/`svh`/`lvh` unit (Chrome < 108).
+          // 1a. Add `vh` fallback before any `dvh`/`svh`/`lvh` unit (Chrome < 108).
           if (/(?<![a-zA-Z0-9_.-])(\d*\.?\d+)[dsl]vh\b/i.test(decl.value)) {
             const fallbackVal = decl.value.replace(/(?<![a-zA-Z0-9_.-])(\d*\.?\d+)[dsl]vh\b/gi, "$1vh");
             if (fallbackVal !== decl.value) {
@@ -468,7 +450,7 @@ export default function postcssLegacyCompat() {
             }
           }
 
-          // 2b. Expand CSS logical properties to physical equivalents (Chrome < 87).
+          // 1b. Expand CSS logical properties to physical equivalents (Chrome < 87).
           const physical = expandLogicalDecl(decl);
           if (physical) {
             for (const { prop, value } of physical) {
@@ -478,9 +460,10 @@ export default function postcssLegacyCompat() {
             return;
           }
 
-          // 2c. Record standalone `translate`/`rotate`/`scale` fallbacks (Chrome < 104).
+          // 1c. Record standalone `translate`/`rotate`/`scale` fallbacks (Chrome < 104).
           if (decl.prop === "transform") {
-            hasExistingTransform = true;
+            existingTransform = decl.value.trim();
+            if (decl.important) hasTransformImportant = true;
           } else if (decl.prop === "translate" || decl.prop === "scale" || decl.prop === "rotate") {
             const fb = transformFallbackFor(decl.prop, decl.value);
             if (fb) {
@@ -490,12 +473,40 @@ export default function postcssLegacyCompat() {
           }
         });
 
-        // Emit one combined `@supports not (translate: 0)` fallback right after
-        // the rule in CSS Transforms Level 2 spec order (translate -> rotate ->
-        // scale). All three properties shipped together in Chrome 104 / Safari
-        // 14.1, so modern browsers ignore this block (avoiding double transforms).
+        // 2. Expand `:where()` / `:is()` (Chrome < 88) and isolate modern-only
+        // selectors (`:popover-open`, `:open`, `::file-selector-button`) into
+        // separate rules so older WebViews keep the compatible selectors.
+        if (
+          rule.selector.includes(":where(") ||
+          rule.selector.includes(":is(") ||
+          MODERN_ONLY_PSEUDO.test(rule.selector)
+        ) {
+          const expanded = expandSelectorList(rule.selector);
+          const modernOnly = expanded.filter((s) => MODERN_ONLY_PSEUDO.test(s));
+          const compatible = expanded.filter((s) => !MODERN_ONLY_PSEUDO.test(s));
+
+          if (compatible.length > 0 && modernOnly.length > 0) {
+            rule.selector = compatible.join(", ");
+            for (const modernSel of modernOnly) {
+              const cloned = rule.clone({ selector: modernSel });
+              pendingInserts.push({ after: rule, node: cloned });
+            }
+          } else if (expanded.length > 0) {
+            rule.selector = expanded.join(", ");
+          }
+        }
+
+        // 3. Emit one combined `@supports not (translate: 0)` fallback right
+        // after the rule in CSS Transforms Level 2 spec order (translate ->
+        // rotate -> scale -> transform). All three individual properties
+        // shipped together in Chrome 104 / Safari 14.1, so modern browsers
+        // ignore this block (avoiding double transforms).
         const orderedTransform = [transformParts.translate, transformParts.rotate, transformParts.scale].filter(Boolean);
-        if (!inKeyframes && !hasExistingTransform && orderedTransform.length > 0) {
+        if (!inKeyframes && orderedTransform.length > 0) {
+          const composedTransform =
+            existingTransform && existingTransform !== "none"
+              ? `${orderedTransform.join(" ")} ${existingTransform}`
+              : orderedTransform.join(" ");
           const supportsRule = postcss.atRule({
             name: "supports",
             params: "not (translate: 0)",
@@ -504,7 +515,7 @@ export default function postcssLegacyCompat() {
           fallbackRule.append(
             postcss.decl({
               prop: "transform",
-              value: orderedTransform.join(" "),
+              value: composedTransform,
               important: hasTransformImportant,
             }),
           );

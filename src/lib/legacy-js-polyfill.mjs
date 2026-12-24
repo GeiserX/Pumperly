@@ -13,6 +13,12 @@
  * - `Array` / `String` / `TypedArray.prototype.at` (Chrome 92+)
  * - `Object.hasOwn` (Chrome 93+)
  */
+export const MAPLIBRE_WORKER_COMPAT_REV = "es2019-1";
+
+export function maplibreWorkerDir(version) {
+  return `${version}-${MAPLIBRE_WORKER_COMPAT_REV}`;
+}
+
 export const LEGACY_JS_POLYFILL =
   '(function(){' +
   'var g=typeof globalThis!=="undefined"?globalThis:typeof self!=="undefined"?self:typeof window!=="undefined"?window:this;' +
