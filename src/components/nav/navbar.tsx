@@ -191,7 +191,7 @@ export function Navbar({ selectedFuel, onFuelChange, geoState, onGeolocate }: Na
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-5 left-2 content-center truncate text-[13px] font-medium text-gray-200 sm:hidden forced-colors:hidden"
+              className="pointer-events-none absolute inset-y-0 right-5 left-2 leading-[2.75rem] truncate text-[13px] font-medium text-gray-200 sm:hidden forced-colors:hidden"
             >
               {t(`fuel.short.${selectedFuel}`)}
             </span>

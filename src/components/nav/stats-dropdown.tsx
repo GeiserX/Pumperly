@@ -28,7 +28,10 @@ const FLAG: Record<string, string> = {
 export function StatsDropdown() {
   const { t, locale } = useI18n();
   const tag = intlLocale(locale);
-  const regions = new Intl.DisplayNames(tag, { type: "region", fallback: "none" });
+  const regions =
+    typeof Intl !== "undefined" && typeof Intl.DisplayNames === "function"
+      ? new Intl.DisplayNames(tag, { type: "region", fallback: "none" })
+      : null;
   const counts = new Intl.NumberFormat(tag, { notation: "compact", maximumFractionDigits: 1 });
   const [open, setOpen] = useState(false);
   const [stats, setStats] = useState<StatsData | null>(null);
@@ -116,7 +119,7 @@ export function StatsDropdown() {
                       <tr key={c.code} className="hover:bg-gray-50 dark:hover:bg-gray-800">
                         <td className="w-5 py-0.5 pl-2 text-center text-xs">{FLAG[c.code] ?? "🏳️"}</td>
                         <td className="w-7 py-0.5 text-center text-[10px] font-medium text-gray-400 dark:text-gray-500">{c.code}</td>
-                        <td className="py-0.5 text-gray-700 dark:text-gray-300">{/^[A-Z]{2}$/.test(c.code) ? regions.of(c.code) ?? c.name : c.name}</td>
+                        <td className="py-0.5 text-gray-700 dark:text-gray-300">{/^[A-Z]{2}$/.test(c.code) ? regions?.of(c.code) ?? c.name : c.name}</td>
                         <td className="py-0.5 pr-2 text-right tabular-nums text-gray-500">{counts.format(c.stations)}</td>
                         <td className="py-0.5 pr-2 text-right text-[10px] text-gray-400">{c.lastUpdate ? formatUpdateTime(c.lastUpdate, locale, t, true) : "—"}</td>
                       </tr>
@@ -132,7 +135,7 @@ export function StatsDropdown() {
               <div className="flex flex-col items-center gap-2 text-center">
                 <p className="text-xs text-gray-400">
                   {t("stats.credit")}{" "}
-                  <a href="https://geiser.cloud" target="_blank" rel="noopener noreferrer" className="text-gray-600 underline decoration-gray-300 underline-offset-2 transition-colors hover:text-gray-900 hover:decoration-gray-500 dark:text-gray-400 dark:decoration-gray-600 dark:hover:text-gray-200">
+                  <a href="https://geiser.cloud" target="_blank" rel="noopener noreferrer" className="text-gray-600 underline decoration-gray-300 underline-offset-2 transition-colors hover:text-gray-900 hover:decoration-gray-500 dark:text-gray-400 dark:decoration-gray-600 dark:hover:text-gray-200 dark:hover:decoration-gray-500">
                     Sergio Fernández
                   </a>
                 </p>

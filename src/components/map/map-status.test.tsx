@@ -4,6 +4,7 @@ import { useState, forwardRef, useEffect, useImperativeHandle, type ReactNode } 
 import { MapStatus } from "./map-status";
 import { BottomSheet, type SheetSnap } from "../search/bottom-sheet";
 import { MapView } from "./map-view";
+import { maplibreWorkerDir } from "@/lib/legacy-js-polyfill.mjs";
 import type { StationsGeoJSONCollection } from "@/types/station";
 import type { Route } from "./route-layer";
 
@@ -44,7 +45,7 @@ vi.mock("@/lib/currency", () => ({ useCurrency: () => ({ currency: "EUR" }), use
 vi.mock("@/lib/theme", () => ({ useTheme: () => ({ mapStyle: "" }) }));
 
 it("uses the versioned worker on the first map load", () => {
-  expect(worker.url).toBe("/maplibre/1.2.3/maplibre-gl-worker.mjs");
+  expect(worker.url).toBe(`/maplibre/${maplibreWorkerDir("1.2.3")}/maplibre-gl-worker.mjs`);
 });
 
 describe("MapStatus", () => {
