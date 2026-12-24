@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
+/* Avoid `:where()` so dark mode utilities work on Android WebViews below Chrome 88. */
+@custom-variant dark (.dark &, &.dark);
 
 body {
   font-family: Arial, Helvetica, sans-serif;

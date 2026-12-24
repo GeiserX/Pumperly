@@ -2,6 +2,7 @@ import type { Viewport } from "next";
 import { headers } from "next/headers";
 import { loadDictionaryWithLocale } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
+import { LEGACY_JS_POLYFILL } from "@/lib/legacy-js-polyfill.mjs";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "@/lib/og-translations";
 import "./globals.css";
 
@@ -44,7 +45,7 @@ export default async function RootLayout({
         )}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("pumperly-theme");if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme:dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})()`,
+            __html: `${LEGACY_JS_POLYFILL}(function(){try{var t=localStorage.getItem("pumperly-theme");if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme:dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})()`,
           }}
         />
         <script

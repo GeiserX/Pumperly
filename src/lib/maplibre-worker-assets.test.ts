@@ -89,13 +89,39 @@ describe("maplibre worker assets", () => {
   });
 });
 
-it("copies the worker under the runtime version and caches versioned files", async () => {
+it("builds an ES2019-compatible worker under the runtime version and caches versioned files", async () => {
   const { execFileSync } = await import("node:child_process");
   const { getVersion } = await import("maplibre-gl");
+  const ts = await import("typescript");
   const { default: config } = await import("../../next.config");
+  const { LEGACY_JS_POLYFILL } = await import("./legacy-js-polyfill.mjs");
+
   execFileSync(process.execPath, [COPY_SCRIPT]);
-  expect(readFileSync(join(ROOT, "public", "maplibre", getVersion(), WORKER_ENTRY)))
-    .toEqual(readFileSync(join(DIST, WORKER_ENTRY)));
+  const built = readFileSync(join(ROOT, "public", "maplibre", getVersion(), WORKER_ENTRY), "utf8");
+
+  expect(built.startsWith(LEGACY_JS_POLYFILL)).toBe(true);
+  expect(built).toContain("self.worker=");
+  expect(built).not.toMatch(/\bexport\s*\{/);
+
+  // Verify the worker uses only ES2019 syntax so older Android WebViews (Chrome 74+)
+  // can parse and execute it in either module or classic worker mode.
+  const sf = ts.createSourceFile(WORKER_ENTRY, built, ts.ScriptTarget.ES2019, true);
+  const disallowed = new Set([
+    ts.SyntaxKind.QuestionDotToken,
+    ts.SyntaxKind.QuestionQuestionToken,
+    ts.SyntaxKind.QuestionQuestionEqualsToken,
+    ts.SyntaxKind.BarBarEqualsToken,
+    ts.SyntaxKind.AmpersandAmpersandEqualsToken,
+    ts.SyntaxKind.ClassStaticBlockDeclaration,
+  ]);
+  const found: string[] = [];
+  const visit = (node: import("typescript").Node) => {
+    if (disallowed.has(node.kind)) found.push(ts.SyntaxKind[node.kind]);
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  expect(found).toEqual([]);
+
   expect(await config.headers!()).toContainEqual({
     source: "/maplibre/:version/:file",
     headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
