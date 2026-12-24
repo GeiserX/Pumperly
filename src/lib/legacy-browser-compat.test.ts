@@ -152,17 +152,20 @@ describe("postcss-legacy-compat", () => {
     expect(out.match(/margin-right: 0/g)).toHaveLength(2);
   });
 
-  it("emits combined @supports transform fallbacks for translate/rotate/scale, composes existing transform, and skips @keyframes", async () => {
+  it("emits combined @supports transform fallbacks for translate/rotate/scale, normalizes scale %, composes existing transform, covers split selectors, and skips @keyframes", async () => {
     const input = `
-      .move { translate: -50% -50%; scale: 0.95; rotate: 45deg; }
+      .move { translate: -50% -50%; scale: 110%; rotate: 45deg; }
       .with-existing { translate: 10px; transform: skewX(5deg); }
+      *, ::file-selector-button { translate: 10px; }
       @keyframes bounce { from { translate: 0 0; } to { translate: 0 -10px; } }
     `;
     const out = await runPostcss(input);
 
     expect(out).toContain("@supports not (translate: 0)");
-    expect(out).toContain("transform: translate(-50%, -50%) rotate(45deg) scale(0.95)");
+    expect(out).toContain("transform: translate(-50%, -50%) rotate(45deg) scale(1.1)");
     expect(out).toContain("transform: translateX(10px) skewX(5deg)");
+    expect(out).toMatch(/@supports not \(translate: 0\)\s*\{\s*\*\s*\{\s*transform: translateX\(10px\)/);
+    expect(out).toMatch(/@supports not \(translate: 0\)\s*\{\s*::file-selector-button\s*\{\s*transform: translateX\(10px\)/);
     // @keyframes must never contain an @supports at-rule
     const keyframesBlock = out.slice(out.indexOf("@keyframes bounce"));
     expect(keyframesBlock).not.toContain("@supports");
@@ -170,7 +173,7 @@ describe("postcss-legacy-compat", () => {
 });
 
 describe("LEGACY_JS_POLYFILL", () => {
-  it("polyfills globalThis, Object.hasOwn, .at(), replaceAll, and Promise.allSettled when absent", async () => {
+  it("polyfills globalThis, Object.hasOwn, .at(), replaceAll, Promise.allSettled, and replaceChildren when absent", async () => {
     const context = vm.createContext({});
     // Strip the modern APIs inside an isolated realm to simulate Chrome 74.
     vm.runInContext(
@@ -181,6 +184,31 @@ describe("LEGACY_JS_POLYFILL", () => {
         delete Object.getPrototypeOf(Int8Array.prototype).at;
         delete String.prototype.replaceAll;
         delete Promise.allSettled;
+        // Minimal DOM hierarchy to test Element.prototype.replaceChildren without jsdom.
+        function Node(text) { this.text = text; this.children = []; this.ownerDocument = doc; }
+        Object.defineProperty(Node.prototype, "lastChild", { get() { return this.children[this.children.length - 1] || null; } });
+        Node.prototype.appendChild = function(child) {
+          if (child instanceof DocumentFragment) { this.children.push(...child.children); child.children = []; }
+          else { this.children.push(child); }
+          return child;
+        };
+        Node.prototype.removeChild = function(child) {
+          var idx = this.children.indexOf(child);
+          if (idx !== -1) this.children.splice(idx, 1);
+          return child;
+        };
+        function Element(tag) { Node.call(this, tag); }
+        Element.prototype = Object.create(Node.prototype);
+        Element.prototype.constructor = Element;
+        function DocumentFragment() { Node.call(this, "#fragment"); }
+        DocumentFragment.prototype = Object.create(Node.prototype);
+        DocumentFragment.prototype.constructor = DocumentFragment;
+        function Document() { Node.call(this, "#doc"); this.ownerDocument = null; }
+        Document.prototype = Object.create(Node.prototype);
+        Document.prototype.constructor = Document;
+        Document.prototype.createDocumentFragment = function() { return new DocumentFragment(); };
+        Document.prototype.createTextNode = function(t) { return new Node(t); };
+        var doc = new Document();
         var results = {};
       `,
       context,
@@ -199,6 +227,14 @@ describe("LEGACY_JS_POLYFILL", () => {
         let nonGlobalThrew = false;
         try { "abc".replaceAll(/a/, "z"); } catch (e) { nonGlobalThrew = e instanceof TypeError; }
 
+        const host = new Element("div");
+        host.appendChild(new Element("old"));
+        const kept = new Element("span");
+        host.replaceChildren("credit: ", kept);
+        const replaceChildrenTexts = host.children.map((c) => c.text);
+        host.replaceChildren();
+        const replaceChildrenEmpty = host.children.length === 0;
+
         ({
           hasGlobalThis: typeof globalThis === "object",
           hasOwnPlain: Object.hasOwn({ a: 1 }, "a") && !Object.hasOwn({ a: 1 }, "toString"),
@@ -211,6 +247,8 @@ describe("LEGACY_JS_POLYFILL", () => {
           replaceAllDollar: "x+y+z".replaceAll("+", "$&!") === "x+!y+!z",
           replaceAllRegex: "a1b2".replaceAll(/\\d/g, "#") === "a#b#",
           nonGlobalThrew,
+          replaceChildrenTexts,
+          replaceChildrenEmpty,
           allSettledPromise: Promise.allSettled([Promise.resolve(1), Promise.reject("boom")]),
         });
       `,
@@ -228,6 +266,8 @@ describe("LEGACY_JS_POLYFILL", () => {
     expect(results.replaceAllDollar).toBe(true);
     expect(results.replaceAllRegex).toBe(true);
     expect(results.nonGlobalThrew).toBe(true);
+    expect(results.replaceChildrenTexts).toEqual(["credit: ", "span"]);
+    expect(results.replaceChildrenEmpty).toBe(true);
     expect(await results.allSettledPromise).toEqual([
       { status: "fulfilled", value: 1 },
       { status: "rejected", reason: "boom" },
@@ -236,11 +276,13 @@ describe("LEGACY_JS_POLYFILL", () => {
 });
 
 describe("buildCompatWorker", () => {
-  it("strips trailing ESM exports, downlevels ES2022 syntax to ES2019, and prepends the polyfill", () => {
+  it("strips trailing ESM exports, downlevels ES2022 syntax to ES2019 without breaking ||= locals, and prepends the polyfill", () => {
     const sample = `
       class TileWorker {
         static value;
         static { this.value ??= 42; }
+        constructor() { this.availableImages = {}; }
+        _getAvailableImages(id) { let t = this.availableImages[id]; return t ||= []; }
         run(cfg) { return cfg?.zoom ?? TileWorker.value; }
       }
       self.worker = new TileWorker();
@@ -271,10 +313,14 @@ describe("buildCompatWorker", () => {
     expect(found).toEqual([]);
 
     // Execute in an isolated VM acting as a classic worker global (`self`).
-    const workerGlobal: { self?: unknown; worker?: { run: (cfg?: { zoom?: number }) => number } } = {};
+    const workerGlobal: {
+      self?: unknown;
+      worker?: { run: (cfg?: { zoom?: number }) => number; _getAvailableImages: (id: string) => unknown[] };
+    } = {};
     workerGlobal.self = workerGlobal;
     vm.runInNewContext(built, workerGlobal);
     expect(workerGlobal.worker?.run(undefined)).toBe(42);
     expect(workerGlobal.worker?.run({ zoom: 12 })).toBe(12);
+    expect(workerGlobal.worker?._getAvailableImages("map-1")).toEqual([]);
   });
 });

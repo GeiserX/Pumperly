@@ -41,10 +41,14 @@ export function buildCompatWorker(source) {
   // Strip trailing ESM export(s) so the self-contained worker (which already
   // registers `self.worker = new ...`) runs in both module and classic workers.
   const withoutExport = source.replace(/export\s*\{[^}]*\}\s*;?\s*(\/\/#[^\n]*)?$/m, "");
+  // Keep `minifySyntax` off: esbuild 0.28.1 miscompiles `let t = x; return t ||= []`
+  // into `return x || (e = [])` (undeclared `e`) when syntax minification and
+  // `target: "es2019"` run together, crashing MapLibre's worker on every browser.
   const { code } = transformSync(withoutExport, {
     target: WORKER_TARGET,
     format: "iife",
-    minify: true,
+    minifyWhitespace: true,
+    minifyIdentifiers: true,
     legalComments: "none",
   });
   return `${LEGACY_JS_POLYFILL}\n${code}`;

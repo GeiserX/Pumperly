@@ -306,9 +306,14 @@ function transformFallbackFor(prop, value) {
     return `translate3d(${vals[0]}, ${vals[1]}, ${vals[2]})`;
   }
   if (prop === "scale") {
-    if (vals.length === 1) return `scale(${vals[0]})`;
-    if (vals.length === 2) return `scale(${vals[0]}, ${vals[1]})`;
-    return `scale3d(${vals[0]}, ${vals[1]}, ${vals[2]})`;
+    const norm = (v) => {
+      const m = v.match(/^([+-]?\d*\.?\d+)%$/);
+      return m ? String(Number.parseFloat(m[1]) / 100) : v;
+    };
+    const s = vals.map(norm);
+    if (s.length === 1) return `scale(${s[0]})`;
+    if (s.length === 2) return `scale(${s[0]}, ${s[1]})`;
+    return `scale3d(${s[0]}, ${s[1]}, ${s[2]})`;
   }
   if (prop === "rotate") {
     if (vals.length === 1) return `rotate(${vals[0]})`;
@@ -476,6 +481,7 @@ export default function postcssLegacyCompat() {
         // 2. Expand `:where()` / `:is()` (Chrome < 88) and isolate modern-only
         // selectors (`:popover-open`, `:open`, `::file-selector-button`) into
         // separate rules so older WebViews keep the compatible selectors.
+        const splitModernSelectors = [];
         if (
           rule.selector.includes(":where(") ||
           rule.selector.includes(":is(") ||
@@ -490,6 +496,7 @@ export default function postcssLegacyCompat() {
             for (const modernSel of modernOnly) {
               const cloned = rule.clone({ selector: modernSel });
               pendingInserts.push({ after: rule, node: cloned });
+              splitModernSelectors.push(modernSel);
             }
           } else if (expanded.length > 0) {
             rule.selector = expanded.join(", ");
@@ -500,27 +507,31 @@ export default function postcssLegacyCompat() {
         // after the rule in CSS Transforms Level 2 spec order (translate ->
         // rotate -> scale -> transform). All three individual properties
         // shipped together in Chrome 104 / Safari 14.1, so modern browsers
-        // ignore this block (avoiding double transforms).
+        // ignore this block (avoiding double transforms). Emit a separate
+        // fallback rule for each isolated modern-only selector so older
+        // browsers don't invalidate the compatible fallback.
         const orderedTransform = [transformParts.translate, transformParts.rotate, transformParts.scale].filter(Boolean);
         if (!inKeyframes && orderedTransform.length > 0) {
           const composedTransform =
             existingTransform && existingTransform !== "none"
               ? `${orderedTransform.join(" ")} ${existingTransform}`
               : orderedTransform.join(" ");
-          const supportsRule = postcss.atRule({
-            name: "supports",
-            params: "not (translate: 0)",
-          });
-          const fallbackRule = postcss.rule({ selector: rule.selector });
-          fallbackRule.append(
-            postcss.decl({
-              prop: "transform",
-              value: composedTransform,
-              important: hasTransformImportant,
-            }),
-          );
-          supportsRule.append(fallbackRule);
-          pendingInserts.push({ after: rule, node: supportsRule });
+          for (const sel of [rule.selector, ...splitModernSelectors]) {
+            const supportsRule = postcss.atRule({
+              name: "supports",
+              params: "not (translate: 0)",
+            });
+            const fallbackRule = postcss.rule({ selector: sel });
+            fallbackRule.append(
+              postcss.decl({
+                prop: "transform",
+                value: composedTransform,
+                important: hasTransformImportant,
+              }),
+            );
+            supportsRule.append(fallbackRule);
+            pendingInserts.push({ after: rule, node: supportsRule });
+          }
         }
       });
 

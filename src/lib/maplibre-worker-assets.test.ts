@@ -91,6 +91,7 @@ describe("maplibre worker assets", () => {
 
 it("builds an ES2019-compatible worker under the runtime version and caches versioned files", async () => {
   const { execFileSync } = await import("node:child_process");
+  const vm = await import("node:vm");
   const { getVersion } = await import("maplibre-gl");
   const ts = await import("typescript");
   const { default: config } = await import("../../next.config");
@@ -121,6 +122,41 @@ it("builds an ES2019-compatible worker under the runtime version and caches vers
   };
   visit(sf);
   expect(found).toEqual([]);
+
+  // Boot the built worker in a real VM and exercise the methods that esbuild's
+  // `minifySyntax` + `es2019` bug previously broke with `ReferenceError: e is not defined`.
+  class StubMessageChannel {
+    port1 = { onmessage: null, close: () => {} };
+    port2 = { postMessage: () => {}, close: () => {} };
+  }
+  const workerGlobal = vm.createContext({
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    postMessage: () => {},
+    performance: { now: () => 0 },
+    location: { href: "https://pumperly.com/maplibre/test/maplibre-gl-worker.mjs", origin: "https://pumperly.com" },
+    setTimeout,
+    clearTimeout,
+    console,
+    URL,
+    TextDecoder,
+    TextEncoder,
+    MessageChannel: StubMessageChannel,
+  });
+  vm.runInContext(
+    "function WorkerGlobalScope() {} Object.setPrototypeOf(globalThis, WorkerGlobalScope.prototype); var self = globalThis;",
+    workerGlobal,
+  );
+  vm.runInContext(built, workerGlobal);
+  const worker = workerGlobal.worker as {
+    _getAvailableImages: (mapId: string) => unknown[];
+    _getLayerIndex: (mapId: string) => unknown;
+    _getWorkerSource: (mapId: string, type: string, source: string) => unknown;
+  };
+  expect(worker).toBeDefined();
+  expect(worker._getAvailableImages("map-1")).toEqual([]);
+  expect(worker._getLayerIndex("map-1")).toBeDefined();
+  expect(worker._getWorkerSource("map-1", "vector", "openmaptiles")).toBeDefined();
 
   expect(await config.headers!()).toContainEqual({
     source: "/maplibre/:version/:file",
