@@ -91,9 +91,8 @@ describe("SearchPanel — route URL write (replaceState)", () => {
     vi.restoreAllMocks();
   });
 
-  it("writes from/to/via/fuel to the URL via replaceState when a route is active", async () => {
-    const spy = vi.spyOn(window.history, "replaceState");
-    render(
+  function routePanel() {
+    return (
       <SearchPanel
         mapCenter={[-3.7, 40.4]}
         onFlyTo={() => {}}
@@ -104,8 +103,13 @@ describe("SearchPanel — route URL write (replaceState)", () => {
         isLoading={false}
         initialRoute={INITIAL_ROUTE}
         selectedFuel="E10"
-      />,
+      />
     );
+  }
+
+  it("writes from/to/via/fuel to the URL via replaceState when a route is active", async () => {
+    const spy = vi.spyOn(window.history, "replaceState");
+    render(routePanel());
 
     await waitFor(() => expect(spy).toHaveBeenCalled());
     // pathname is preserved; query carries the route params.
@@ -114,6 +118,16 @@ describe("SearchPanel — route URL write (replaceState)", () => {
     expect(lastUrl).toContain("from=40.41672%2C-3.70379");
     expect(lastUrl).toContain("to=39.46975%2C-0.37739");
     expect(lastUrl).toContain("fuel=E10");
+  });
+
+  it("skips history writes when a fresh routes array describes the same route", async () => {
+    const { rerender } = render(routePanel());
+    await waitFor(() => expect(window.location.search).toContain("fuel=E10"));
+    const spy = vi.spyOn(window.history, "replaceState");
+
+    rerender(routePanel());
+
+    expect(spy).not.toHaveBeenCalled();
   });
 });
 

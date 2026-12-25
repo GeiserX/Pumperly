@@ -38,6 +38,7 @@ vi.mock("@/lib/use-detour-stream", () => ({ useDetourStream: () => ({ detourMap:
 // features.
 vi.mock("@/components/map/map-view", () => ({
   MapView: forwardRef<MapRef, Record<string, unknown>>(function MockMapView(props, ref) {
+    const stations = liftedStations;
     const onMapReady = props.onMapReady as (() => void) | undefined;
     const onPrimaryStationsChange = props.onPrimaryStationsChange as
       | ((s: StationsGeoJSONCollection) => void)
@@ -56,9 +57,11 @@ vi.mock("@/components/map/map-view", () => ({
       } else {
         wireReady();
       }
-      onPrimaryStationsChange?.(liftedStations);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [onMapReady, onPrimaryStationsChange]);
+    }, [onMapReady]);
+    useEffect(() => {
+      onPrimaryStationsChange?.(stations);
+    }, [onPrimaryStationsChange, stations]);
     return null;
   }),
 }));
@@ -71,10 +74,12 @@ vi.mock("@/components/search/search-panel", () => ({
   },
 }));
 
+function home() {
+  return <HomeClient defaultFuel="E5" center={[-3.7, 40.4]} zoom={6} clusterStations={false} locale="es" />;
+}
+
 function renderHome() {
-  return render(
-    <HomeClient defaultFuel="E5" center={[-3.7, 40.4]} zoom={6} clusterStations={false} locale="es" />,
-  );
+  return render(home());
 }
 
 /** Build a bbox-style station collection (no routeFraction) for deep-link resolve. */
@@ -186,6 +191,20 @@ describe("HomeClient — deep-link read on load", () => {
     // setSelectedStationId fired for the matched station → popup opens. The id is
     // threaded to SearchPanel's selectedStationId prop, our observable signal.
     await waitFor(() => expect(searchPanelProps.selectedStationId).toBe("uuid-1"));
+  });
+
+  it("skips history writes when a map refresh returns the same selected station", async () => {
+    liftedStations = stationCollection("uuid-1", "12345", "ES", -3.70379, 40.41672);
+    window.history.replaceState(null, "", "/es?station=ES%3A12345&lat=40.41672&lng=-3.70379&fuel=E5");
+    const replaceSpy = vi.spyOn(window.history, "replaceState");
+    const { rerender } = renderHome();
+    await waitFor(() => expect(searchPanelProps.selectedStationId).toBe("uuid-1"));
+
+    liftedStations = stationCollection("uuid-1", "12345", "ES", -3.70379, 40.41672);
+    rerender(home());
+
+    expect(searchPanelProps.primaryStations).toBe(liftedStations);
+    expect(replaceSpy).not.toHaveBeenCalled();
   });
 
   it("keeps the ?station URL intact on mount (does not strip before resolve)", async () => {
