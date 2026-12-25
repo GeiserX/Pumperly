@@ -1,6 +1,6 @@
 ---
 title: "Currencies, ECB exchange rates and price validation bands"
-description: "How 37 display currencies convert via daily ECB reference rates and fixed fallbacks, browser currency detection, and per-currency scraper price bands."
+description: "The 37 display currencies, the daily ECB rates and fixed fallbacks that convert most of them, how the default is chosen, and the price bands scrapers check."
 ---
 
 # Currencies and exchange rates
@@ -76,61 +76,17 @@ The currency menu in the navigation bar offers 37 currencies. They are defined i
 
 "ECB" means the rate comes from the ECB's daily feed. "Fixed fallback" means Pumperly supplies a rate itself when the feed does not carry the currency. See [Fallback rates](#fallback-rates).
 
-`BGN` has no rate at all. The ECB feed does not carry it, and the code has no fallback for it. When it is the chosen currency, every price stays in its own currency. That includes browsers with the region `BG`, which get it by default (see below).
+`BGN` has no rate at all. The ECB feed does not carry it, and the code has no fallback for it. When it is the chosen currency, every price stays in its own currency.
 
 A price that is not converted keeps the decimals of its own currency. In the station popup, a price whose currency is not in this table shows with 3 decimals and its ISO code as the symbol.
 
 ## Picking the default currency
 
-The first time you open Pumperly, it picks a currency from your browser's language settings:
+Until you pick a currency, Pumperly follows the stations. It uses the most common currency among the stations it shows, so prices match the ones on the pumps. The euro wins a tie, and it is used until the first stations load. A station with a different currency is converted to the common one when a rate exists. Your browser's language does not change the currency.
 
-1. It reads the browser's preferred languages in order, such as `en-GB` or `pt-BR`.
-2. It takes the region part after the hyphen, such as `GB` or `BR`, and looks it up in the table below.
-3. The first region found in the table decides the currency.
-4. If no region matches, the currency is the euro.
+The menu calls this option "Pump currency". Pick it to go back to it.
 
-| Browser region | Currency |
-|---|---|
-| `GB`, `UK` | GBP |
-| `CH`, `LI` | CHF |
-| `SE` | SEK |
-| `NO` | NOK |
-| `DK` | DKK |
-| `IS` | ISK |
-| `CZ` | CZK |
-| `PL` | PLN |
-| `HU` | HUF |
-| `RO` | RON |
-| `BG` | BGN |
-| `TR` | TRY |
-| `US` | USD |
-| `CA` | CAD |
-| `MX` | MXN |
-| `BR` | BRL |
-| `JP` | JPY |
-| `CN` | CNY |
-| `HK` | HKD |
-| `KR` | KRW |
-| `TW` | TWD |
-| `SG` | SGD |
-| `MY` | MYR |
-| `TH` | THB |
-| `ID` | IDR |
-| `PH` | PHP |
-| `IN` | INR |
-| `IL` | ILS |
-| `ZA` | ZAR |
-| `AR` | ARS |
-| `MD` | MDL |
-| `AU` | AUD |
-| `NZ` | NZD |
-
-!!! tip "Euro-area regions are not in the table"
-    Regions such as `ES`, `FR` or `DE` have no row, so the lookup moves on to the next language in the list. A browser set to `es-ES` first and `en-US` second ends up with US dollars. Pick the euro once in the menu and Pumperly remembers it.
-
-A language with no region, such as plain `de`, is skipped. Serbia, Bosnia and Herzegovina and North Macedonia have no row either, so their dinar, mark and denar are never picked automatically.
-
-Your choice from the menu is saved in the browser's local storage under the key `pumperly-currency`. A saved choice always wins over detection.
+Your choice from the menu is saved in the browser's local storage under the key `pumperly-currency`. A saved choice always wins.
 
 ## How conversion works
 

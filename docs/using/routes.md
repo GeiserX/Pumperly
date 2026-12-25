@@ -1,6 +1,6 @@
 ---
 title: "Find cheapest fuel along a route with detour times"
-description: "Plan a car trip with up to five stops and three alternatives, filter stations by search radius and max detour minutes, and rank by price or balanced score."
+description: "Plan a car trip with up to five stops, compare up to three routes on trips without stops, and sort the stations by price, detour time or route distance."
 ---
 
 # Planning a route

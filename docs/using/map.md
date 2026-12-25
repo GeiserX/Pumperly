@@ -166,7 +166,7 @@ With a route open, clicking a station also adds it to the route as a stop. See [
 
 The currency selector converts every price on the map, in the popup, on the legend and in the route list. It offers 37 currencies.
 
-Your first currency comes from your browser. Pumperly reads the region part of your browser languages, such as `GB` in `en-GB`, and picks that region's currency. With no match it uses the euro. Your choice is saved in the browser under `pumperly-currency` and wins on the next visit.
+Until you pick a currency, prices use the most common currency among the stations on screen. The menu calls this "Pump currency". Your browser's language does not change it. Your choice is saved in the browser under `pumperly-currency` and wins on the next visit.
 
 ### How conversion works
 
