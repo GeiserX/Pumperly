@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Open-source map of fuel prices and EV chargers with a route planner that finds the cheapest stops. Live prices from 22 countries. Self-hostable.">
+        <meta name="description" content="Step-by-step contributor guide to adding a fuel price scraper: source legality rules, TypeScript implementation, Vitest mocks, registration, and PostGIS tests.">
       
       
       
@@ -36,7 +36,7 @@
     
     
       
-        <title>Adding a country - Pumperly</title>
+        <title>Add a country fuel price scraper: guide and checklist - Pumperly</title>
       
     
     
@@ -122,7 +122,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Adding a country
+              Add a country fuel price scraper: guide and checklist
             
           </span>
         </div>
@@ -2299,7 +2299,7 @@
 </tr>
 <tr>
 <td><code>src/lib/currency.tsx</code></td>
-<td>The currency in <code>Currency</code>, <code>CURRENCIES</code> and <code>REGION_TO_CURRENCY</code></td>
+<td>The currency in <code>Currency</code> and <code>CURRENCIES</code></td>
 <td>New currency</td>
 </tr>
 <tr>
@@ -2536,7 +2536,7 @@
 <p>Skip this step if the country uses a currency Pumperly already handles. <a href="../../reference/currencies/">Currencies and exchange rates</a> lists them.</p>
 <ol>
 <li><strong>Price band.</strong> Add the currency to <code>PRICE_BANDS</code> in <a href="https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/base.ts"><code>src/scrapers/base.ts</code></a>, with a plausible per-litre minimum and maximum. Without a band the currency falls back to 0.1 to 100,000, which lets prices in the wrong unit through.</li>
-<li><strong>Display.</strong> In <a href="https://github.com/GeiserX/Pumperly/blob/main/src/lib/currency.tsx"><code>src/lib/currency.tsx</code></a>, add the code to the <code>Currency</code> type, an entry to <code>CURRENCIES</code> with its symbol, label and the decimals to show, and the country to <code>REGION_TO_CURRENCY</code> so visitors from there see it by default.</li>
+<li><strong>Display.</strong> In <a href="https://github.com/GeiserX/Pumperly/blob/main/src/lib/currency.tsx"><code>src/lib/currency.tsx</code></a>, add the code to the <code>Currency</code> type and an entry to <code>CURRENCIES</code> with its symbol, label and the decimals to show. The map shows it by default where most stations use it.</li>
 <li><strong>Exchange rate.</strong> Pumperly converts prices with the European Central Bank's daily reference rates. If the ECB does not publish the currency, add a fallback in <a href="https://github.com/GeiserX/Pumperly/blob/main/src/app/api/exchange-rates/route.ts"><code>src/app/api/exchange-rates/route.ts</code></a>, next to the existing ones for <code>BAM</code>, <code>MKD</code>, <code>RSD</code>, <code>ARS</code>, <code>MDL</code>, <code>ISK</code> and <code>TWD</code>. Without a rate, the map cannot convert the country's prices into a visitor's currency.</li>
 </ol>
 <h2 id="7-credit-the-source">7. Credit the source<a class="headerlink" href="#7-credit-the-source" title="Permanent link">&para;</a></h2>
@@ -2632,6 +2632,9 @@
 
 
 
+
+  
+  
 
 
 

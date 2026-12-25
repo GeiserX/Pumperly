@@ -63,7 +63,7 @@ Dark mode
 - Live prices from 21 countries with no key to set, and from two more with a free key. 39 countries are supported in all; [Coverage and status](<https://geiserx.github.io/Pumperly/data/coverage/index.md>) lists each one, its source and whether the source works today.
 - EV chargers from the official registries of Spain and Germany and from [Open Charge Map](<https://openchargemap.org>) elsewhere. See [EV charging](<https://geiserx.github.io/Pumperly/using/ev-charging/index.md>).
 - A station's popup: brand, address, price, when it was last updated, directions, and a link to share. See [Station popup](<https://geiserx.github.io/Pumperly/using/map/index.md#station-popup>).
-- Routes with up to five stops and up to three alternatives, when Valhalla is configured; address search as you type, when Photon is configured.
+- Routes with up to five stops, or up to two alternative routes on a trip without stops, when Valhalla is configured; address search as you type, when Photon is configured.
 - Prices in any of 37 currencies, converted with the European Central Bank's daily rates; the interface in 17 languages. See [Currencies and exchange rates](<https://geiserx.github.io/Pumperly/reference/currencies/index.md>).
 - Share links for a station or a route. See [Share links and deep links](<https://geiserx.github.io/Pumperly/using/links/index.md>).
 - A small [HTTP API](<https://geiserx.github.io/Pumperly/reference/api/index.md>) for stations, routes and statistics, used by the [related projects](<https://geiserx.github.io/Pumperly/related/index.md>).

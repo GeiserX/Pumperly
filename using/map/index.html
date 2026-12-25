@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Open-source map of fuel prices and EV chargers with a route planner that finds the cheapest stops. Live prices from 22 countries. Self-hostable.">
+        <meta name="description" content="Explore the interactive map: fuel selector, 5th-95th percentile price colours, max-price slider, clustering, station popups, 37 currencies, and 17 languages.">
       
       
       
@@ -36,7 +36,7 @@
     
     
       
-        <title>The map - Pumperly</title>
+        <title>Interactive fuel prices map: filters, colours, currencies - Pumperly</title>
       
     
     
@@ -122,7 +122,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              The map
+              Interactive fuel prices map: filters, colours, currencies
             
           </span>
         </div>
@@ -2486,7 +2486,7 @@
 <p>With a route open, clicking a station also adds it to the route as a stop. See <a href="../routes/#pick-a-station-as-a-stop">Pick a station as a stop</a>.</p>
 <h2 id="currency">Currency<a class="headerlink" href="#currency" title="Permanent link">&para;</a></h2>
 <p>The currency selector converts every price on the map, in the popup, on the legend and in the route list. It offers 37 currencies.</p>
-<p>Your first currency comes from your browser. Pumperly reads the region part of your browser languages, such as <code>GB</code> in <code>en-GB</code>, and picks that region's currency. With no match it uses the euro. Your choice is saved in the browser under <code>pumperly-currency</code> and wins on the next visit.</p>
+<p>Until you pick a currency, prices use the most common currency among the stations on screen. The menu calls this "Pump currency". Your browser's language does not change it. Your choice is saved in the browser under <code>pumperly-currency</code> and wins on the next visit.</p>
 <h3 id="how-conversion-works">How conversion works<a class="headerlink" href="#how-conversion-works" title="Permanent link">&para;</a></h3>
 <p>Pumperly fetches euro exchange rates from the European Central Bank (ECB) and reuses them for 24 hours. The ECB does not publish some of the currencies Pumperly shows. For those, Pumperly uses a fixed rate:</p>
 <table>
@@ -2598,6 +2598,9 @@
 
 
 
+
+  
+  
 
 
 

@@ -40,7 +40,7 @@ The examples below use the placeholder country code `XX`, the country "Examplela
 | `README.md` | A row in the fuel price table and the code in the supported countries list | Always |
 | `docs/` | Coverage and source pages, and any new variable | Always |
 | `src/scrapers/base.ts` | A price band in `PRICE_BANDS` | New currency |
-| `src/lib/currency.tsx` | The currency in `Currency`, `CURRENCIES` and `REGION_TO_CURRENCY` | New currency |
+| `src/lib/currency.tsx` | The currency in `Currency` and `CURRENCIES` | New currency |
 | `src/app/api/exchange-rates/route.ts` | A fallback rate | New currency the ECB does not publish |
 
 ## 1\. Write the scraper
@@ -281,7 +281,7 @@ Then add the country's flag to both `FLAG` tables. They are separate copies in [
 Skip this step if the country uses a currency Pumperly already handles. [Currencies and exchange rates](<https://geiserx.github.io/Pumperly/reference/currencies/index.md>) lists them.
 
 1. **Price band.** Add the currency to `PRICE_BANDS` in [`src/scrapers/base.ts`](<https://github.com/GeiserX/Pumperly/blob/main/src/scrapers/base.ts>), with a plausible per-litre minimum and maximum. Without a band the currency falls back to 0.1 to 100,000, which lets prices in the wrong unit through.
-2. **Display.** In [`src/lib/currency.tsx`](<https://github.com/GeiserX/Pumperly/blob/main/src/lib/currency.tsx>), add the code to the `Currency` type, an entry to `CURRENCIES` with its symbol, label and the decimals to show, and the country to `REGION_TO_CURRENCY` so visitors from there see it by default.
+2. **Display.** In [`src/lib/currency.tsx`](<https://github.com/GeiserX/Pumperly/blob/main/src/lib/currency.tsx>), add the code to the `Currency` type and an entry to `CURRENCIES` with its symbol, label and the decimals to show. The map shows it by default where most stations use it.
 3. **Exchange rate.** Pumperly converts prices with the European Central Bank's daily reference rates. If the ECB does not publish the currency, add a fallback in [`src/app/api/exchange-rates/route.ts`](<https://github.com/GeiserX/Pumperly/blob/main/src/app/api/exchange-rates/route.ts>), next to the existing ones for `BAM`, `MKD`, `RSD`, `ARS`, `MDL`, `ISK` and `TWD`. Without a rate, the map cannot convert the country's prices into a visitor's currency.
 
 ## 7\. Credit the source

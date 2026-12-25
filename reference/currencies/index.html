@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Open-source map of fuel prices and EV chargers with a route planner that finds the cheapest stops. Live prices from 22 countries. Self-hostable.">
+        <meta name="description" content="The 37 display currencies, the daily ECB rates and fixed fallbacks that convert most of them, how the default is chosen, and the price bands scrapers check.">
       
       
       
@@ -36,7 +36,7 @@
     
     
       
-        <title>Currencies and exchange rates - Pumperly</title>
+        <title>Currencies, ECB exchange rates and price validation bands - Pumperly</title>
       
     
     
@@ -122,7 +122,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Currencies and exchange rates
+              Currencies, ECB exchange rates and price validation bands
             
           </span>
         </div>
@@ -2352,164 +2352,12 @@
 </tbody>
 </table>
 <p>"ECB" means the rate comes from the ECB's daily feed. "Fixed fallback" means Pumperly supplies a rate itself when the feed does not carry the currency. See <a href="#fallback-rates">Fallback rates</a>.</p>
-<p><code>BGN</code> has no rate at all. The ECB feed does not carry it, and the code has no fallback for it. When it is the chosen currency, every price stays in its own currency. That includes browsers with the region <code>BG</code>, which get it by default (see below).</p>
+<p><code>BGN</code> has no rate at all. The ECB feed does not carry it, and the code has no fallback for it. When it is the chosen currency, every price stays in its own currency.</p>
 <p>A price that is not converted keeps the decimals of its own currency. In the station popup, a price whose currency is not in this table shows with 3 decimals and its ISO code as the symbol.</p>
 <h2 id="picking-the-default-currency">Picking the default currency<a class="headerlink" href="#picking-the-default-currency" title="Permanent link">&para;</a></h2>
-<p>The first time you open Pumperly, it picks a currency from your browser's language settings:</p>
-<ol>
-<li>It reads the browser's preferred languages in order, such as <code>en-GB</code> or <code>pt-BR</code>.</li>
-<li>It takes the region part after the hyphen, such as <code>GB</code> or <code>BR</code>, and looks it up in the table below.</li>
-<li>The first region found in the table decides the currency.</li>
-<li>If no region matches, the currency is the euro.</li>
-</ol>
-<table>
-<thead>
-<tr>
-<th>Browser region</th>
-<th>Currency</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>GB</code>, <code>UK</code></td>
-<td>GBP</td>
-</tr>
-<tr>
-<td><code>CH</code>, <code>LI</code></td>
-<td>CHF</td>
-</tr>
-<tr>
-<td><code>SE</code></td>
-<td>SEK</td>
-</tr>
-<tr>
-<td><code>NO</code></td>
-<td>NOK</td>
-</tr>
-<tr>
-<td><code>DK</code></td>
-<td>DKK</td>
-</tr>
-<tr>
-<td><code>IS</code></td>
-<td>ISK</td>
-</tr>
-<tr>
-<td><code>CZ</code></td>
-<td>CZK</td>
-</tr>
-<tr>
-<td><code>PL</code></td>
-<td>PLN</td>
-</tr>
-<tr>
-<td><code>HU</code></td>
-<td>HUF</td>
-</tr>
-<tr>
-<td><code>RO</code></td>
-<td>RON</td>
-</tr>
-<tr>
-<td><code>BG</code></td>
-<td>BGN</td>
-</tr>
-<tr>
-<td><code>TR</code></td>
-<td>TRY</td>
-</tr>
-<tr>
-<td><code>US</code></td>
-<td>USD</td>
-</tr>
-<tr>
-<td><code>CA</code></td>
-<td>CAD</td>
-</tr>
-<tr>
-<td><code>MX</code></td>
-<td>MXN</td>
-</tr>
-<tr>
-<td><code>BR</code></td>
-<td>BRL</td>
-</tr>
-<tr>
-<td><code>JP</code></td>
-<td>JPY</td>
-</tr>
-<tr>
-<td><code>CN</code></td>
-<td>CNY</td>
-</tr>
-<tr>
-<td><code>HK</code></td>
-<td>HKD</td>
-</tr>
-<tr>
-<td><code>KR</code></td>
-<td>KRW</td>
-</tr>
-<tr>
-<td><code>TW</code></td>
-<td>TWD</td>
-</tr>
-<tr>
-<td><code>SG</code></td>
-<td>SGD</td>
-</tr>
-<tr>
-<td><code>MY</code></td>
-<td>MYR</td>
-</tr>
-<tr>
-<td><code>TH</code></td>
-<td>THB</td>
-</tr>
-<tr>
-<td><code>ID</code></td>
-<td>IDR</td>
-</tr>
-<tr>
-<td><code>PH</code></td>
-<td>PHP</td>
-</tr>
-<tr>
-<td><code>IN</code></td>
-<td>INR</td>
-</tr>
-<tr>
-<td><code>IL</code></td>
-<td>ILS</td>
-</tr>
-<tr>
-<td><code>ZA</code></td>
-<td>ZAR</td>
-</tr>
-<tr>
-<td><code>AR</code></td>
-<td>ARS</td>
-</tr>
-<tr>
-<td><code>MD</code></td>
-<td>MDL</td>
-</tr>
-<tr>
-<td><code>AU</code></td>
-<td>AUD</td>
-</tr>
-<tr>
-<td><code>NZ</code></td>
-<td>NZD</td>
-</tr>
-</tbody>
-</table>
-<div class="admonition tip">
-<p class="admonition-title">Euro-area regions are not in the table</p>
-<p>Regions such as <code>ES</code>, <code>FR</code> or <code>DE</code> have no row, so the lookup moves on to the next language in the list. A browser set to <code>es-ES</code> first and <code>en-US</code> second ends up with US dollars. Pick the euro once in the menu and Pumperly remembers it.</p>
-</div>
-<p>A language with no region, such as plain <code>de</code>, is skipped. Serbia, Bosnia and Herzegovina and North Macedonia have no row either, so their dinar, mark and denar are never picked automatically.</p>
-<p>Your choice from the menu is saved in the browser's local storage under the key <code>pumperly-currency</code>. A saved choice always wins over detection.</p>
+<p>Until you pick a currency, Pumperly follows the stations. It uses the most common currency among the stations it shows, so prices match the ones on the pumps. The euro wins a tie, and it is used until the first stations load. A station with a different currency is converted to the common one when a rate exists. Your browser's language does not change the currency.</p>
+<p>The menu calls this option "Pump currency". Pick it to go back to it.</p>
+<p>Your choice from the menu is saved in the browser's local storage under the key <code>pumperly-currency</code>. A saved choice always wins.</p>
 <h2 id="how-conversion-works">How conversion works<a class="headerlink" href="#how-conversion-works" title="Permanent link">&para;</a></h2>
 <p>The browser asks <a href="../api/#exchange-rates"><code>/api/exchange-rates</code></a> for the rates once per page load. Every rate is "units of this currency per 1 euro". To show a price in another currency, the browser divides by the source currency's rate and multiplies by the target's:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>shown price = price / rate[source currency] × rate[target currency]
@@ -2716,6 +2564,9 @@
 
 
 
+
+  
+  
 
 
 
