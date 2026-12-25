@@ -1,3 +1,8 @@
+---
+title: "EV charging data sources: OCPDB, BNetzA, Mapa REVE, OCM"
+description: "How EV charger locations and German ad-hoc tariffs are scraped from OCPDB, BNetzA, Spain's Mapa REVE, and Open Charge Map, with handover and rate limits."
+---
+
 # EV charging sources
 
 This page describes where Pumperly's EV charging locations come from, how each source is read and which settings tune it. EV chargers carry a location, an operator and an address. German chargers from OCPDB also carry a price per kWh and any fees on top. Every other charger has no price.

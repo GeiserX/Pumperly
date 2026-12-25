@@ -1,3 +1,8 @@
+---
+title: "Currencies, ECB exchange rates and price validation bands"
+description: "How 37 display currencies convert via daily ECB reference rates and fixed fallbacks, browser currency detection, and per-currency scraper price bands."
+---
+
 # Currencies and exchange rates
 
 This page explains how Pumperly handles money. It covers which currencies prices are stored in, which currencies you can display them in, where the exchange rates come from, and the price ranges that reject bad data before it is stored.

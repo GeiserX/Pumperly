@@ -1,3 +1,8 @@
+---
+title: "EV charging map, German kWh prices and charging stops"
+description: "Browse EV chargers on the map and along routes, see German ad-hoc kWh tariffs and session fees from OCPDB, and plan charging stops by battery and power."
+---
+
 # EV charging
 
 This page explains the EV layer: what it shows, what a charger's popup holds, and how charging stations along a route work. The map and route controls themselves are described in [The map](map.md) and [Planning a route](routes.md).

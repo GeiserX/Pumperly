@@ -1,3 +1,8 @@
+---
+title: "Project roadmap: completed phases and planned features"
+description: "Overview of completed foundation, routing, and multi-country phases alongside planned work on EV details, offline mode, station pages, and a versioned API."
+---
+
 # Roadmap
 
 This page describes where Pumperly is going: what works today, and what it does not do yet. Entries have no dates and no target versions, and none is promised for a particular release. The full working plan, with every phase and checklist, is [ROADMAP.md](https://github.com/GeiserX/Pumperly/blob/main/ROADMAP.md) in the repository.

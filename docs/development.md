@@ -1,3 +1,8 @@
+---
+title: "Development guide: run from source, tests and pull requests"
+description: "Set up a local Next.js and PostGIS checkout, run Vitest unit and Testcontainers integration tests, add translations, build docs, and open pull requests."
+---
+
 # Development
 
 This page explains how to send a change to Pumperly: the project rules, local setup, and what a pull request needs before it can merge. Changes arrive as pull requests against `main`, usually from a fork. For anything beyond a small fix, open an issue first to discuss the change.

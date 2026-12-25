@@ -1,3 +1,8 @@
+---
+title: "Fuel price and route HTTP API reference (GeoJSON, NDJSON)"
+description: "Public JSON and GeoJSON endpoints for bounding-box and nearest fuel stations, routes, streamed detour times, geocoding, exchange rates, and stats."
+---
+
 # HTTP API
 
 This page describes every endpoint under `/api`. The web app uses the same endpoints, so anything the map can do, a script can do too.

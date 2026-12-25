@@ -1,3 +1,8 @@
+---
+title: "First start: scraper schedule, startup logs and checks"
+description: "Follow what happens after docker compose up: database initialization, staggered scraper runs, expected startup errors, and /api/config or /api/stats checks."
+---
+
 # What happens on first start
 
 This page follows a new install from the first `docker compose up` to a map full of prices. It explains each log line the app prints, and how to check that the scrapes worked.

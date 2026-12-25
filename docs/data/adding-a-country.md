@@ -1,3 +1,8 @@
+---
+title: "Add a country fuel price scraper: guide and checklist"
+description: "Step-by-step contributor guide to adding a fuel price scraper: source legality rules, TypeScript implementation, Vitest mocks, registration, and PostGIS tests."
+---
+
 # Adding a country
 
 This page walks a contributor through adding a new country's fuel prices to Pumperly: choosing a source, writing the scraper and its test, registering it everywhere it needs to be, and proving it works before the pull request. Read [How scrapers work](how-scrapers-work.md) first. This page assumes you know what `fetch()`, `source` and `externalId` are.

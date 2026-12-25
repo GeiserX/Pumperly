@@ -1,3 +1,8 @@
+---
+title: "Fuel price data sources: government APIs and feed details"
+description: "Details for every country's fuel price scraper: upstream API or CSV feed, update interval, fuel code mappings, licences, and known source quirks."
+---
+
 # Fuel price sources
 
 This page describes every fuel price source Pumperly reads: what the source is, how the scraper reads it, which fuels it maps and what to watch out for. [Coverage and status](coverage.md) has the one-table summary; this page has the detail.

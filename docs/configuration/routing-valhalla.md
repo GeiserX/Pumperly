@@ -1,3 +1,8 @@
+---
+title: "Set up self-hosted Valhalla routing and detour timing"
+description: "Run Valhalla with Docker Compose or Helm for route planning and station detour timing, merge Geofabrik OSM extracts, and tune concurrency limits."
+---
+
 # Routing with Valhalla
 
 This page explains how Pumperly plans routes and how to run the routing engine it needs. Routing is optional. Without it, the map, prices and station search by area all keep working.

@@ -1,3 +1,8 @@
+---
+title: "Configure enabled countries, scrape intervals and defaults"
+description: "Choose which countries and EV registries to scrape, override per-scraper intervals, set default country and fuel, and toggle map clustering."
+---
+
 # Countries and scrape schedule
 
 This page covers which scrapers run, how often they run, and what the map shows when it first opens. All of it is set with environment variables. The full list, with every default, is in [Environment variables](../reference/environment-variables.md).

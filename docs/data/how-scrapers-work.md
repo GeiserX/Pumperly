@@ -1,3 +1,8 @@
+---
+title: "How fuel and EV price scrapers validate and store data"
+description: "Architecture of BaseScraper and the built-in scheduler: price band checks, empty-fetch guards, transactional price sync, orphan cleanup, and CLI runs."
+---
+
 # How scrapers work
 
 This page explains how Pumperly turns a public price feed into rows on the map. It covers the contract every scraper follows, what one run writes to the database, the guards that stop a bad run from deleting good data, and how the scheduler decides when each scraper runs.

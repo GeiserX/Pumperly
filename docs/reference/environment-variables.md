@@ -1,3 +1,8 @@
+---
+title: "Environment variables reference and Helm value mappings"
+description: "Complete reference for every environment variable, its default, parsing rules, and corresponding Helm chart values for database, scrapers, routing, and keys."
+---
+
 # Environment variables
 
 This page lists every environment variable Pumperly reads. Each row gives the default, what the variable changes, and the file that reads it. The configuration pages explain when you would want each setting. This page is the one place that states every default.

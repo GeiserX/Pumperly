@@ -1,3 +1,8 @@
+---
+title: "Set up self-hosted Photon geocoding for address search"
+description: "Run Photon with Docker Compose or Helm to power address autocomplete, import Graphhopper country dumps in one pass, and troubleshoot search issues."
+---
+
 # Geocoding with Photon
 
 This page explains how Pumperly turns typed place names into map positions, and how to run the search engine behind it. Geocoding is optional. Without it, the search boxes only accept [typed coordinates](../using/routes.md#typing-coordinates), and everything else keeps working.

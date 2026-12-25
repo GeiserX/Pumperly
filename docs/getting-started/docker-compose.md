@@ -1,3 +1,8 @@
+---
+title: "Self-host with Docker Compose: PostGIS, migrations, proxy"
+description: "Deploy the fuel prices map and PostGIS with Docker Compose, run schema migrations, and configure nginx or Caddy with CSP headers and rate limits."
+---
+
 # Run with Docker Compose
 
 This page takes you from an empty Docker host to a Pumperly map in your browser. It covers PostGIS, the database schema and the app. Routing and address search are optional and have their own pages.

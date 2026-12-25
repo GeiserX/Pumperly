@@ -1,3 +1,8 @@
+---
+title: "Monitor logs, troubleshoot scrapers and run manual scrapes"
+description: "Check health via /api/config and /api/stats, diagnose HTTP 403, 429, or empty-map errors, read scraper logs, and run single-country scrapes by hand."
+---
+
 # Monitoring and troubleshooting
 
 This page covers how to watch a running Pumperly, how to read its logs, and what the common failures mean. It ends with running a single country's scraper by hand.

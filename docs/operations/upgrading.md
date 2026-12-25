@@ -1,3 +1,8 @@
+---
+title: "Upgrade Docker Compose or Helm installs and run migrations"
+description: "How releases are built and tagged, how to apply Prisma SQL migrations and PostGIS upgrades, and four checks to run after upgrading."
+---
+
 # Upgrading
 
 This page explains how Pumperly releases are made and how to move an install to a newer one. It also lists what to check once the new version runs.

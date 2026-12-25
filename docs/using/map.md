@@ -1,3 +1,8 @@
+---
+title: "Interactive fuel prices map: filters, colours, currencies"
+description: "Explore the interactive map: fuel selector, 5th-95th percentile price colours, max-price slider, clustering, station popups, 37 currencies, and 17 languages."
+---
+
 # The map
 
 This page explains what you see on the Pumperly map and what each control does. Route planning has its own page, [Planning a route](routes.md), and charging stations have [EV charging](ev-charging.md).

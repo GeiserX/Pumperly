@@ -1,3 +1,8 @@
+---
+title: "Fuel price and EV charger coverage by country and status"
+description: "Check which countries have live fuel prices or EV chargers, which sources need a free API key, and which scrapers are blocked or down."
+---
+
 # Coverage and status
 
 This page lists every country Pumperly supports, where its data comes from and whether that source works today. Use it to decide which countries to enable and to tell a broken source from a broken install.

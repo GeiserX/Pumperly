@@ -1,4 +1,6 @@
 ---
+title: "Self-hosted fuel prices map, EV chargers & route planner"
+description: "Open-source map of live fuel prices and EV chargers with a route planner that computes detours and cheapest stops. Self-host with Docker or Helm."
 hide:
   - navigation
 ---

@@ -1,3 +1,8 @@
+---
+title: "Configure optional API keys for fuel and EV data sources"
+description: "How to get and configure free API keys for Tankerkönig, fuelprices.dk, Open Charge Map, Mapa REVE, and NSW FuelCheck in Compose or Helm."
+---
+
 # API keys
 
 This page lists every API key Pumperly can use: where to get it, what it unlocks, and what happens without it. Most sources need no key at all. Every key is free, and every key is optional.

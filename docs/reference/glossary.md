@@ -1,3 +1,8 @@
+---
+title: "Glossary of fuel map, scraper, routing and PostGIS terms"
+description: "Definitions of key terms used across the docs, including corridor, detour, empty-fetch guard, handover, OCPDB, Mapa REVE, price band, and stale price."
+---
+
 # Glossary
 
 This page defines the terms used across the Pumperly documentation. Each entry is short and links to the page that covers the term in depth.
