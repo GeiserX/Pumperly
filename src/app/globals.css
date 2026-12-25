@@ -3,6 +3,11 @@
 /* Avoid `:where()` so dark mode utilities work on Android WebViews below Chrome 88. */
 @custom-variant dark (.dark &, &.dark);
 
+/* Suppress pull-to-refresh on map pans while keeping long pages scrollable. */
+html, body {
+  overscroll-behavior-y: none;
+}
+
 body {
   font-family: Arial, Helvetica, sans-serif;
   /* Ensure content can extend behind notch/home indicator on iOS */

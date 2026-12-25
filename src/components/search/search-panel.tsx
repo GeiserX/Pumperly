@@ -773,7 +773,9 @@ export function SearchPanel({
       via,
       fuel: selectedFuel ?? "",
     }).toString();
-    window.history.replaceState(null, "", `${window.location.pathname}?${qs}`);
+    const { pathname, search } = window.location;
+    const nextUrl = `${pathname}?${qs}`;
+    if (nextUrl !== pathname + search) window.history.replaceState(null, "", nextUrl);
   }, [routes, origin, destination, waypoints, selectedFuel]);
 
   // Share/copy the current route. The absolute deep-link URL is built once and

@@ -619,12 +619,11 @@ export function HomeClient({ defaultFuel, center, zoom, clusterStations, locale,
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (routeState) return; // route owns the URL
-    const { pathname } = window.location;
-    const hasParams = window.location.search.length > 0;
+    const { pathname, search } = window.location;
 
     if (!selectedStationId) {
       const deepLinkPending = stationDeepLinkPendingRef.current || routeDeepLinkPendingRef.current;
-      if (hasParams && !deepLinkPending) window.history.replaceState(null, "", pathname);
+      if (search && !deepLinkPending) window.history.replaceState(null, "", pathname);
       return;
     }
     // A station got selected — the station deep-link (if any) is now moot.
@@ -636,7 +635,9 @@ export function HomeClient({ defaultFuel, center, zoom, clusterStations, locale,
     if (feature && extId != null && country != null) {
       const [lng, lat] = feature.geometry.coordinates;
       const qs = buildStationQuery({ country, externalId: extId, lat, lng, fuel: selectedFuel }).toString();
-      window.history.replaceState(null, "", `${pathname}?${qs}`);
+      // Even a same-URL write can trigger progress events in Android WebView.
+      const nextUrl = `${pathname}?${qs}`;
+      if (nextUrl !== pathname + search) window.history.replaceState(null, "", nextUrl);
     }
   }, [selectedStationId, routeState, primaryStations, selectedFuel]);
 
