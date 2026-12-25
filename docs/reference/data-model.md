@@ -1,3 +1,8 @@
+---
+title: "PostGIS database schema: stations, fuel_prices, indexes"
+description: "Reference for the stations, fuel_prices, and price_sources PostGIS tables, GiST spatial indexes, ev_fees JSONB structure, and SQL queries."
+---
+
 # Data model
 
 This page describes the database Pumperly stores its data in: the tables, their columns and indexes, and what the `external_id` and `source` columns mean. It is for contributors writing scrapers and for operators who query their own database.

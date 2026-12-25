@@ -1,3 +1,8 @@
+---
+title: "Full self-hosted stack with Valhalla routing and Photon"
+description: "Run the complete Docker Compose stack with PostGIS, Valhalla routing, and Photon address search, including RAM, disk, and first-build import times."
+---
+
 # Full stack with routing and geocoding
 
 Pumperly is designed to be self-hosted. Four services stay up after a one-shot migration finishes. They are the app, PostGIS, Valhalla and Photon. [Run with Docker Compose](docker-compose.md) is the step-by-step setup; this page is the whole stack on one page.

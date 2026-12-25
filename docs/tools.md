@@ -1,3 +1,8 @@
+---
+title: "Hosting tools, VPS discounts and companion projects"
+description: "VPS and managed hosting options with referral discounts for self-hosting your own instance, plus companion projects and ways to support development."
+---
+
 # Useful tools & discounts
 
 Tools and discounts that pair well with Pumperly, if you run your own instance. The same list is in the app, under **Useful tools** in the menu.

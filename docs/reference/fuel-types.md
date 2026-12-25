@@ -1,3 +1,8 @@
+---
+title: "Fuel type codes reference: B7, E5, E10, LPG, CNG, H2, EV"
+description: "All 16 EN 16942 and custom fuel codes used in the API, share links, and scrapers, including default fuels per country and non-litre unit handling."
+---
+
 # Fuel types
 
 This page lists every fuel code Pumperly knows, what each one means, and how the fuels that are not sold by the litre are handled. Use these codes wherever a `fuel` value is expected: in the [HTTP API](api.md), in share links and in [`PUMPERLY_DEFAULT_FUEL`](environment-variables.md#pumperly_default_fuel).

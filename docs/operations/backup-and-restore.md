@@ -1,3 +1,8 @@
+---
+title: "Back up and restore the PostGIS fuel price database"
+description: "Dump and restore the PostGIS database with pg_dump and pg_restore in Docker Compose or Kubernetes, and see which volumes can be rebuilt."
+---
+
 # Backing up the database
 
 This page covers what to back up in a Pumperly install, how to dump and restore the PostGIS database, and what you can rebuild instead of backing up.

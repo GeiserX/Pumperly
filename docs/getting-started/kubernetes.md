@@ -1,3 +1,8 @@
+---
+title: "Deploy on Kubernetes with the Helm chart and PostGIS"
+description: "Install the Helm chart on Kubernetes 1.21+ with PostGIS, schema migration init containers, optional Valhalla and Photon, ingress rules, and upgrades."
+---
+
 # Run on Kubernetes with Helm
 
 This page installs Pumperly on a Kubernetes cluster with the Helm chart in [`charts/pumperly`](https://github.com/GeiserX/Pumperly/tree/main/charts/pumperly). It lists what the chart deploys, the values that matter, and the steps the chart does not do for you.

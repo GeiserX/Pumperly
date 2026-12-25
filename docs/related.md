@@ -1,3 +1,8 @@
+---
+title: "Integrations: MCP server, Home Assistant and n8n node"
+description: "Connect AI assistants via pumperly-mcp, track local fuel prices in Home Assistant with pumperly-ha, or automate workflows with the archived n8n node."
+---
+
 # Related projects
 
 This page lists the projects that use Pumperly's data outside the web map: an MCP server for AI assistants, a Home Assistant integration and an n8n node. Each one is a separate repository with its own releases and issues.

@@ -1,3 +1,8 @@
+---
+title: "Share links and deep links for stations and routes"
+description: "Build and share deep links that open a specific fuel station, EV charger with fuel=EV, or multi-stop route directly from query parameters."
+---
+
 # Share links and deep links
 
 This page explains the links Pumperly makes for stations and routes, and how to build one by hand. A **deep link** is an address that opens Pumperly on a given station or route instead of the default map.

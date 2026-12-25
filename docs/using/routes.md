@@ -1,3 +1,8 @@
+---
+title: "Find cheapest fuel along a route with detour times"
+description: "Plan a car trip with up to five stops, compare up to three routes on trips without stops, and sort the stations by price, detour time or route distance."
+---
+
 # Planning a route
 
 This page explains how to plan a trip in Pumperly and how it finds and ranks the stations along it. It covers search, stops, alternative routes, the search radius, detour times, sorting and filters.
