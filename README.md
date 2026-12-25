@@ -23,6 +23,16 @@ Pumperly is a map of fuel prices and EV chargers with a route planner on top. Pi
   <img src="https://raw.githubusercontent.com/GeiserX/Pumperly/main/docs/images/screenshots/route-planner.png" alt="A diesel route from Lisbon to Porto with the refuel planner open: one numbered stop on the map, the fuel level before and after it, and the total fuel cost" width="900"/>
 </p>
 
+## Android testers wanted
+
+**We need your help.** If you find Pumperly useful, please join the Google Play test of [its Android app](https://github.com/GeiserX/Pumperly-android). Google only lets us publish it after 12 people have been in the test for 14 days in a row.
+
+1. Join the [testers group](https://groups.google.com/g/geiserx-android-testers) with the Google account you use in the Play Store.
+2. Open the [test page](https://play.google.com/apps/testing/com.pumperly.app) with the same account and tap **Become a tester**.
+3. Tap **download it on Google Play**, install the app, and keep it installed until the test ends.
+
+More details and help: [issue #291](https://github.com/GeiserX/Pumperly/issues/291).
+
 ## Features
 
 - Shows every station on the map coloured by price, green for the cheapest 5% on screen to purple for the most expensive.
