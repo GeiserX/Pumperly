@@ -34,6 +34,8 @@ erDiagram
         varchar currency
         timestamptz reported_at
         varchar source
+        boolean use_source_time
+        text partition_key
         jsonb ev_fees
     }
     price_sources {
@@ -247,6 +249,16 @@ CREATE INDEX IF NOT EXISTS "fuel_prices_station_id_fuel_type_idx" ON "fuel_price
 DROP INDEX IF EXISTS "fuel_prices_station_id_fuel_type_reported_at_idx";
 ```
 
+```
+SET LOCAL lock_timeout = '10s';
+
+-- Existing prices follow the old source marker until first reconciled.
+-- A legacy price with unknown ownership survives partial retailer refreshes.
+ALTER TABLE fuel_prices
+  ADD COLUMN IF NOT EXISTS use_source_time BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS partition_key TEXT;
+```
+
 ## `stations`
 
 One row per place: a fuel station, an EV charger, or a site that is both.
@@ -288,8 +300,10 @@ One row per price of one fuel at one station.
 | `fuel_type` | `varchar(20)` | No | A fuel code such as `E5`, `E10` or `B7`. See [Fuel types](<https://geiserx.github.io/Pumperly/reference/fuel-types/index.md>). The database does not check the value. The `RawFuelPrice` type limits scrapers to codes from the list when the code is compiled. |
 | `price` | `decimal` | No | Price per litre in `currency`, with three decimals. Gas fuels sold by weight, such as CNG in some countries, are per kilogram. `EV` prices are per kWh. |
 | `currency` | `varchar(3)` | No | ISO 4217 code of `price`, such as `EUR` or `SEK`. Defaults to `EUR`. Scrapers always set it. |
-| `reported_at` | `timestamptz` | No | When Pumperly first stored this price value: a run rewrites the row only when the price, currency or fees changed. The OCPDB scraper is the exception: it writes when the tariff's operator feed last refreshed. The time the app shows is the later of this and [`price_sources.confirmed_at`](<#price_sources>). |
+| `reported_at` | `timestamptz` | No | When Pumperly first stored this price value: a run rewrites the row only when the price, currency or fees changed. The OCPDB scraper is the exception: it writes when the tariff's operator feed last refreshed. When `use_source_time` is `true`, the time the app shows is the later of this and [`price_sources.confirmed_at`](<#price_sources>). |
 | `source` | `varchar(50)` | No | The name of the scraper source that wrote the row. See [`source`](<#source>). |
+| `use_source_time` | `boolean` | No | Defaults to `true`. `true` for undated prices confirmed by the latest run, so readers join `price_sources.confirmed_at`; `false` for dated rows or prices kept from a feed that did not answer on a partial refresh. The migration set `true` on every price that existed then; the next run that updates a price sets the right value. |
+| `partition_key` | `text` | Yes | Independently refreshed feed within the same `source`, such as a UK retailer. `null` for single-feed sources. |
 | `ev_fees` | `jsonb` | Yes | `EV` rows only: charges on top of the per-kWh price, in `currency`. See [`ev_fees`](<#ev_fees>). `null` for fuel rows and for tariffs with no extra charges. |
 
 An `EV` search queries stations by `station_type`, then joins each one to its newest `EV` row here, if any. Only the [OCPDB scraper](<https://geiserx.github.io/Pumperly/data/ev-sources/index.md#ocpdb>) writes `EV` rows, so only German chargers have prices. Every other charger has no rows in this table and shows unpriced.
@@ -317,7 +331,7 @@ One row per country and price source. Each successful price write of a run sets 
 | `source` | `varchar(50)` | No | The `source` of the price rows. |
 | `confirmed_at` | `timestamptz` | Yes | When the source last confirmed its prices for this country, changed or not. `null` when the source dates its own rows (OCPDB): those keep the upstream time in `reported_at`. |
 
-A run that finds no change writes only this row. Readers show `GREATEST(fuel_prices.reported_at, price_sources.confirmed_at)`, so a price that has not changed in a week still reads as confirmed by the last run. When a source fails, `confirmed_at` stops moving, and its prices age. After 30 days the map no longer shows them. The rows stay. See [Stale price](<https://geiserx.github.io/Pumperly/reference/glossary/index.md#stale-price>).
+A run that finds no change writes only this row. For rows with `use_source_time = true`, readers show `GREATEST(fuel_prices.reported_at, price_sources.confirmed_at)`, so a price that has not changed in a week still reads as confirmed by the last run. When a source fails, `confirmed_at` stops moving, and its prices age. After 30 days the map no longer shows them. The rows stay. See [Stale price](<https://geiserx.github.io/Pumperly/reference/glossary/index.md#stale-price>).
 
 ## Indexes and constraints
 
@@ -400,7 +414,7 @@ FROM stations s
 JOIN LATERAL (
   SELECT p.price, p.currency, GREATEST(p.reported_at, ps.confirmed_at) AS reported_at
   FROM fuel_prices p
-  LEFT JOIN price_sources ps ON ps.country = s.country AND ps.source = p.source
+  LEFT JOIN price_sources ps ON ps.country = s.country AND ps.source = p.source AND p.use_source_time
   WHERE p.station_id = s.id
     AND p.fuel_type = 'B7'
   ORDER BY 3 DESC NULLS LAST

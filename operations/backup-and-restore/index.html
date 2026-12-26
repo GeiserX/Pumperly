@@ -1992,7 +1992,7 @@
 <h1 id="backing-up-the-database">Backing up the database<a class="headerlink" href="#backing-up-the-database" title="Permanent link">&para;</a></h1>
 <p>This page covers what to back up in a Pumperly install, how to dump and restore the PostGIS database, and what you can rebuild instead of backing up.</p>
 <h2 id="what-holds-state">What holds state<a class="headerlink" href="#what-holds-state" title="Permanent link">&para;</a></h2>
-<p>Pumperly keeps its data in one PostgreSQL database with the PostGIS extension. PostGIS adds the spatial types and indexes the map queries rely on. The database holds two tables of its own:</p>
+<p>Pumperly keeps its data in one PostgreSQL database with the PostGIS extension. PostGIS adds the spatial types and indexes the map queries rely on. The database holds three tables of its own:</p>
 <table>
 <thead>
 <tr>
@@ -2008,6 +2008,10 @@
 <tr>
 <td><code>fuel_prices</code></td>
 <td>The current prices per station and fuel, with the source and the time of the scrape</td>
+</tr>
+<tr>
+<td><code>price_sources</code></td>
+<td>When each source last confirmed its prices in each country</td>
 </tr>
 </tbody>
 </table>

@@ -2396,7 +2396,7 @@
 <p>The scale is relative to what you can see. Pumperly takes the prices of the stations currently on the map and finds the 5th and 95th percentile. The cheapest 5% are all green. The most expensive 5% are all purple. Everything in between is spread across the seven colours.</p>
 <p>This keeps one very cheap or very expensive outlier from flattening the colours of every other station. It also means the same price can change colour when you pan to an area with different prices.</p>
 <p>When the 5th and 95th percentile are less than 0.02 apart, Pumperly widens the scale to 0.01 on each side of their midpoint. Otherwise a handful of nearly equal prices would span the whole scale.</p>
-<p>A station with no price is grey. On fuel layers, that is a station whose price nobody has confirmed for more than 30 days. In a country whose <a href="../../data/coverage/#status-notes">source is blocked</a>, every station can be grey. On the EV layer every dot is grey.</p>
+<p>A station with no price is grey. On fuel layers, that is a station whose price nobody has confirmed for more than 30 days. In a country whose <a href="../../data/coverage/#status-notes">source is blocked</a>, every station can be grey. On the EV layer, priced chargers (Germany, from OCPDB) are coloured by price per kWh and unpriced chargers are grey. A priced charger is grey too when its price cannot be converted to the currency you chose; its popup still shows the price.</p>
 <p>The <strong>price legend</strong> in the bottom-left corner shows the colour bar. The prices under its ends are the cheapest and the most expensive station the map draws: stations hidden by the max-price filter, or on a route by the max detour filter, do not count. The colours still spread over the 5th to 95th percentile, so stations beyond either percentile show the end colour. The legend is hidden when no station on screen has a price.</p>
 <h2 id="max-price-filter">Max price filter<a class="headerlink" href="#max-price-filter" title="Permanent link">&para;</a></h2>
 <p>Under the legend, the <strong>Max price</strong> slider hides stations above a price you choose.</p>
@@ -2437,7 +2437,7 @@
 </tr>
 </tbody>
 </table>
-<p>A cluster is coloured by the average price of the priced stations inside it, on the same scale as single stations. A cluster with no priced station is grey. When no station on screen has a price, as on the EV layer, there is no scale and every cluster is orange. Click a cluster to zoom in until it splits.</p>
+<p>A cluster is coloured by the average price of the priced stations inside it, on the same scale as single stations. A cluster with no priced station is grey. When no station on screen has a price, such as on the EV layer outside Germany, there is no scale and every cluster is orange. Click a cluster to zoom in until it splits.</p>
 <p>Clustering is on by default. The operator turns it off with <a href="../../reference/environment-variables/#pumperly_cluster_stations"><code>PUMPERLY_CLUSTER_STATIONS=false</code></a>. Clustering is always off while a route is open, because every single station on the route matters there.</p>
 <h2 id="station-popup">Station popup<a class="headerlink" href="#station-popup" title="Permanent link">&para;</a></h2>
 <p>Click a station to open its popup. Click the same station again, or the popup's close button, to close it.</p>

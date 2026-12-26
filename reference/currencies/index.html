@@ -2545,11 +2545,11 @@
 </tr>
 </tbody>
 </table>
-<p>The table in the code also has rows for <code>EUR</code> (0.5 to 4.0), <code>GBP</code> (0.4 to 3.5) and <code>CHF</code> (0.5 to 4.5). The check does not read them. Those three currencies always use the <code>PUMPERLY_PRICE_MIN</code> and <code>PUMPERLY_PRICE_MAX</code> pair from rule 3.</p>
+<p>The table in the code also has rows for <code>EUR</code> (0.5 to 4.0), <code>GBP</code> (0.4 to 3.5) and <code>CHF</code> (0.5 to 4.5). The check does not read them. Those three currencies always use the <code>PUMPERLY_PRICE_MIN</code> and <code>PUMPERLY_PRICE_MAX</code> pair from rule 4.</p>
 <p>The <code>ARS</code> band is wide on purpose. Argentine prices rise quickly with inflation, so the band needs reviewing from time to time.</p>
 <h3 id="what-happens-to-rejected-prices">What happens to rejected prices<a class="headerlink" href="#what-happens-to-rejected-prices" title="Permanent link">&para;</a></h3>
 <p>A rejected price is dropped and counted. The scraper logs one line per run, such as <code>[miteco] Filtered out 12 invalid prices</code>.</p>
-<p>A fuel station left with no valid price at all is dropped from that run too. EV chargers are never dropped this way, because they have no prices. If a run ends up with no stations at all, it stops before deleting anything, so a broken feed cannot empty a country. <a href="../../data/how-scrapers-work/">How scrapers work</a> describes the full run.</p>
+<p>A fuel station left with no valid price at all is dropped from that run too. EV chargers are never dropped this way, even when they have no prices. If a run ends up with no stations at all, it stops before deleting anything, so a broken feed cannot empty a country. <a href="../../data/how-scrapers-work/">How scrapers work</a> describes the full run.</p>
 <div class="admonition tip">
 <p class="admonition-title">Raising the band for a price spike</p>
 <p>If real prices in euros, pounds or Swiss francs pass 4.00 per litre, raise <a href="../environment-variables/#pumperly_price_max"><code>PUMPERLY_PRICE_MAX</code></a>. Otherwise every station above the limit loses that fuel on the next run. The other currencies' bands are constants in the code, so changing them needs a code change.</p>

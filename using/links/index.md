@@ -141,7 +141,7 @@ A link without a language, such as `https://pumperly.example.com/?station=...`, 
 
 > [!NOTE]
 >
-> Changing the language inside Pumperly reloads the page without the station or route parameters. Copy the link before you switch.
+> Changing the language inside Pumperly reloads the page at the new language path and keeps the station or route parameters.
 
 ## Characters in the link
 
@@ -169,4 +169,4 @@ A link could carry route and station parameters at once. The route wins when `fr
 - A route link is `from`, `to`, up to five `via`, and `fuel`, all as `latitude,longitude`.
 - Charger links need `fuel=EV`, or the charger never loads. The app's buttons add it for you.
 - The address bar always holds the link to what is open, so copying it works too.
-- Changing language drops the parameters. Copy the link first.
+- Changing language reloads the page and keeps the parameters.

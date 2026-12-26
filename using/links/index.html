@@ -2304,7 +2304,7 @@
 <p>A link without a language, such as <code>https://pumperly.example.com/?station=...</code>, redirects to a language path picked from the visitor's saved choice or browser. The station or route parameters stay on the address.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Changing the language inside Pumperly reloads the page without the station or route parameters. Copy the link before you switch.</p>
+<p>Changing the language inside Pumperly reloads the page at the new language path and keeps the station or route parameters.</p>
 </div>
 <h2 id="characters-in-the-link">Characters in the link<a class="headerlink" href="#characters-in-the-link" title="Permanent link">&para;</a></h2>
 <p>The app writes links through the browser's standard URL encoding. The colon in <code>station</code> becomes <code>%3A</code> and the comma in coordinates becomes <code>%2C</code>:</p>
@@ -2323,7 +2323,7 @@
 <li>A route link is <code>from</code>, <code>to</code>, up to five <code>via</code>, and <code>fuel</code>, all as <code>latitude,longitude</code>.</li>
 <li>Charger links need <code>fuel=EV</code>, or the charger never loads. The app's buttons add it for you.</li>
 <li>The address bar always holds the link to what is open, so copying it works too.</li>
-<li>Changing language drops the parameters. Copy the link first.</li>
+<li>Changing language reloads the page and keeps the parameters.</li>
 </ul>
 
 

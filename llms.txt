@@ -1,6 +1,6 @@
 # Pumperly
 
-> Open-source map of fuel prices and EV chargers with a route planner that finds the cheapest stops. Live prices from 22 countries. Self-hostable.
+> Open-source map of fuel prices and EV chargers with a route planner that finds the cheapest stops. Live prices from 21 countries. Self-hostable.
 
 ## Documentation
 

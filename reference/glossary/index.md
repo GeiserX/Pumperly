@@ -125,7 +125,7 @@ The name a scraper is scheduled and configured under. Fuel scrapers use the coun
 
 ## Source
 
-The place a scraper gets its data from: a government feed, a commercial API or a community site. Each price row stores its source name, such as `miteco` for Spain's ministry or `anwb` for the Netherlands, Belgium and Luxembourg. EV sources store no prices. A scraper run replaces only the prices of its own source in its own country, so sources never overwrite each other. See [Data sources](<https://geiserx.github.io/Pumperly/data/coverage/index.md>).
+The place a scraper gets its data from: a government feed, a commercial API or a community site. Each price row stores its source name, such as `miteco` for Spain's ministry or `anwb` for the Netherlands, Belgium and Luxembourg. Most EV sources store no prices; OCPDB stores per-kWh ad-hoc prices for Germany. A scraper run replaces only the prices of its own source in its own country, so sources never overwrite each other. See [Data sources](<https://geiserx.github.io/Pumperly/data/coverage/index.md>).
 
 ## Stale price
 

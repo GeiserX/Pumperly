@@ -2379,8 +2379,8 @@
 <td><code>PUMPERLY_REVE_API_KEY</code> is set, so <code>EV_ES_REVE</code> runs instead of <code>EV_ES</code>.</td>
 </tr>
 <tr>
-<td><code>[scraper] Germany EV: using the BNetzA Ladesäulenregister instead of OpenChargeMap</code></td>
-<td>The default for Germany. Set <code>PUMPERLY_DE_EV_SOURCE=ocm</code> to use Open Charge Map instead.</td>
+<td><code>[scraper] Germany EV: using OCPDB (BNetzA register + operator feeds, with prices)</code></td>
+<td>The default for Germany. Set <code>PUMPERLY_DE_EV_SOURCE=bnetza</code> for the BNetzA register alone, or <code>ocm</code> for Open Charge Map.</td>
 </tr>
 <tr>
 <td><code>[scraper] ES: OK — &lt;n&gt; stations, &lt;n&gt; prices in &lt;s&gt;s</code></td>
@@ -2768,7 +2768,7 @@
 </tr>
 <tr>
 <td><code>--country=EV_PT</code></td>
-<td>Runs the Open Charge Map scraper for Portugal. <code>EV_ES_REVE</code> and <code>EV_DE_BNETZA</code> run the two registries.</td>
+<td>Runs the Open Charge Map scraper for Portugal. <code>EV_ES_REVE</code>, <code>EV_DE_OCPDB</code> and <code>EV_DE_BNETZA</code> run the official sources.</td>
 </tr>
 <tr>
 <td><code>--country=all</code></td>
@@ -2795,7 +2795,8 @@
 </ul>
 <div class="admonition warning">
 <p class="admonition-title">Asking for <code>EV_ES</code> or <code>EV_DE</code> by name overrides the registry</p>
-<p>Naming <code>EV_ES</code> or <code>EV_DE</code> runs Open Charge Map for that country, even when the registry is the configured source. That brings back the Open Charge Map rows the registry retired, and the map shows duplicate pins. Use <code>EV_ES_REVE</code> or <code>EV_DE_BNETZA</code> for those countries.</p>
+<p>Naming <code>EV_ES</code> or <code>EV_DE</code> runs Open Charge Map for that country, even when the registry is the configured source. That brings back the Open Charge Map rows the registry retired, and the map shows duplicate pins. Use <code>EV_ES_REVE</code> for Spain.</p>
+<p>For Germany, run the key that matches <code>PUMPERLY_DE_EV_SOURCE</code>: <code>EV_DE_OCPDB</code> by default, <code>EV_DE_BNETZA</code> for <code>bnetza</code>. The two are not interchangeable. A full run of one deletes the other's stations and their prices, so running <code>EV_DE_BNETZA</code> on a default setup removes the German charger prices until OCPDB runs again.</p>
 </div>
 <p>The tool writes to the same tables as the running app. The app's guard against overlapping runs only covers its own scheduler. Do not run a key by hand while the app is scraping the same key. Check the app's log first, or set that key's interval to <code>0</code> while you test.</p>
 <h2 id="troubleshooting-table">Troubleshooting table<a class="headerlink" href="#troubleshooting-table" title="Permanent link">&para;</a></h2>
