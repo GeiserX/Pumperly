@@ -17,7 +17,7 @@ The plan has eight phases, numbered 0 to 7. Phases 0 to 3 are in place:
 | --- | --- | --- |
 | 0. Foundation | Map, database, first scraper, geolocation | Done |
 | 1. Route planning | Valhalla routes, Photon search, waypoints, alternative routes, stations along the route | Done |
-| 2. Smart features | Detour time per station, the "cheapest within N minutes" filter, refuelling by range | Done, except the faster detour calculation |
+| 2. Smart features | Detour time per station, the "cheapest within N minutes" filter, refuelling by range | Done, except the faster detour calculation, alternative stop recommendations and showing the best refuelling zone on the route |
 | 3. Multi-country | Scraper framework, many countries, cross-border routing, languages | Done, with gaps listed below |
 | 4. Polish and UX | Mobile layout, dark mode, station pages, offline use | Partly done |
 | 5. EV charging | Charger data, EV route planning | Charger locations, German kWh prices and EV charging stop planning done; connector types and live availability not started |

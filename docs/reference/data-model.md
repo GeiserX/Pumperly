@@ -163,7 +163,7 @@ One row per price of one fuel at one station.
 | `currency` | `varchar(3)` | No | ISO 4217 code of `price`, such as `EUR` or `SEK`. Defaults to `EUR`. Scrapers always set it. |
 | `reported_at` | `timestamptz` | No | When Pumperly first stored this price value: a run rewrites the row only when the price, currency or fees changed. The OCPDB scraper is the exception: it writes when the tariff's operator feed last refreshed. When `use_source_time` is `true`, the time the app shows is the later of this and [`price_sources.confirmed_at`](#price_sources). |
 | `source` | `varchar(50)` | No | The name of the scraper source that wrote the row. See [`source`](#source). |
-| `use_source_time` | `boolean` | No | Defaults to `true`. `true` for undated prices confirmed by the latest run, so readers join `price_sources.confirmed_at`; `false` for dated rows or prices kept from a feed that did not answer on a partial refresh. |
+| `use_source_time` | `boolean` | No | Defaults to `true`. `true` for undated prices confirmed by the latest run, so readers join `price_sources.confirmed_at`; `false` for dated rows or prices kept from a feed that did not answer on a partial refresh. The migration set `true` on every price that existed then; the next run that updates a price sets the right value. |
 | `partition_key` | `text` | Yes | Independently refreshed feed within the same `source`, such as a UK retailer. `null` for single-feed sources. |
 | `ev_fees` | `jsonb` | Yes | `EV` rows only: charges on top of the per-kWh price, in `currency`. See [`ev_fees`](#ev_fees). `null` for fuel rows and for tariffs with no extra charges. |
 

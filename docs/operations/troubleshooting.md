@@ -314,7 +314,9 @@ The tool's keys differ from the scheduler's in a few places:
 - The tool has no `STATIC_` keys for the community datasets. Only the scheduler runs those.
 
 !!! warning "Asking for `EV_ES` or `EV_DE` by name overrides the registry"
-    Naming `EV_ES` or `EV_DE` runs Open Charge Map for that country, even when the registry is the configured source. That brings back the Open Charge Map rows the registry retired, and the map shows duplicate pins. Use `EV_ES_REVE` for Spain, and `EV_DE_OCPDB` (default) or `EV_DE_BNETZA` for Germany.
+    Naming `EV_ES` or `EV_DE` runs Open Charge Map for that country, even when the registry is the configured source. That brings back the Open Charge Map rows the registry retired, and the map shows duplicate pins. Use `EV_ES_REVE` for Spain.
+
+    For Germany, run the key that matches `PUMPERLY_DE_EV_SOURCE`: `EV_DE_OCPDB` by default, `EV_DE_BNETZA` for `bnetza`. The two are not interchangeable. A full run of one deletes the other's stations and their prices, so running `EV_DE_BNETZA` on a default setup removes the German charger prices until OCPDB runs again.
 
 The tool writes to the same tables as the running app. The app's guard against overlapping runs only covers its own scheduler. Do not run a key by hand while the app is scraping the same key. Check the app's log first, or set that key's interval to `0` while you test.
 
