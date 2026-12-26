@@ -72,14 +72,16 @@ The full documentation lives at **[geiserx.github.io/Pumperly](https://geiserx.g
 
 ## Useful tools & discounts
 
-If you are running your own Pumperly instance, these tools and discounts pair well with it:
+Whether you use Pumperly for European road trips and EV charging or self-host your own instance, these tools and discounts pair well with it:
 
-- **[Hostinger VPS](https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB)** — a VPS to self-host Pumperly with Docker Compose; **up to 20% off** your first 12+ month plan for new customers (code `ZETQINFOOMAB`).
+- **[Amazon.es](https://www.amazon.es/?tag=cashpilotclub-21)** — EV Type-2 charging cables, OBD2 Bluetooth dongles, dashcams and car phone mounts for drivers in Spain and the EU.
+- **[Hostinger VPS](https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB)** — a VPS to self-host Pumperly with Docker Compose; **up to 20% off** your first 12+ month plan (new customers, code `ZETQINFOOMAB`).
 - **[Railway](https://railway.com?referralCode=QfZlHJ)** — run Pumperly as a managed service; **$20 credit** when you upgrade to a paid plan.
+- **[Webdock](https://webdock.io/?via=d447af)** — EU-based VPS hosting for self-hosted Docker stacks.
 - **[CashPilot](https://github.com/GeiserX/CashPilot)** — another project by the same author: a self-hosted dashboard that puts idle homelab hardware to work.
 - More tools and discounts across GeiserX projects: **[geiserx.github.io/referrals](https://geiserx.github.io/referrals/)**, and the [Tools & Discounts page](https://geiserx.github.io/Pumperly/tools/) has the details.
 
-<sub>Some links above may be affiliate links — if you use them, the author may earn a small commission at no extra cost to you, which helps keep Pumperly maintained. Direct support: [GitHub Sponsors](https://github.com/sponsors/geiserx) · [Buy Me a Coffee](https://www.buymeacoffee.com/geiser).</sub>
+<sub>Some links above may be affiliate links — if you use them, the author may earn a small commission at no extra cost to you, which helps keep Pumperly maintained. As an Amazon Associate I earn from qualifying purchases. Direct support: [GitHub Sponsors](https://github.com/sponsors/geiserx) · [Buy Me a Coffee](https://www.buymeacoffee.com/geiser).</sub>
 
 ## License
 

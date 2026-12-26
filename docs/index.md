@@ -169,7 +169,7 @@ flowchart LR
 
 ## Useful tools & discounts
 
-Looking for a VPS or a managed platform to run your own Pumperly instance? See [Tools & Discounts](tools.md).
+Looking for road-trip and EV charging gear, or a VPS or managed platform to run your own Pumperly instance? See [Tools & Discounts](tools.md).
 
 ## License
 

@@ -94,6 +94,12 @@ Each stop charges to at most 80 %, because charging slows sharply above that. Ch
 
 A charger link must carry `fuel=EV`. The map only loads chargers on the EV layer, so a link without it opens a fuel layer where the charger never loads. The **Copy link** and **Share** buttons add it for you. [The EV rule](links.md#the-ev-rule) explains it in full.
 
+## EV travel gear
+
+Preparing for a cross-border EV trip? Public AC posts in Europe often expect you to carry your own Type-2 cable, and an OBD2 Bluetooth dongle helps track real-world consumption and battery state of charge. You can browse Type-2 cables, OBD2 dongles and phone mounts on **[Amazon.es](https://www.amazon.es/?tag=cashpilotclub-21)** or see [Tools & Discounts](../tools.md) for all recommended gear and hosting options.
+
+<sub>Some links above may be affiliate links — if you use them, the author may earn a small commission at no extra cost to you. As an Amazon Associate I earn from qualifying purchases.</sub>
+
 ## Summary
 
 - Pick **EV charging** (`EV`) in the fuel selector to see chargers.
