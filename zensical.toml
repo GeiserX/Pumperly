@@ -4,7 +4,7 @@
 [project]
 site_name = "Pumperly"
 site_url = "https://geiserx.github.io/Pumperly/"
-site_description = "Open-source map of fuel prices and EV chargers with a route planner that finds the cheapest stops. Live prices from 22 countries. Self-hostable."
+site_description = "Open-source map of fuel prices and EV chargers with a route planner that finds the cheapest stops. Live prices from 21 countries. Self-hostable."
 repo_url = "https://github.com/GeiserX/Pumperly"
 repo_name = "GeiserX/Pumperly"
 edit_uri = "edit/main/docs/"

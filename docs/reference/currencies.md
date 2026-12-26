@@ -175,7 +175,7 @@ The rules live in `BaseScraper.run()` in [`src/scrapers/base.ts`](https://github
 | `ARS` | 200 | 20,000 |
 | `AUD` | 0.5 | 5.0 |
 
-The table in the code also has rows for `EUR` (0.5 to 4.0), `GBP` (0.4 to 3.5) and `CHF` (0.5 to 4.5). The check does not read them. Those three currencies always use the `PUMPERLY_PRICE_MIN` and `PUMPERLY_PRICE_MAX` pair from rule 3.
+The table in the code also has rows for `EUR` (0.5 to 4.0), `GBP` (0.4 to 3.5) and `CHF` (0.5 to 4.5). The check does not read them. Those three currencies always use the `PUMPERLY_PRICE_MIN` and `PUMPERLY_PRICE_MAX` pair from rule 4.
 
 The `ARS` band is wide on purpose. Argentine prices rise quickly with inflation, so the band needs reviewing from time to time.
 
@@ -183,7 +183,7 @@ The `ARS` band is wide on purpose. Argentine prices rise quickly with inflation,
 
 A rejected price is dropped and counted. The scraper logs one line per run, such as `[miteco] Filtered out 12 invalid prices`.
 
-A fuel station left with no valid price at all is dropped from that run too. EV chargers are never dropped this way, because they have no prices. If a run ends up with no stations at all, it stops before deleting anything, so a broken feed cannot empty a country. [How scrapers work](../data/how-scrapers-work.md) describes the full run.
+A fuel station left with no valid price at all is dropped from that run too. EV chargers are never dropped this way, even when they have no prices. If a run ends up with no stations at all, it stops before deleting anything, so a broken feed cannot empty a country. [How scrapers work](../data/how-scrapers-work.md) describes the full run.
 
 !!! tip "Raising the band for a price spike"
     If real prices in euros, pounds or Swiss francs pass 4.00 per litre, raise [`PUMPERLY_PRICE_MAX`](environment-variables.md#pumperly_price_max). Otherwise every station above the limit loses that fuel on the next run. The other currencies' bands are constants in the code, so changing them needs a code change.

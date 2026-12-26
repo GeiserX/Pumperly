@@ -99,7 +99,7 @@ This keeps one very cheap or very expensive outlier from flattening the colours 
 
 When the 5th and 95th percentile are less than 0.02 apart, Pumperly widens the scale to 0.01 on each side of their midpoint. Otherwise a handful of nearly equal prices would span the whole scale.
 
-A station with no price is grey. On fuel layers, that is a station whose price nobody has confirmed for more than 30 days. In a country whose [source is blocked](../data/coverage.md#status-notes), every station can be grey. On the EV layer every dot is grey.
+A station with no price is grey. On fuel layers, that is a station whose price nobody has confirmed for more than 30 days. In a country whose [source is blocked](../data/coverage.md#status-notes), every station can be grey. On the EV layer, priced chargers (Germany, from OCPDB) are coloured by price per kWh and unpriced chargers are grey. A priced charger is grey too when its price cannot be converted to the currency you chose; its popup still shows the price.
 
 The **price legend** in the bottom-left corner shows the colour bar. The prices under its ends are the cheapest and the most expensive station the map draws: stations hidden by the max-price filter, or on a route by the max detour filter, do not count. The colours still spread over the 5th to 95th percentile, so stations beyond either percentile show the end colour. The legend is hidden when no station on screen has a price.
 
@@ -128,7 +128,7 @@ With clustering on, nearby stations merge into one bigger circle with a count in
 | 200 to 499 | Large |
 | 500 or more | Largest |
 
-A cluster is coloured by the average price of the priced stations inside it, on the same scale as single stations. A cluster with no priced station is grey. When no station on screen has a price, as on the EV layer, there is no scale and every cluster is orange. Click a cluster to zoom in until it splits.
+A cluster is coloured by the average price of the priced stations inside it, on the same scale as single stations. A cluster with no priced station is grey. When no station on screen has a price, such as on the EV layer outside Germany, there is no scale and every cluster is orange. Click a cluster to zoom in until it splits.
 
 Clustering is on by default. The operator turns it off with [`PUMPERLY_CLUSTER_STATIONS=false`](../reference/environment-variables.md#pumperly_cluster_stations). Clustering is always off while a route is open, because every single station on the route matters there.
 

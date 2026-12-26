@@ -56,7 +56,7 @@ Two kinds of line matter for scraping. A [scraper key](../reference/glossary.md#
 | `[scraper] ES: automatic scraping disabled` | The key's interval is `0`. |
 | `[scraper] PUMPERLY_SCRAPE_INTERVAL_HOURS=0 — automatic scraping disabled` | All scraping is off. |
 | `[scraper] Spain EV: using Mapa REVE (official registry) instead of OpenChargeMap` | `PUMPERLY_REVE_API_KEY` is set, so `EV_ES_REVE` runs instead of `EV_ES`. |
-| `[scraper] Germany EV: using the BNetzA Ladesäulenregister instead of OpenChargeMap` | The default for Germany. Set `PUMPERLY_DE_EV_SOURCE=ocm` to use Open Charge Map instead. |
+| `[scraper] Germany EV: using OCPDB (BNetzA register + operator feeds, with prices)` | The default for Germany. Set `PUMPERLY_DE_EV_SOURCE=bnetza` for the BNetzA register alone, or `ocm` for Open Charge Map. |
 | `[scraper] ES: OK — <n> stations, <n> prices in <s>s` | A run finished without errors. |
 | `[scraper] ES: 1 error(s) — <n> stations, <n> prices in <s>s` | A run finished with errors. The lines before it, from the scraper, say what went wrong. |
 | `[scraper] ES: previous run still in progress — skipping this tick` | A run took longer than its interval. The scheduler skips a tick rather than run the same source twice at once. |
@@ -291,7 +291,7 @@ npm run scraper:run -- --country=ES
 |------|--------|
 | `--country=ES` | Runs one key. Case does not matter. |
 | `--country=ES,FR,PT` | Runs several keys, one after another. |
-| `--country=EV_PT` | Runs the Open Charge Map scraper for Portugal. `EV_ES_REVE` and `EV_DE_BNETZA` run the two registries. |
+| `--country=EV_PT` | Runs the Open Charge Map scraper for Portugal. `EV_ES_REVE`, `EV_DE_OCPDB` and `EV_DE_BNETZA` run the official sources. |
 | `--country=all` | Runs every key, choosing one EV source each for Spain and Germany as the scheduler does. |
 | `--once` | Accepted and ignored. Every invocation runs once. |
 
@@ -314,7 +314,9 @@ The tool's keys differ from the scheduler's in a few places:
 - The tool has no `STATIC_` keys for the community datasets. Only the scheduler runs those.
 
 !!! warning "Asking for `EV_ES` or `EV_DE` by name overrides the registry"
-    Naming `EV_ES` or `EV_DE` runs Open Charge Map for that country, even when the registry is the configured source. That brings back the Open Charge Map rows the registry retired, and the map shows duplicate pins. Use `EV_ES_REVE` or `EV_DE_BNETZA` for those countries.
+    Naming `EV_ES` or `EV_DE` runs Open Charge Map for that country, even when the registry is the configured source. That brings back the Open Charge Map rows the registry retired, and the map shows duplicate pins. Use `EV_ES_REVE` for Spain.
+
+    For Germany, run the key that matches `PUMPERLY_DE_EV_SOURCE`: `EV_DE_OCPDB` by default, `EV_DE_BNETZA` for `bnetza`. The two are not interchangeable. A full run of one deletes the other's stations and their prices, so running `EV_DE_BNETZA` on a default setup removes the German charger prices until OCPDB runs again.
 
 The tool writes to the same tables as the running app. The app's guard against overlapping runs only covers its own scheduler. Do not run a key by hand while the app is scraping the same key. Check the app's log first, or set that key's interval to `0` while you test.
 
