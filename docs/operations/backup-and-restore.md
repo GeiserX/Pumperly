@@ -9,12 +9,13 @@ This page covers what to back up in a Pumperly install, how to dump and restore 
 
 ## What holds state
 
-Pumperly keeps its data in one PostgreSQL database with the PostGIS extension. PostGIS adds the spatial types and indexes the map queries rely on. The database holds two tables of its own:
+Pumperly keeps its data in one PostgreSQL database with the PostGIS extension. PostGIS adds the spatial types and indexes the map queries rely on. The database holds three tables of its own:
 
 | Table | What it holds |
 |-------|---------------|
 | `stations` | One row per fuel station or charging location, with its position in the `geom` column |
 | `fuel_prices` | The current prices per station and fuel, with the source and the time of the scrape |
+| `price_sources` | When each source last confirmed its prices in each country |
 
 A database built with `prisma migrate deploy` also has `_prisma_migrations`, the list of applied migrations. See [Data model](../reference/data-model.md) for the columns.
 

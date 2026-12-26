@@ -17,10 +17,10 @@ The plan has eight phases, numbered 0 to 7. Phases 0 to 3 are in place:
 | --- | --- | --- |
 | 0. Foundation | Map, database, first scraper, geolocation | Done |
 | 1. Route planning | Valhalla routes, Photon search, waypoints, alternative routes, stations along the route | Done |
-| 2. Smart features | Detour time per station, the "cheapest within N minutes" filter | Done, except refuelling by range and the faster detour calculation |
+| 2. Smart features | Detour time per station, the "cheapest within N minutes" filter, refuelling by range | Done, except the faster detour calculation |
 | 3. Multi-country | Scraper framework, many countries, cross-border routing, languages | Done, with gaps listed below |
 | 4. Polish and UX | Mobile layout, dark mode, station pages, offline use | Partly done |
-| 5. EV charging | Charger data, EV route planning | Charger locations done; connector details and EV route planning not started |
+| 5. EV charging | Charger data, EV route planning | Charger locations, German kWh prices and EV charging stop planning done; connector types and live availability not started |
 | 6. Community | Crowdsourced prices, price alerts, a public developer API | Not started |
 | 7. Global expansion | More countries in and outside Europe | Under way |
 
@@ -28,14 +28,11 @@ What works today is described in [The map](using/map.md), [Planning a route](usi
 
 ## Routes and refuelling
 
-- **Refuel by remaining range.** You enter how far your tank or battery still reaches, and Pumperly recommends where to stop. It favours stops in the middle of your range and never suggests one you might not reach. Today you pick the stop yourself, using the detour filter and the price difference against the route average.
 - **Faster detour calculation.** Detours come from one Valhalla matrix request instead of one route per station. Today `/api/route-detour` asks Valhalla for a separate route for each station and streams results as they arrive. It takes at most 150 stations per request, or fewer when `PUMPERLY_MAX_DETOUR_STATIONS` is set lower.
-- **Trip fuel cost.** A saved vehicle profile (tank size, consumption) turns a route into an estimated fuel cost. Today there is no vehicle profile.
 
 ## EV charging
 
-- **EV route planning.** You enter battery size, charge level and consumption, and Pumperly plans the charging stops. Today EV chargers show on the map and along a route, like fuel stations, without range planning.
-- **Connector and price details everywhere.** Each charger shows its connector types, power in kW and price per kWh. Today every charger shows its power, but only German chargers have prices, from OCPDB, and none has connector types.
+- **Connector and price details everywhere.** Each charger shows its connector types, power in kW and price per kWh. Today every charger shows its power, only German chargers have prices (from OCPDB), and none has connector types.
 - **More official registries.** National registries replace crowdsourced data in more countries. Today Spain (Mapa REVE, with an API key) and Germany (OCPDB, which contains the BNetzA Ladesäulenregister) use official sources, and every other country uses Open Charge Map. See [EV charging sources](data/ev-sources.md).
 
 ## Coverage
