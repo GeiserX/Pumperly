@@ -24,18 +24,22 @@
   function hasRefParam(searchParams) {
     var matched = false;
     searchParams.forEach(function (_value, key) {
-      if (REF_PARAMS[key.toLowerCase()]) {
+      if (Object.prototype.hasOwnProperty.call(REF_PARAMS, key.toLowerCase())) {
         matched = true;
       }
     });
     return matched;
   }
 
+  function hasPathPrefix(path, prefix) {
+    return path === prefix || path.indexOf(prefix + "/") === 0;
+  }
+
   function identifyProvider(url) {
     var host = url.hostname.toLowerCase().replace(/^www\./, "");
     var path = url.pathname.toLowerCase();
 
-    if (host === "amazon.es" || (host.indexOf("amazon.") === 0 && url.searchParams.has("tag"))) {
+    if (host === "amazon.es") {
       return "amazon-es";
     }
     if (host === "hostinger.com" || host.endsWith(".hostinger.com")) {
@@ -47,13 +51,13 @@
     if (host === "webdock.io" || host.endsWith(".webdock.io")) {
       return "webdock";
     }
-    if (host === "geiserx.github.io" && path.indexOf("/referrals") === 0) {
+    if (host === "geiserx.github.io" && hasPathPrefix(path, "/referrals")) {
       return "referrals-hub";
     }
-    if (host === "github.com" && path.indexOf("/geiserx/cashpilot") === 0) {
+    if (host === "github.com" && hasPathPrefix(path, "/geiserx/cashpilot")) {
       return "cashpilot";
     }
-    if (host === "github.com" && path.indexOf("/sponsors/geiserx") === 0) {
+    if (host === "github.com" && hasPathPrefix(path, "/sponsors/geiserx")) {
       return "github-sponsors";
     }
     if (host === "buymeacoffee.com") {

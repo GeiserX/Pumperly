@@ -13,7 +13,7 @@ Gear and hosting options that pair well with Pumperly, whether you use the map o
 |---|---|---|
 | [Amazon.es](https://www.amazon.es/?tag=cashpilotclub-21) | EV Type-2 charging cables, OBD2 Bluetooth dongles, dashcams and car phone mounts for road trips | Spain & EU |
 
-## Self-hosting Pumperly
+## Self-hosting Pumperly {#hosting}
 
 | Tool | How it helps | Discount / code |
 |---|---|---|
