@@ -252,6 +252,12 @@ Pumperly sends the stations of a route to the detour service in batches of 150, 
 
 Two settings let the operator tune this. [`PUMPERLY_MAX_DETOUR_STATIONS`](<https://geiserx.github.io/Pumperly/reference/environment-variables/index.md#pumperly_max_detour_stations>) lowers the number of stations timed per request, default 150. The stations it keeps are spread evenly along the route, and the rest show an unknown detour. [`VALHALLA_MAX_INFLIGHT`](<https://geiserx.github.io/Pumperly/reference/environment-variables/index.md#valhalla_max_inflight>) caps how many Valhalla requests run at once across all visitors, default 6.
 
+## Road-trip essentials
+
+Planning a long drive across Europe? See [Tools & Discounts](<https://geiserx.github.io/Pumperly/tools/index.md>) for dashcams, car phone mounts, OBD2 readers and EV Type-2 cables on **[Amazon.es](<https://www.amazon.es/?tag=cashpilotclub-21>)**, plus EU VPS options if you want to self-host Pumperly with Valhalla and Photon.
+
+<sub>Some links above may be affiliate links — if you use them, the author may earn a small commission at no extra cost to you. As an Amazon Associate I earn from qualifying purchases.</sub>
+
 ## Summary
 
 - Pick a destination. Pumperly routes from your location when it knows it, or asks for a start.

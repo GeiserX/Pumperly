@@ -1,21 +1,28 @@
 # Useful tools & discounts
 
-Tools and discounts that pair well with Pumperly, if you run your own instance. The same list is in the app, under **Useful tools** in the menu.
+Gear and hosting options that pair well with Pumperly, whether you use the map on European road trips or self-host your own instance.
 
-## Hosting
+## Road-trip and EV gear
+
+| Tool | How it helps | Region / notes |
+| --- | --- | --- |
+| [Amazon.es](<https://www.amazon.es/?tag=cashpilotclub-21>) | EV Type-2 charging cables, OBD2 Bluetooth dongles, dashcams and car phone mounts for road trips | Spain & EU |
+
+## Self-hosting Pumperly
 
 | Tool | How it helps | Discount / code |
 | --- | --- | --- |
-| [Hostinger VPS](<https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB>) | A VPS to self-host Pumperly with [Docker Compose](<https://geiserx.github.io/Pumperly/getting-started/docker-compose/index.md>), or the [full stack](<https://geiserx.github.io/Pumperly/getting-started/full-stack/index.md>) with routing and geocoding | **Up to 20% off** your first 12+ month plan for new customers (code `ZETQINFOOMAB`) |
+| [Hostinger VPS](<https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB>) | A VPS to self-host Pumperly with [Docker Compose](<https://geiserx.github.io/Pumperly/getting-started/docker-compose/index.md>), or the [full stack](<https://geiserx.github.io/Pumperly/getting-started/full-stack/index.md>) with routing and geocoding | **Up to 20% off** your first 12+ month plan (new customers, code `ZETQINFOOMAB`) |
 | [Railway](<https://railway.com?referralCode=QfZlHJ>) | Run Pumperly as a managed service, with no server to look after | **$20 credit** when you upgrade to a paid plan |
+| [Webdock](<https://webdock.io/?via=d447af>) | EU-based VPS hosting for Docker Compose stacks | — |
 
 ## Companion projects
 
-- **[CashPilot](<https://github.com/GeiserX/CashPilot>)** — another GeiserX project: a self-hosted dashboard that puts idle homelab hardware to work.
+- **[CashPilot](<https://github.com/GeiserX/CashPilot>)** — another GeiserX project: a self-hosted dashboard that puts idle homelab hardware to work (earnings depend on country, ISP and hardware).
 - All curated tools and discounts across GeiserX projects: **[geiserx.github.io/referrals](<https://geiserx.github.io/referrals/>)**.
 
 ## Support
 
 If Pumperly saved you time or money, a star on [GitHub](<https://github.com/GeiserX/Pumperly>) helps other people find the project. You can also back the work directly on [GitHub Sponsors](<https://github.com/sponsors/geiserx>) or [Buy Me a Coffee](<https://www.buymeacoffee.com/geiser>).
 
-<sub>Some links on this page may be affiliate links — if you use them, the author may earn a small commission at no extra cost to you, which helps keep Pumperly maintained.</sub>
+<sub>Some links on this page may be affiliate links — if you use them, the author may earn a small commission at no extra cost to you, which helps keep Pumperly maintained. As an Amazon Associate I earn from qualifying purchases.</sub>

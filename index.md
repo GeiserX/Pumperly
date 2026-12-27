@@ -117,7 +117,7 @@ flowchart LR
 
 ## Privacy
 
-- No accounts or tracking cookies. The hosted map and this documentation site count visits with self-hosted Umami. Two cookies remember your language and the fuel you picked, so the next visit opens on them. Your currency and theme are saved in the browser, not on the server.
+- No accounts or tracking cookies. The hosted map and this documentation site count visits with self-hosted Umami. On this documentation site, clicks on outbound referral and support links also send an `outbound-ref` event to Umami with the provider, repository name and page path. Two cookies remember your language and the fuel you picked, so the next visit opens on them. Your currency and theme are saved in the browser, not on the server.
 - Your position is used to centre the map and to fill in "My location" as the start of a route. It is sent to the server only as the start point of a route you ask for.
 - Address searches go to the Photon server the operator configured, and routes to the Valhalla server. On pumperly.com both are self-hosted.
 - The map tiles load from [OpenFreeMap](<https://openfreemap.org>), which sees your tile requests like any map site.
@@ -143,7 +143,7 @@ flowchart LR
 
 ## Useful tools & discounts
 
-Looking for a VPS or a managed platform to run your own Pumperly instance? See [Tools & Discounts](<https://geiserx.github.io/Pumperly/tools/index.md>).
+Looking for road-trip and EV charging gear, or a VPS or managed platform to run your own Pumperly instance? See [Tools & Discounts](<https://geiserx.github.io/Pumperly/tools/index.md>).
 
 ## License
 
