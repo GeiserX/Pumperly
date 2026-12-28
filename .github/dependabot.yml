@@ -27,6 +27,14 @@ updates:
       - dependency-name: typescript
         update-types:
           - version-update:semver-major
+      # `prisma` 8 is a new CLI, and there is no @prisma/client 8 or
+      # @prisma/adapter-pg 8 to go with it (both stop at 7.10.1). The three must
+      # move together, and `prisma generate`, which CI and the Dockerfile run,
+      # fails with it (#299). Drop this ignore when a client for Prisma 8 is out
+      # and the move is planned.
+      - dependency-name: prisma
+        update-types:
+          - version-update:semver-major
       # NOTE: maplibre-gl majors are no longer ignored here. The v6 major used to
       # blank the map (its ES-module worker asked for a relative chunk that 404s
       # once the bundler content-hashes it), so majors were pinned out — which
